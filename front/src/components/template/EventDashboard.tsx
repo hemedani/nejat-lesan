@@ -74,7 +74,7 @@ const EventDashboard: React.FC<EventDashboardProps> = ({
       } else {
         ToastNotify(
           "error",
-          `مشکلی در حذف ${translateModelNameToPersian(model)} وجود دارد - ${removedItem.body.message}}`,
+          `مشکلی در حذف ${translateModelNameToPersian(model)} وجود دارد - ${removedItem.body?.message ?? ""}`,
         );
       }
 

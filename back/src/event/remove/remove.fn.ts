@@ -1,4 +1,4 @@
-import type { ActFn } from "@deps";
+import { type ActFn, ObjectId } from "@deps";
 import { event } from "../../../mod.ts";
 
 export const removeFn: ActFn = async (body) => {
@@ -7,7 +7,7 @@ export const removeFn: ActFn = async (body) => {
 	} = body.details;
 
 	return await event.deleteOne({
-		filter: { _id: _id },
+		filter: { _id: new ObjectId(_id as string) },
 		hardCascade: hardCascade || false,
 	});
 };
