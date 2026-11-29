@@ -7,7 +7,18 @@ import type { ReqType } from "@/types/declarations/selectInp";
 
 type Act = ReqType["main"]["organization"]["remove"];
 
-export async function removeOrganization(request: { set: Pick<Act["set"], "_id"> }) {
+/**
+ * Delete an organization.
+ *
+ * `hardCascade` must be forwarded: `organization.remove` is level-gated and, like
+ * every Lesan `deleteOne`, refuses to proceed while other schemas still point at
+ * the document. Without the flag the call always fails with
+ * «please clear below relations status before deletion: […]» for any organization
+ * that has units, people, accidents or forms — which is all of them.
+ */
+export async function removeOrganization(request: {
+  set: Pick<Act["set"], "_id" | "hardCascade">;
+}) {
   const token = (await cookies()).get(AUTH_COOKIE);
   return AppApi().send(
     {

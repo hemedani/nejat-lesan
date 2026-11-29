@@ -30,5 +30,13 @@ export function getPatrolErrorMessage(error: unknown): string {
   if (message.includes("همگام")) return "گزارش باید ابتدا با موفقیت همگام‌سازی شود.";
   if (message.includes("دلیل")) return "برای برگشت گزارش، ثبت دلیل الزامی است.";
   if (message.includes("تغییر وضعیت")) return "وضعیت گزارش تغییر کرده است. اطلاعات را تازه‌سازی کنید.";
+  // Lesan's `deleteOne` refuses to run while other schemas still reference the
+  // document and returns the raw dependency dump in English. Surfacing that dump
+  // tells the user nothing, and the generic fallback below hides the one fact
+  // that matters: nothing was deleted because dependent records still exist.
+  if (message.includes("please clear below relations status")) {
+    return "این مورد اسناد وابسته دارد و حذف نشد. ابتدا اسناد وابسته را حذف یا منتقل کنید، یا گزینهٔ «حذف اسناد وابسته» را فعال کنید.";
+  }
+  if (message.includes("can not find this document")) return "این مورد یافت نشد؛ احتمالاً پیش‌تر حذف شده است.";
   return "خطایی رخ داد. لطفاً دوباره تلاش کنید.";
 }
