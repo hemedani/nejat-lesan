@@ -20,6 +20,7 @@ interface BackfillSummary {
   matched: number;
   linked: number;
   unmatched: number;
+  skippedNoCity: number;
   errors: number;
   dryRun: boolean;
   durationMs: number;
@@ -305,6 +306,11 @@ const BackfillCityZonesModal: React.FC<BackfillCityZonesModalProps> = ({
                   <p>• یافت‌شده در منطقه: {formatNumber(summary.matched)}</p>
                   <p>• پیوند داده‌شده: {formatNumber(summary.linked)}</p>
                   <p>• خارج از منطقه: {formatNumber(summary.unmatched)}</p>
+                  {summary.skippedNoCity > 0 && (
+                    <p>
+                      • بدون شهر مشخص: {formatNumber(summary.skippedNoCity)}
+                    </p>
+                  )}
                   <p>• خطا: {formatNumber(summary.errors)}</p>
                   <p>
                     • مدت اجرا: {formatNumber(summary.durationMs)} میلی‌ثانیه

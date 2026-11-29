@@ -41,6 +41,7 @@ type Summary = {
 	matched: number;
 	linked: number;
 	unmatched: number;
+	skippedNoCity: number;
 	errors: number;
 	dryRun: boolean;
 };
@@ -67,6 +68,7 @@ export const backfillCityZonesFn: ActFn = async (body) => {
 		matched: 0,
 		linked: 0,
 		unmatched: 0,
+		skippedNoCity: 0,
 		errors: 0,
 		dryRun,
 	};
@@ -82,8 +84,12 @@ export const backfillCityZonesFn: ActFn = async (body) => {
 
 		while (processed < limit) {
 			const pageSize = Math.min(BATCH_SIZE, limit - processed);
+			// Match on `city_zone.name` rather than `$exists: false` so that a
+			// document whose zone link is present but null / empty-named is also
+			// repaired. Both shapes are invisible to every zone-scoped chart and
+			// filter, which test `city_zone.name` against null and "".
 			const filters: Document = {
-				city_zone: { $exists: false },
+				"city_zone.name": { $in: [null, ""] },
 			};
 			if (cityId) filters["city._id"] = cityId;
 			if (lastId) filters._id = { $gt: lastId };
@@ -107,9 +113,22 @@ export const backfillCityZonesFn: ActFn = async (body) => {
 					const docCity =
 						(doc.city as { _id?: ObjectId } | undefined)?._id ??
 							null;
+					const scopeCity = cityId ?? docCity;
+
+					// Without a city scope the geo lookup would search every zone in
+					// the database and could attach this document to a zone that
+					// belongs to an unrelated city — which is exactly how a
+					// neighbouring city's chart ends up with accidents it never had.
+					// Leave it unlinked instead; a later run, once the city is
+					// filled in, will pick it up.
+					if (!scopeCity) {
+						summary.skippedNoCity++;
+						return;
+					}
+
 					const zoneId = await findCityZoneForPoint(
 						location,
-						cityId ?? docCity,
+						scopeCity,
 					);
 
 					if (!zoneId) {
@@ -129,6 +148,13 @@ export const backfillCityZonesFn: ActFn = async (body) => {
 									relatedRelations: { [reverse]: true },
 								},
 							},
+							// `city_zone` is a *single* relation. Without this flag
+							// Lesan throws as soon as a link already exists, so the
+							// widened filter above (which can now match documents
+							// carrying a null / empty-named zone) needs it. It also
+							// guarantees the old zone's back-reference is cleaned up
+							// rather than left behind as a duplicate.
+							replace: true,
 						});
 						summary.linked++;
 					} catch (error) {
@@ -148,7 +174,7 @@ export const backfillCityZonesFn: ActFn = async (body) => {
 	const durationMs = Date.now() - startedAt;
 
 	console.log(
-		`City-zone backfill: scanned ${summary.scanned}, matched ${summary.matched}, linked ${summary.linked}, unmatched ${summary.unmatched}, errors ${summary.errors}, ${durationMs}ms`,
+		`City-zone backfill: scanned ${summary.scanned}, matched ${summary.matched}, linked ${summary.linked}, unmatched ${summary.unmatched}, skipped-no-city ${summary.skippedNoCity}, errors ${summary.errors}, ${durationMs}ms`,
 	);
 
 	return {
