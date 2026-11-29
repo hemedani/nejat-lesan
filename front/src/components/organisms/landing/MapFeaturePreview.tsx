@@ -1,4 +1,5 @@
 import React from "react";
+import { MapAnalysesButton } from "./MapAnalysesButton";
 
 const FEATURES = [
   {
@@ -93,6 +94,8 @@ export const MapFeaturePreview = () => {
               سه منبع نقشه پایه (OSM، Map.ir و نشان) قابل انتخاب است — چون دسترسی به هر منبع در هر
               شبکه‌ای یکسان نیست.
             </p>
+
+            <MapAnalysesButton />
           </div>
 
           <div className="w-full lg:w-1/2">

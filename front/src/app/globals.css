@@ -516,6 +516,48 @@
     }
 }
 
+/**
+ * The two motions in the symbolic atlas (`organisms/landing/atlas/AtlasMap`).
+ * Both are transform/stroke-offset only, so they stay on the compositor — a
+ * 60 fps halo costs nothing next to a real map's tile repaints.
+ */
+@keyframes atlasPulse {
+    0% {
+        transform: scale(0.55);
+        opacity: 0.75;
+    }
+    70% {
+        opacity: 0;
+    }
+    100% {
+        transform: scale(2.4);
+        opacity: 0;
+    }
+}
+
+@keyframes atlasDash {
+    to {
+        stroke-dashoffset: -18;
+    }
+}
+
+.atlas-pulse {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: atlasPulse 3.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.atlas-dash {
+    animation: atlasDash 2.6s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .atlas-pulse,
+    .atlas-dash {
+        animation: none;
+    }
+}
+
 @layer utilities {
     .animate-fade-in {
         animation: fadeIn 0.8s ease-out forwards;
