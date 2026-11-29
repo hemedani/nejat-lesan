@@ -42,6 +42,30 @@ const spatialChartMeta: Record<string, { title: string; description: string; ico
     borderColor: "border-success-border",
     iconBg: "bg-success-soft",
   },
+  "/charts/spatial/safety-index": {
+    title: "شاخص ایمنی",
+    description: "شاخص ایمنی هر منطقه بر پایهٔ فوتی و مصدومان به ازای هر ۱۰۰ هزار نفر جمعیت — رتبه‌بندی مناطق پرخطر",
+    icon: (
+      <svg className="w-6 h-6 text-tint-fg" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+      </svg>
+    ),
+    bgColor: "tint-cyan bg-tint-soft",
+    borderColor: "border-tint-border",
+    iconBg: "bg-tint-strong",
+  },
+  "/charts/spatial/single-vehicle-analytics": {
+    title: "تحلیل تک‌وسیله‌ای",
+    description: "مقایسهٔ مکانی تصادفات تک‌وسیله (برخورد با شیء ثابت، واژگونی و سقوط، خروج از جاده) در مناطق مختلف",
+    icon: (
+      <svg className="w-6 h-6 text-tint-fg" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v4m0 4h.01M10.29 3.86 1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+      </svg>
+    ),
+    bgColor: "tint-violet bg-tint-soft",
+    borderColor: "border-tint-border",
+    iconBg: "bg-tint-strong",
+  },
 };
 
 const spatialInsights = [
@@ -111,7 +135,9 @@ const SpatialChartsPage = () => {
                       </div>
                       <div>
                         <p className="font-medium text-fg">{navChart.label}</p>
-                        <p className="text-sm text-fg-muted mt-1">{meta?.description || ""}</p>
+                        {meta?.description && (
+                          <p className="text-sm text-fg-muted mt-1">{meta.description}</p>
+                        )}
                       </div>
                     </a>
                   );

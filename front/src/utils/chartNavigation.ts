@@ -67,7 +67,7 @@ export function getSectionCharts(section: string): NavigationItem[] {
         { id: "total-reason-analytics-overall", label: "علل تامه تصادفات", href: "/charts/overall/total-reason-analytics" },
         { id: "human-reason-analytics", label: "عوامل انسانی مؤثر", href: "/charts/overall/human-reason-analytics" },
         { id: "vehicle-reason-analytics", label: "توزیع عامل وسیله نقلیه", href: "/charts/overall/vehicle-reason-analytics" },
-        { id: "company-performance-analytics", label: "عملکرد شرکت‌های بیمه", href: "/charts/overall/company-performance-analytics" },
+        { id: "company-performance-analytics", label: "عملکرد سازندگان خودرو", href: "/charts/overall/company-performance-analytics" },
       ];
     case "temporal":
       return [

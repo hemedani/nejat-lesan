@@ -123,6 +123,19 @@ const overallCharts = [
     borderColor: "border-tint-border",
     iconBg: "bg-tint-strong",
   },
+  {
+    id: "company-performance-analytics",
+    title: "عملکرد سازندگان خودرو",
+    description: "مقایسهٔ سازندگان خودرو بر اساس سهم تصادفات شدید و درصد فوتی در میان آن‌ها — شناسایی خودروهای پرخطر",
+    icon: (
+      <svg className="w-6 h-6 text-tint-fg" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 17a2 2 0 11-4 0 2 2 0 014 0zm10 0a2 2 0 11-4 0 2 2 0 014 0zM13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1m-6-1a1 1 0 001 1h1" />
+      </svg>
+    ),
+    bgColor: "tint-cyan bg-tint-soft",
+    borderColor: "border-tint-border",
+    iconBg: "bg-tint-strong",
+  },
 ];
 
 const overallInsights = [
@@ -198,7 +211,9 @@ const OverallChartsPage = () => {
                       </div>
                       <div>
                         <p className="font-medium text-fg">{navChart.label}</p>
-                        <p className="text-sm text-fg-muted mt-1">{meta?.description || ""}</p>
+                        {meta?.description && (
+                          <p className="text-sm text-fg-muted mt-1">{meta.description}</p>
+                        )}
                       </div>
                     </a>
                   );
