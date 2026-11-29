@@ -1,4 +1,4 @@
-import React, { FC } from "react";
+import React, { FC, ReactNode, useEffect } from "react";
 import { useScrollLock } from "@/hooks/useScrollLock";
 
 interface IProps {
@@ -8,6 +8,16 @@ interface IProps {
   isVisible: boolean;
   isHardCascade: boolean;
   onHardCascadeChange: (value: boolean) => void;
+  /**
+   * Shown in place of the generic cascade hint once the user opts in. Pages that
+   * know what a cascade actually destroys (an organization takes its units,
+   * people and accidents with it) should spell that out here.
+   */
+  cascadeWarning?: ReactNode;
+  /** Disables both actions and swaps the confirm label for a spinner. */
+  isProcessing?: boolean;
+  confirmLabel?: string;
+  cancelLabel?: string;
 }
 
 export const DeleteModal: FC<IProps> = ({
@@ -17,46 +27,83 @@ export const DeleteModal: FC<IProps> = ({
   isVisible,
   isHardCascade,
   onHardCascadeChange,
+  cascadeWarning,
+  isProcessing = false,
+  confirmLabel = "تایید",
+  cancelLabel = "لغو",
 }) => {
   // Prevent background scrolling when modal is open
   useScrollLock(isVisible);
 
+  useEffect(() => {
+    if (!isVisible) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !isProcessing) onCancel();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isVisible, isProcessing, onCancel]);
+
   return (
     <div
-      className={`fixed inset-0 flex items-center justify-center bg-black/50 backdrop-blur-sm transition-opacity duration-300 z-[2000] ${
+      role="dialog"
+      aria-modal="true"
+      className={`fixed inset-0 z-[2000] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm transition-opacity duration-300 ${
         isVisible
           ? "opacity-100 pointer-events-auto"
           : "opacity-0 pointer-events-none"
       }`}
     >
-        <div
-        className={`bg-surface border border-line rounded-2xl shadow-2xl max-w-sm w-full p-6 text-center transform transition-transform duration-300 ${
+      <div
+        className={`w-full max-w-sm rounded-2xl border border-line bg-surface p-6 text-center shadow-2xl transition-transform duration-300 ${
           isVisible ? "scale-100" : "scale-90"
         }`}
       >
-        <p className="text-fg-muted mb-6">{message}</p>
+        <div className="mx-auto mb-4 flex h-11 w-11 items-center justify-center rounded-full border border-danger-border bg-danger-soft">
+          <svg
+            className="h-5 w-5 text-danger-fg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            aria-hidden="true"
+          >
+            <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v4m0 4h.01" />
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"
+            />
+          </svg>
+        </div>
 
-        <div className="flex items-center justify-start gap-2 mb-6">
-            <p className="text-sm text-fg">
-            آیا اسناد وابسته نیز حذف شوند؟
-          </p>
+        <p className="mb-5 text-sm leading-6 text-fg-muted">{message}</p>
+
+        <div className="mb-5 rounded-xl border border-line bg-surface-sunken p-3 text-right">
+          <p className="mb-2 text-xs text-fg">آیا اسناد وابسته نیز حذف شوند؟</p>
           <div className="flex gap-2">
             <button
+              type="button"
               onClick={() => onHardCascadeChange(true)}
-              className={`px-2 py-1 text-xs border border-line-strong rounded-lg text-fg transition-all duration-300 ${
-                !isHardCascade
-                  ? "bg-surface-sunken"
-                  : "bg-red-500 border-none text-on-brand hover:bg-red-600"
+              disabled={isProcessing}
+              aria-pressed={isHardCascade}
+              className={`flex-1 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/50 disabled:cursor-not-allowed disabled:opacity-50 ${
+                isHardCascade
+                  ? "border-danger bg-danger text-on-brand hover:opacity-90"
+                  : "border-line text-fg-muted hover:border-line-strong hover:bg-surface-hover hover:text-fg"
               }`}
             >
               بله
             </button>
             <button
+              type="button"
               onClick={() => onHardCascadeChange(false)}
-              className={`px-2 py-1 text-xs border border-line-strong rounded-lg text-fg transition-all duration-300 ${
-                isHardCascade
-                  ? "bg-surface-sunken"
-                  : "bg-red-500 border-none text-on-brand hover:bg-red-600"
+              disabled={isProcessing}
+              aria-pressed={!isHardCascade}
+              className={`flex-1 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/50 disabled:cursor-not-allowed disabled:opacity-50 ${
+                !isHardCascade
+                  ? "border-line-strong bg-surface-hover text-fg"
+                  : "border-line text-fg-muted hover:border-line-strong hover:bg-surface-hover hover:text-fg"
               }`}
             >
               خیر
@@ -64,25 +111,33 @@ export const DeleteModal: FC<IProps> = ({
           </div>
         </div>
 
-        {isHardCascade && (
-          <p className="text-sm text-red-500 mb-6">
-            {/* هشدار: اگر این گزینه فعال شود، تمامی موارد مرتبط حذف خواهند شد.
-            مسئولیت این عملیات با شماست. */}
-          </p>
-        )}
+        {isHardCascade &&
+          (cascadeWarning ?? (
+            <p className="mb-5 rounded-xl border border-danger-border bg-danger-soft p-3 text-right text-xs leading-6 text-danger-fg">
+              تمامی اسناد وابسته به این مورد برای همیشه حذف می‌شوند. این عمل
+              قابل بازگشت نیست.
+            </p>
+          ))}
 
-        <div className="flex justify-end gap-4">
+        <div className="flex justify-end gap-3">
           <button
+            type="button"
             onClick={onCancel}
-            className="bg-red-500 text-on-brand px-4 py-2 rounded-lg hover:bg-red-600 transition-all duration-300"
+            disabled={isProcessing}
+            className="rounded-lg border border-line bg-surface-sunken px-4 py-2 text-sm text-fg transition-colors duration-200 hover:border-line-strong hover:bg-surface-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/50 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            لغو
+            {cancelLabel}
           </button>
           <button
+            type="button"
             onClick={onConfirm}
-            className="bg-green-500 text-on-brand px-4 py-2 rounded-lg hover:bg-green-600 transition-all duration-300"
+            disabled={isProcessing}
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-danger px-4 py-2 text-sm font-medium text-on-brand transition-opacity duration-200 hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-danger/40 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            تایید
+            {isProcessing && (
+              <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent" />
+            )}
+            {confirmLabel}
           </button>
         </div>
       </div>
