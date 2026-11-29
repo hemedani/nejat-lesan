@@ -1,5 +1,5 @@
 import { type ActFn, ObjectId } from "@deps";
-import { city_zone } from "../../../mod.ts";
+import { city, city_zone } from "../../../mod.ts";
 
 export const getsFn: ActFn = async (body) => {
 	const {
@@ -26,8 +26,32 @@ export const getsFn: ActFn = async (body) => {
 	}
 
 	if (provinceIds && provinceIds.length > 0) {
-		matchConditions["city.province._id"] = {
-			$in: provinceIds.map((id: string) => new ObjectId(id)),
+		const provinceObjectIds = provinceIds.map(
+			(id: string) => new ObjectId(id),
+		);
+
+		const provinceCities = await city
+			.find({
+				filters: { "province._id": { $in: provinceObjectIds } },
+				projection: { _id: 1 },
+			})
+			.toArray();
+
+		const provinceCityIds = provinceCities.map((c) => c._id as ObjectId);
+
+		if (provinceCityIds.length === 0) return [];
+
+		const requestedCityIds: ObjectId[] | null =
+			cities && cities.length > 0
+				? cities.map((id: string) => new ObjectId(id))
+				: null;
+
+		matchConditions["city._id"] = {
+			$in: requestedCityIds
+				? provinceCityIds.filter((id) =>
+					requestedCityIds.some((r) => r.equals(id))
+				)
+				: provinceCityIds,
 		};
 	}
 
