@@ -27,6 +27,17 @@ import { usePalette, type Palette } from "@/utils/use-theme-palette";
 
 export interface ChartTheme {
     mode: ResolvedTheme;
+    /**
+     * Changes whenever any colour in the theme changes.
+     *
+     * ApexCharts draws a pie/donut's **inner** label and value once, at creation,
+     * and never recolours them on `updateOptions` — `renderInnerDataLabels` runs
+     * only at init and on mouseleave. So a doughnut created before `usePalette`
+     * resolves (it starts from the dark fallback) keeps `--fg` near-white and its
+     * centre value vanishes on a light card. Use this as the `key` of the chart so
+     * a theme change remounts it and the inner labels are drawn again.
+     */
+    signature: string;
     /** Series palette, already resolved to hex/rgb strings. */
     colors: string[];
     grid: string;
@@ -65,7 +76,7 @@ export interface ChartTheme {
  * legend colours are still needed because those do not inherit from `foreColor`
  * in every chart type.
  */
-export function baseChartOptions(theme: Omit<ChartTheme, "options">): ApexOptions {
+export function baseChartOptions(theme: Omit<ChartTheme, "options" | "signature">): ApexOptions {
     return {
         chart: {
             background: "transparent",
@@ -157,7 +168,9 @@ function buildChartTheme(palette: Palette): ChartTheme {
         info: palette.info,
     };
 
-    return { ...chart, options: baseChartOptions(chart) };
+    const signature = [mode, ...chart.colors, chart.fg, chart.label, chart.grid].join("|");
+
+    return { ...chart, signature, options: baseChartOptions(chart) };
 }
 
 /**

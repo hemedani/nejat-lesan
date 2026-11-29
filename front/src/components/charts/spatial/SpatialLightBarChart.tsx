@@ -108,6 +108,8 @@ const SpatialLightBarChart: React.FC<SpatialLightBarChartProps> = ({ data, isLoa
         },
       },
       fontFamily: "inherit",
+      foreColor: chartTheme.label,
+      background: "transparent",
       animations: {
         enabled: true,
         easing: "easeout" as const,
@@ -118,16 +120,27 @@ const SpatialLightBarChart: React.FC<SpatialLightBarChartProps> = ({ data, isLoa
     plotOptions: {
       bar: {
         horizontal: false,
-        dataLabels: { total: { enabled: true, style: { fontSize: "12px", fontWeight: 600 } } },
+        dataLabels: {
+          total: {
+            enabled: true,
+            style: { fontSize: "12px", fontWeight: 600, color: chartTheme.label },
+          },
+        },
       },
     },
     dataLabels: { enabled: false },
     xaxis: {
       categories: displayData.categories,
-      labels: { style: { fontSize: "12px" } },
+      labels: { style: { fontSize: "12px", colors: chartTheme.label } },
     },
     yaxis: {
-      title: { text: "تعداد تصادفات", style: { fontSize: "14px", fontWeight: 600 } },
+      title: {
+        text: "تعداد تصادفات",
+        style: { fontSize: "14px", fontWeight: 600, color: chartTheme.label },
+      },
+      labels: {
+        style: { fontSize: "12px", colors: chartTheme.label },
+      },
     },
     legend: { show: false },
     fill: { opacity: 1 },

@@ -173,6 +173,7 @@ const MainCollisionChart: React.FC<ChartProps> = ({ data, isLoading }) => {
 
       <div className="h-80">
         <Chart
+          key={chartTheme.signature}
           options={doughnutOptions}
           series={chartSeries}
           type="donut"

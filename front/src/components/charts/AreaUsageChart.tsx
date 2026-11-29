@@ -221,7 +221,7 @@ const AreaUsageChart: React.FC<AreaUsageChartProps> = ({ data, isLoading }) => {
   return (
     <div className="bg-surface rounded-lg shadow-sm border border-line p-6">
       <div className="h-96">
-        <Chart options={chartOptions} series={chartSeries} type="donut" height="100%" />
+        <Chart key={chartTheme.signature} options={chartOptions} series={chartSeries} type="donut" height="100%" />
       </div>
 
       {/* Data Summary Table */}

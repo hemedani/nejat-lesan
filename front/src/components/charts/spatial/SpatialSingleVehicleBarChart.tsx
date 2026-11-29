@@ -65,6 +65,8 @@ const SpatialSingleVehicleBarChart: React.FC<SpatialSingleVehicleBarChartProps> 
         },
       },
       fontFamily: "inherit",
+      foreColor: chartTheme.label,
+      background: "transparent",
     },
     plotOptions: {
       bar: {
@@ -75,6 +77,7 @@ const SpatialSingleVehicleBarChart: React.FC<SpatialSingleVehicleBarChartProps> 
             style: {
               fontSize: "12px",
               fontWeight: 600,
+              color: chartTheme.label,
             },
           },
         },
@@ -88,6 +91,7 @@ const SpatialSingleVehicleBarChart: React.FC<SpatialSingleVehicleBarChartProps> 
       labels: {
         style: {
           fontSize: "12px",
+          colors: chartTheme.label,
         },
       },
     },
@@ -97,6 +101,13 @@ const SpatialSingleVehicleBarChart: React.FC<SpatialSingleVehicleBarChartProps> 
         style: {
           fontSize: "14px",
           fontWeight: 600,
+          color: chartTheme.label,
+        },
+      },
+      labels: {
+        style: {
+          fontSize: "12px",
+          colors: chartTheme.label,
         },
       },
     },
@@ -104,6 +115,7 @@ const SpatialSingleVehicleBarChart: React.FC<SpatialSingleVehicleBarChartProps> 
       position: "top" as const,
       horizontalAlign: "center" as const,
       fontSize: "12px",
+      labels: { colors: chartTheme.label },
     },
     fill: {
       opacity: 1,

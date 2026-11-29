@@ -103,6 +103,8 @@ const SpatialSeverityBarChart: React.FC<SpatialSeverityBarChartProps> = ({
         },
       },
       fontFamily: "inherit",
+      foreColor: chartTheme.label,
+      background: "transparent",
       animations: {
         enabled: true,
         easing: "easeout" as const,
@@ -119,6 +121,7 @@ const SpatialSeverityBarChart: React.FC<SpatialSeverityBarChartProps> = ({
             style: {
               fontSize: "12px",
               fontWeight: 600,
+              color: chartTheme.label,
             },
           },
         },
@@ -132,6 +135,7 @@ const SpatialSeverityBarChart: React.FC<SpatialSeverityBarChartProps> = ({
       labels: {
         style: {
           fontSize: "12px",
+          colors: chartTheme.label,
         },
       },
     },
@@ -141,6 +145,13 @@ const SpatialSeverityBarChart: React.FC<SpatialSeverityBarChartProps> = ({
         style: {
           fontSize: "14px",
           fontWeight: 600,
+          color: chartTheme.label,
+        },
+      },
+      labels: {
+        style: {
+          fontSize: "12px",
+          colors: chartTheme.label,
         },
       },
     },

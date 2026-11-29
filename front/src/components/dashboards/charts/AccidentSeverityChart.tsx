@@ -262,7 +262,7 @@ const AccidentSeverityChart: React.FC<ChartProps> = ({ data, isLoading, isDamage
       </div>
 
       <div className="h-80">
-        <Chart options={doughnutOptions} series={chartSeries} type="donut" height="100%" />
+        <Chart key={chartTheme.signature} options={doughnutOptions} series={chartSeries} type="donut" height="100%" />
       </div>
 
       {/* Data Summary Table */}

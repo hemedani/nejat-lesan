@@ -68,6 +68,8 @@ const SpatialSafetyBarChart: React.FC<SpatialSafetyBarChartProps> = ({ data, isL
         },
       },
       fontFamily: "inherit",
+      foreColor: chartTheme.label,
+      background: "transparent",
     },
     plotOptions: {
       bar: {
@@ -86,7 +88,7 @@ const SpatialSafetyBarChart: React.FC<SpatialSafetyBarChartProps> = ({ data, isL
       offsetY: -20,
       style: {
         fontSize: "12px",
-        colors: [chartTheme.onFill],
+        colors: [chartTheme.label],
         fontWeight: 600,
       },
     },
@@ -95,6 +97,7 @@ const SpatialSafetyBarChart: React.FC<SpatialSafetyBarChartProps> = ({ data, isL
       labels: {
         style: {
           fontSize: "12px",
+          colors: chartTheme.label,
         },
         rotate: -45,
       },
@@ -105,11 +108,16 @@ const SpatialSafetyBarChart: React.FC<SpatialSafetyBarChartProps> = ({ data, isL
         style: {
           fontSize: "14px",
           fontWeight: 600,
+          color: chartTheme.label,
         },
       },
       labels: {
         formatter: function (val: number) {
           return val.toFixed(2);
+        },
+        style: {
+          fontSize: "12px",
+          colors: chartTheme.label,
         },
       },
     },

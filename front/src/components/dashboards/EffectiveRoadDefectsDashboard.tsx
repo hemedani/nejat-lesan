@@ -261,6 +261,7 @@ const EffectiveRoadDefectsDashboard: React.FC<DashboardProps> = ({ data, isLoadi
             <p className="text-sm text-fg-muted">نسبت تصادفات دارای نقص مؤثر راه به کل تصادفات</p>
           </div>
           <Chart
+            key={chartTheme.signature}
             options={doughnutOptions}
             series={doughnutChartData.series}
             type="donut"

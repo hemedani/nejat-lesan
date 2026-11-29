@@ -205,6 +205,7 @@ const VehicleReasonPieChart: React.FC<VehicleReasonPieChartProps> = ({
       <div className="h-80">
         {isClient && (
           <Chart
+            key={chartTheme.signature}
             options={chartOptions}
             series={chartData}
             type="donut"

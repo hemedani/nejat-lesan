@@ -98,6 +98,8 @@ const VehicleReasonBarChart: React.FC<VehicleReasonBarChartProps> = ({
     chart: {
       type: 'bar',
       fontFamily: 'inherit',
+      foreColor: chartTheme.label,
+      background: 'transparent',
       height: 350,
       stacked: true,
       toolbar: {
@@ -164,7 +166,8 @@ const VehicleReasonBarChart: React.FC<VehicleReasonBarChartProps> = ({
             offsetY: -20,
             style: {
               fontSize: '11px',
-              fontWeight: 'bold'
+              fontWeight: 'bold',
+              color: chartTheme.label
             }
           }
         }
