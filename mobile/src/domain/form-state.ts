@@ -15,9 +15,13 @@
 
 import {
   applyCascades,
+  evalRule,
   isNodeVisible,
+  resolveOptions,
+  resolveScoped,
   validateForm,
   visiblePages,
+  visibleSections,
   walkNodes,
 } from '@forms';
 import type {
@@ -407,6 +411,284 @@ export const setRowFieldAnswer = (
     `${instancePathOf(rowPath)}.${fieldKey}`,
     value,
   );
+};
+
+// ---------------------------------------------------------------------------
+// Confirmation, one-time auto-added rows, and review summaries
+// ---------------------------------------------------------------------------
+
+const readScopedValue = (
+  answers: AnswerTree,
+  scope: readonly AnswerValue[],
+  key: string,
+): AnswerValue | undefined => {
+  for (let index = scope.length - 1; index >= 0; index--) {
+    const row = scope[index];
+    if (isRow(row) && row[key] !== undefined) return row[key];
+  }
+  return answers[key];
+};
+
+const sameAnswer = (
+  left: AnswerValue | undefined,
+  right: AnswerValue | undefined,
+): boolean => {
+  if (left === right) return true;
+  if (Array.isArray(left) && Array.isArray(right)) {
+    return left.length === right.length &&
+      left.every((item, index) => sameAnswer(item, right[index]));
+  }
+  if (isRow(left) && isRow(right)) {
+    const leftKeys = Object.keys(left);
+    const rightKeys = Object.keys(right);
+    return leftKeys.length === rightKeys.length &&
+      leftKeys.every((key) =>
+        Object.prototype.hasOwnProperty.call(right, key) &&
+        sameAnswer(left[key], right[key])
+      );
+  }
+  return false;
+};
+
+/** Does this value carry any answer a destructive change would lose? */
+const hasMeaningfulData = (value: AnswerValue | undefined): boolean => {
+  if (value === undefined || value === null) return false;
+  if (typeof value === 'string') return value.trim() !== '';
+  if (Array.isArray(value)) return value.some((item) => hasMeaningfulData(item));
+  if (isRow(value)) return Object.values(value).some((item) => hasMeaningfulData(item));
+  return true;
+};
+
+/**
+ * Should changing `node` to `next` ask the officer before clearing dependents?
+ *
+ * The conditional clear rules have to be evaluated against the tree *after* the
+ * candidate value is applied — otherwise a rule like "clear people when the new
+ * collision is not pedestrian" would read the old collision and answer no.
+ */
+export const shouldConfirmChange = (
+  node: FieldNode,
+  answers: AnswerTree,
+  scope: readonly AnswerValue[],
+  next: AnswerValue | undefined,
+): boolean => {
+  if (!node.confirmOnChange) return false;
+
+  const current = readScopedValue(answers, scope, node.key);
+  if (sameAnswer(current, next)) return false;
+
+  const preview =
+    scope.length === 0
+      ? {
+        answers: (() => {
+          const copy: AnswerTree = { ...answers };
+          if (next === undefined) delete copy[node.key];
+          else copy[node.key] = next;
+          return copy;
+        })(),
+        scope: [] as AnswerValue[],
+      }
+      : {
+        answers,
+        scope: (() => {
+          const nextScope = [...scope];
+          const lastIndex = nextScope.length - 1;
+          const last = nextScope[lastIndex];
+          if (isRow(last)) {
+            const nextRow: RowRecord = { ...last };
+            if (next === undefined) delete nextRow[node.key];
+            else nextRow[node.key] = next;
+            nextScope[lastIndex] = nextRow;
+          }
+          return nextScope;
+        })(),
+      };
+
+  const targets: string[] = [];
+  for (const path of node.clearOnChange ?? []) {
+    if (typeof path === 'string' && path.length > 0) targets.push(path);
+  }
+  for (const conditional of node.clearOnChangeWhen ?? []) {
+    if (!conditional || !Array.isArray(conditional.paths)) continue;
+    if (!evalRule(conditional.when, preview.answers, preview.scope)) continue;
+    for (const path of conditional.paths) {
+      if (typeof path === 'string' && path.length > 0) targets.push(path);
+    }
+  }
+  if (targets.length === 0) return false;
+
+  return targets.some((target) =>
+    resolveScoped(answers, target, [...scope]).some((value) => hasMeaningfulData(value))
+  );
+};
+
+/**
+ * Add the first row for visible top-level repeatables marked `autoAddFirst`.
+ *
+ * The seeded key is recorded so a deleted first row is not recreated on the
+ * next visit or restart. Calls with nothing left to seed return the same tree
+ * and marker array, keeping React state and draft persistence no-ops cheap.
+ */
+export const seedAutoAddedRows = (
+  definition: FormDefinition,
+  answers: AnswerTree,
+  seededKeys: string[],
+  visibleKeys: ReadonlySet<string>,
+): { answers: AnswerTree; seededKeys: string[] } => {
+  const seeded = new Set(seededKeys);
+  let nextAnswers: AnswerTree | null = null;
+  let nextKeys: string[] | null = null;
+
+  for (const page of definition.pages ?? []) {
+    for (const section of page.sections ?? []) {
+      for (const node of section.nodes ?? []) {
+        if (node.kind !== 'repeatable' || !node.autoAddFirst) continue;
+        if (seeded.has(node.key) || !visibleKeys.has(node.key)) continue;
+
+        const current = (nextAnswers ?? answers)[node.key];
+        const rows = Array.isArray(current) ? (current as AnswerValue[]) : [];
+        if (rows.length > 0) continue;
+        if (typeof node.maxItems === 'number' && node.maxItems <= 0) continue;
+
+        if (!nextAnswers) nextAnswers = { ...answers };
+        if (!nextKeys) nextKeys = [...seededKeys];
+        nextAnswers[node.key] = [...rows, {}];
+        nextKeys.push(node.key);
+        seeded.add(node.key);
+      }
+    }
+  }
+
+  return nextAnswers && nextKeys
+    ? { answers: nextAnswers, seededKeys: nextKeys }
+    : { answers, seededKeys };
+};
+
+export type ReviewSummaryRow = {
+  nodeKey: string;
+  label: string;
+  value: string;
+};
+
+export type ReviewSummarySection = {
+  key: string;
+  title: string;
+  rows: ReviewSummaryRow[];
+};
+
+export type ReviewSummaryEntry = {
+  pageKey: string;
+  sections: ReviewSummarySection[];
+};
+
+const formatAnswer = (
+  node: FieldNode,
+  value: AnswerValue | undefined,
+  answers: AnswerTree,
+  scope: readonly AnswerValue[],
+): string => {
+  if (value === undefined || value === null) return '';
+
+  const options = resolveOptions(node, answers, [...scope]);
+  const labelOf = (item: AnswerValue): string => {
+    if (item === undefined || item === null) return '';
+    if (typeof item === 'string') {
+      return options.find((option) => option.value === item)?.label ?? item;
+    }
+    if (typeof item === 'number') {
+      const raw = String(item);
+      return options.find((option) => option.value === raw)?.label ?? raw;
+    }
+    if (typeof item === 'boolean') {
+      return options.find((option) => option.value === String(item))?.label ??
+        (item ? 'بله' : 'خیر');
+    }
+    if (Array.isArray(item)) {
+      return item.map(labelOf).filter((part) => part.trim() !== '').join('، ');
+    }
+    if (isRow(item)) {
+      if (typeof item.latitude === 'number' && typeof item.longitude === 'number') {
+        return `${item.latitude}, ${item.longitude}`;
+      }
+      return JSON.stringify(item);
+    }
+    return String(item);
+  };
+
+  return labelOf(value);
+};
+
+const joinLabels = (prefix: string | undefined, label: string): string =>
+  prefix ? `${prefix} — ${label}` : label;
+
+const collectSummaryRows = (
+  nodes: readonly ContentNode[],
+  answers: AnswerTree,
+  scope: readonly AnswerValue[],
+  rows: ReviewSummaryRow[],
+  labelPrefix?: string,
+): void => {
+  for (const node of nodes) {
+    if (!isNodeVisible(node, answers, [...scope])) continue;
+
+    if (node.kind === 'field') {
+      rows.push({
+        nodeKey: node.key,
+        label: joinLabels(labelPrefix, node.label),
+        value: formatAnswer(node, readScopedValue(answers, scope, node.key), answers, scope),
+      });
+      continue;
+    }
+
+    if (node.kind === 'group') {
+      const groupPrefix = node.label
+        ? joinLabels(labelPrefix, node.label)
+        : labelPrefix;
+      collectSummaryRows(node.children, answers, scope, rows, groupPrefix);
+      continue;
+    }
+
+    const repeatableRows = readRows(answers, scope, node.key);
+    rows.push({
+      nodeKey: node.key,
+      label: joinLabels(labelPrefix, node.label),
+      value: `${repeatableRows.length} مورد`,
+    });
+
+    const itemName = node.itemLabel ?? node.label;
+    for (let index = 0; index < repeatableRows.length; index++) {
+      const row = repeatableRows[index];
+      const rowScope = [...scope, row as AnswerValue];
+      const rowPrefix = joinLabels(labelPrefix, `${itemName} ${index + 1}`);
+      collectSummaryRows(node.children, answers, rowScope, rows, rowPrefix);
+    }
+  }
+};
+
+/**
+ * Build the read-only summaries shown on a review page.
+ *
+ * Only visible pages/sections/nodes contribute, options are rendered with their
+ * Persian labels (raw unknown values survive as text), and repeatable counts
+ * plus every visible row field are included. The review page itself is omitted
+ * because its fields are rendered directly below the summaries.
+ */
+export const buildReviewSummaries = (
+  definition: FormDefinition,
+  answers: AnswerTree,
+): ReviewSummaryEntry[] => {
+  const summaries: ReviewSummaryEntry[] = [];
+  for (const page of visiblePages(definition, answers)) {
+    if (page.ui === 'review') continue;
+    const sections: ReviewSummarySection[] = [];
+    for (const section of visibleSections(page, answers)) {
+      const rows: ReviewSummaryRow[] = [];
+      collectSummaryRows(section.nodes ?? [], answers, [], rows);
+      sections.push({ key: section.key, title: section.title, rows });
+    }
+    summaries.push({ pageKey: page.key, sections });
+  }
+  return summaries;
 };
 
 // ---------------------------------------------------------------------------

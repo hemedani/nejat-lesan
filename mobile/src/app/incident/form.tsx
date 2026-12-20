@@ -20,10 +20,11 @@ import {
 } from '@/api/form-definition';
 import { translateApiError } from '@/api/errors';
 import type { AnswerTree, ContentNode, FieldNode, FormDefinition } from '@forms';
-import { isNodeVisible, resolveOptions, seedDefaultAnswers, type ValidationResult } from '@forms';
+import { isNodeVisible, resolveOptions, seedDefaultAnswers, visibleNodeKeys, type ValidationResult } from '@forms';
 import {
   addNestedRow,
   addRow,
+  buildReviewSummaries,
   canLeavePage,
   issuesByNode,
   isDefinitionRenderable,
@@ -32,6 +33,7 @@ import {
   reachablePages,
   removeNestedRow,
   removeRow,
+  seedAutoAddedRows,
   seedCapturedAnswers,
   setFieldAnswer,
   setNestedRowAnswer,
@@ -57,6 +59,7 @@ import { StepperHeader, type StepperStep } from '@/components/ui/stepper-header'
 import { Banner } from '@/components/ui/banner';
 import { ErrorText, FieldLabel, FormInput, ChipsRow } from '@/components/form-fields';
 import { FormNode } from '@/components/form/form-node';
+import { ReviewSummary } from '@/components/form/review-summary';
 import { AppTheme } from '@/constants/theme';
 import { useRequiredSession } from '@/auth/use-required-session';
 import { UploadModal } from '@/components/upload-modal';
@@ -109,6 +112,8 @@ export default function IncidentFormScreen() {
 
   const dirty = useRef(false);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Repeatable keys already auto-seeded, persisted on the draft. */
+  const seededKeysRef = useRef<string[]>([]);
   /** Set once the draft has been merged in, so the focus re-seed can't race it. */
   const resumed = useRef(false);
 
@@ -214,6 +219,9 @@ export default function IncidentFormScreen() {
 
       // Shallow-merge so a draft written by a newer build keeps its extra keys.
       const stored = (record?.data ?? {}) as Record<string, unknown>;
+      seededKeysRef.current = Array.isArray(stored.form_auto_seeded)
+        ? stored.form_auto_seeded.filter((key): key is string => typeof key === 'string')
+        : [];
       setAnswers((current) => {
         const merged = mergeAnswers(stored, current);
         // A `location` field is captured on the map screen, so its value comes
@@ -239,6 +247,24 @@ export default function IncidentFormScreen() {
       cancelled = true;
     };
   }, [load.phase, draftId, definition]);
+
+  // Seed the first row of visible `autoAddFirst` repeatables once. The marker is
+  // persisted so deleting that row never recreates it on revisit or restart;
+  // hidden pages and repeatables are skipped until they become visible.
+  useEffect(() => {
+    if (load.phase !== 'ready' || !definition || !resumed.current) return;
+    const visible = visibleNodeKeys(definition, answers);
+    const seeded = seedAutoAddedRows(
+      definition,
+      answers,
+      seededKeysRef.current,
+      visible,
+    );
+    if (seeded.answers === answers) return;
+    seededKeysRef.current = seeded.seededKeys;
+    dirty.current = true;
+    setAnswers(seeded.answers);
+  }, [answers, definition, load.phase]);
 
   /**
    * Pick up a location captured after the form was already open.
@@ -277,7 +303,11 @@ export default function IncidentFormScreen() {
       saveTimer.current = null;
     }
     setSaveState('saving');
-    await saveDraftFormData(draftId, { form_answers: answers, form_page_index: pageIndex });
+    await saveDraftFormData(draftId, {
+      form_answers: answers,
+      form_page_index: pageIndex,
+      form_auto_seeded: seededKeysRef.current,
+    });
     dirty.current = false;
     setSaveState('saved');
   }, [draftId, answers, pageIndex]);
@@ -299,7 +329,11 @@ export default function IncidentFormScreen() {
     return () => {
       if (saveTimer.current) clearTimeout(saveTimer.current);
       if (dirty.current && draftId) {
-        void saveDraftFormData(draftId, { form_answers: answers, form_page_index: pageIndex });
+        void saveDraftFormData(draftId, {
+          form_answers: answers,
+          form_page_index: pageIndex,
+          form_auto_seeded: seededKeysRef.current,
+        });
       }
     };
   }, [answers, pageIndex, draftId]);
@@ -355,6 +389,15 @@ export default function IncidentFormScreen() {
   );
   const page = pages[Math.min(pageIndex, Math.max(pages.length - 1, 0))];
   const lastPageIndex = pages.length - 1;
+
+  const reviewSummaries = useMemo(
+    () => (definition && page?.ui === 'review' ? buildReviewSummaries(definition, answers) : []),
+    [definition, answers, page],
+  );
+  const pageTitles = useMemo(
+    () => Object.fromEntries(pages.map((candidate) => [candidate.key, candidate.title])),
+    [pages],
+  );
 
   const pageResult = useMemo(
     () => (definition && page ? validatePage(definition, answers, page.key) : null),
@@ -521,6 +564,17 @@ export default function IncidentFormScreen() {
           {pageResult && pageResult.warnings.length > 0 && (
             <Banner tone="warning" title="هشدار" message={warningsText} />
           )}
+
+          {page.ui === 'review' && reviewSummaries.length > 0 ? (
+            <ReviewSummary
+              summaries={reviewSummaries}
+              pageTitles={pageTitles}
+              onEditPage={(pageKey) => {
+                const target = pages.findIndex((candidate) => candidate.key === pageKey);
+                if (target >= 0) setPageIndex(target);
+              }}
+            />
+          ) : null}
 
           {page.sections?.map((section) => (
             <View key={section.key} style={styles.card}>

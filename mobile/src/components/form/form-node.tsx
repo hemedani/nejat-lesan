@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Alert, StyleSheet, Text, View } from 'react-native';
 
 import type {
   AnswerTree,
@@ -13,10 +13,11 @@ import type {
 } from '@forms';
 import { evalRule, isNodeRequired, isNodeVisible, resolveOptions } from '@forms';
 import type { ReferenceOption } from '@/api/form-definition';
-import { addNestedRow, instancePathOf, readRows, removeNestedRow, setFieldAnswer, setRowFieldAnswer } from '@/domain/form-state';
+import { addNestedRow, instancePathOf, readRows, removeNestedRow, setFieldAnswer, setRowFieldAnswer, shouldConfirmChange } from '@/domain/form-state';
 import { isDateTimeFieldType } from '@/domain/form-datetime';
 import { ChipsRow, ErrorText, FieldLabel, FormInput } from '@/components/form-fields';
 import { CardShell } from '@/components/form-fields';
+import { DamageCard } from '@/components/form/damage-card';
 import { DateTimeField } from '@/components/form/date-time-field';
 import { FileField } from '@/components/form/file-field';
 import { AppTheme } from '@/constants/theme';
@@ -94,6 +95,34 @@ export function FormNode({
   }
 
   if (node.kind === 'repeatable') {
+    if (node.ui === 'equipment_damage') {
+      return (
+        <DamageCard
+          node={node}
+          answers={answers}
+          scope={scope}
+          path={path}
+          onChange={onChange}
+          renderNode={(child, childScope, childPath) => (
+            <FormNode
+              key={child.key}
+              node={child}
+              definition={definition}
+              answers={answers}
+              options={options}
+              errors={[]}
+              warnings={[]}
+              onChange={onChange}
+              onEditLocation={onEditLocation}
+              reportUuid={reportUuid}
+              scope={childScope}
+              path={childPath}
+            />
+          )}
+        />
+      );
+    }
+
     return (
       <RepeatableList
         node={node}
@@ -277,7 +306,7 @@ function Field({
   const required = isNodeRequired(node, answers, scope);
   const value = readValue(answers, scope, node.key);
 
-  const write = (next: AnswerValue | undefined) => {
+  const commit = (next: AnswerValue | undefined) => {
     // A non-empty chain means this field sits inside a row, so the write is
     // addressed by that row's instance path. Routing it through
     // `setRowFieldAnswer` (rather than a plain nested-row setter) keeps the
@@ -288,6 +317,24 @@ function Field({
       return;
     }
     onChange(setFieldAnswer(definition, answers, node.key, next));
+  };
+
+  const write = (next: AnswerValue | undefined) => {
+    // A destructive change asks first. Cancelling performs no write at all, so
+    // every existing answer and dependent value survives untouched.
+    if (node.confirmOnChange && shouldConfirmChange(node, answers, scope, next)) {
+      const confirmation = node.confirmOnChange;
+      Alert.alert(confirmation.title, confirmation.message, [
+        { text: 'انصراف', style: 'cancel' },
+        {
+          text: confirmation.confirmLabel,
+          style: 'destructive',
+          onPress: () => commit(next),
+        },
+      ]);
+      return;
+    }
+    commit(next);
   };
 
   const items = useOptionItems(node, answers, options, scope);
