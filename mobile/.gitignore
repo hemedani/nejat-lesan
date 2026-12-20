@@ -42,5 +42,9 @@ example
 /ios
 /android
 
+# local build output
+/app_debug.apk
+/app_release.apk
+
 # Superpowers visual brainstorming companion
 .superpowers/
