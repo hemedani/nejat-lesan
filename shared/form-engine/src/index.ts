@@ -93,3 +93,19 @@ export { buildDynamicAnswers } from "./snapshot.ts";
 export type { DynamicAnswerRow } from "./snapshot.ts";
 
 export { qaAccidentFormDefinition } from "./qa-accident-form.ts";
+export { roadDamageFormDefinition } from "./road-damage-form.ts";
+
+export {
+	EQUIPMENT_COMPONENT_COUNT,
+	EQUIPMENT_TYPES,
+	EQUIPMENT_UNITS,
+	equipmentComponentById,
+	equipmentTypeById,
+	equipmentUnitById,
+} from "./equipment-catalog.ts";
+export type {
+	EquipmentComponent,
+	EquipmentType,
+	EquipmentUnit,
+	EquipmentUnitId,
+} from "./equipment-catalog.ts";
