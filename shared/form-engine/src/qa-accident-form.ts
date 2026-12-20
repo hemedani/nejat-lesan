@@ -7,59 +7,33 @@
  * `mobile/src/domain/default-accident-form.ts` and the backend's seed.
  *
  * It began as a faithful encoding of `qa_docs/QA_AR/Accident_Report_App.html`
- * (739 lines of hand-written JavaScript) with **no application code at all**:
- * every behaviour the QA team's prototype achieved with code is expressed
- * declaratively here. It is still the engine's acceptance test, and the mapping
- * still holds for everything it covers:
+ * with no application code: every behaviour the prototype achieved with code is
+ * expressed declaratively here. The definition now follows the Nejat freeway
+ * specification and handoff (`Nejat_Freeway_App_SPEC.md`,
+ * `Nejat_Developer_Handoff/`), with exact option values, labels, defaults,
+ * messages, and confirmation rules:
  *
- * | QA prototype                    | Definition mechanism                     |
- * | ------------------------------- | --------------------------------------- |
- * | multi-step wizard with a rail   | `pages[]`                                |
- * | `hasDamage === 'بله'` gate      | `visibleWhen` on a group                 |
- * | `plateType` → 4 different parts | `plateVariants` selected by a rule        |
- * | heavy vehicle → cargo select    | `visibleWhen` on a field                  |
- * | nested `vehicles[].passengers[]`| nested `repeatable`                       |
- * | `errors()` blocks, `warnings()` | `requiredWhen` vs `validation.warnings`   |
- * | plate type clears plate parts   | `clearOnChange`                           |
- * | min one vehicle                 | `minItems: 1`                             |
- * | tone-coded danger choices       | `OptionItem.tone`                         |
- * | vehicle collision, one vehicle  | `count` under `not`                       |
+ * | Prototype/spec behaviour           | Definition mechanism                     |
+ * | ---------------------------------- | ---------------------------------------- |
+ * | multi-step wizard with a rail      | `pages[]`                                |
+ * | pedestrian step only for four ids  | `visibleWhen` on the page                |
+ * | `hasDamage = no` gate              | `visibleWhen` + `clearOnChangeWhen`      |
+ * | plate type → different plate parts | `plateVariants` selected by a rule       |
+ * | cargo only for five vehicle types  | `visibleWhen` + `clearOnChangeWhen`      |
+ * | nested `vehicles[].passengers[]`   | nested `repeatable`                      |
+ * | errors vs warnings                 | `requiredWhen` vs `validation.warnings`  |
+ * | plate type clears previous plate   | `clearOnChange`                          |
+ * | min one vehicle except two ids     | `minItems` + `minItemsWhen`              |
+ * | confirmation before destructive UI | `confirmOnChange`                        |
+ * | catalog-backed damage rows         | literal types + `catalog_components`     |
  *
- * The prototype's `reference` option lists are not mapped: every list here is
- * literal, so the form renders with no network at all — which a definition the
- * app ships as its offline fallback has to be able to do.
- *
- * ## Where it deliberately differs from the prototype
- *
- * The client's arrangement has moved the form on from the prototype, so this is
- * no longer a verbatim copy. Every difference below is a product decision rather
- * than an engine gap — none of them needed code to express, which is the whole
- * reason this file is still the acceptance test:
- *
- * - **The traffic/emergency page is gone.** It existed to feed a control centre
- *   that is not operational yet. Until it is, road-equipment damage is reported
- *   by the officer on its own page and nothing waits on a dispatch decision.
- *   That removed `traffic`, `emergency`, `emergencyNotes`, `support` and
- *   `supportNotes`, and with them the prototype's `emergency → support`
- *   suggestion and its crane advisory.
- * - **Road-equipment damage is unconditional.** `hasDamage` used to gate a whole
- *   page, which left the page unreachable until it had been answered. It now
- *   gates only the damage list, so the page is always reachable and «بله»
- *   enables «افزودن آسیب» on the spot.
- * - **The lane list has two carriageways.** آزادراه خلیج فارس — the demo road —
- *   carries one lane each way, so «خط ۳» does not exist.
- * - **Pedestrians and cyclists are not collision partners.** Neither belongs on
- *   a limited-access freeway, so «برخورد با عابر» and «برخورد با دوچرخه» are
- *   not offered.
- * - **The driver has no health field.** «وضعیت راننده» restated what
- *   `driver_presence` already records («در صحنه فوت شده», «به بیمارستان منتقل
- *   شده») and the two could disagree. The severity advisory reads
- *   `driver_presence` instead.
- * - **The accident date and time start at now.** A patrol officer at the
- *   roadside is describing something that has just happened, so both fields
- *   declare `defaultSource: "now"`.
+ * Option values are the exact data keys (`outbound`, `property`,
+ * `vehicle_pedestrian`, `hit_and_run`, …); Persian text lives only in labels.
+ * The form is offline-first: every option list is literal or comes from the
+ * bundled equipment catalog.
  */
 
+import { EQUIPMENT_TYPES } from "./equipment-catalog.ts";
 import type {
 	ContentNode,
 	FieldNode,
@@ -71,12 +45,15 @@ import type {
 } from "./types.ts";
 
 // ---------------------------------------------------------------------------
-// Reusable option lists — the QA app's inline `choice()` calls
+// Reusable option lists — exact spec values, labels, and order
 // ---------------------------------------------------------------------------
 
-const options = (
-	items: Array<[string] | [string, string, OptionItem["tone"]]>,
-): OptionItem[] =>
+type OptionTuple =
+	| [string]
+	| [string, string]
+	| [string, string, OptionItem["tone"]];
+
+const options = (items: OptionTuple[]): OptionItem[] =>
 	items.map(([value, label, tone]) => ({
 		value,
 		label: label ?? value,
@@ -84,132 +61,327 @@ const options = (
 	}));
 
 const SEVERITY = options([
-	["خسارتی"],
-	["جرحی", "جرحی", "warn"],
-	["فوتی در صحنه", "فوتی در صحنه", "danger"],
+	["property", "خسارتی"],
+	["injury", "جرحی", "warn"],
+	["fatal", "فوتی در صحنه", "danger"],
 ]);
 
 const COLLISION = options([
-	["برخورد با وسیله نقلیه"],
-	["واژگونی و سقوط"],
-	["خروج از جاده"],
-	["برخورد با شیء ثابت"],
-	["برخورد با موتورسیکلت"],
-	["برخورد با حیوان"],
-	["برخورد با وسیله پارک‌شده"],
-	["چندبرخوردی"],
-	["نامشخص"],
+	["vehicle_vehicle", "برخورد وسیله نقلیه با یک وسیله نقلیه"],
+	["rollover", "واژگونی و سقوط"],
+	["off_road", "خروج از جاده"],
+	["vehicle_fixed_object", "برخورد وسیله نقلیه با شیء ثابت"],
+	["fire", "ایجاد حریق", "danger"],
+	["vehicle_animal", "برخورد وسیله نقلیه با حیوان"],
+	["multiple", "چندبرخوردی"],
+	["vehicle_multiple", "برخورد وسیله نقلیه با چند وسیله نقلیه"],
+	["vehicle_parked", "برخورد با وسیله پارک‌شده"],
+	["vehicle_motorcycle", "برخورد وسیله نقلیه با موتورسیکلت"],
+	["vehicle_pedestrian", "برخورد وسیله نقلیه با عابر", "warn"],
+	["motorcycle_bicycle", "برخورد موتورسیکلت با دوچرخه"],
+	["occupant_ejected", "پرتاب سرنشین", "warn"],
+	["motorcycle_motorcycle", "برخورد موتورسیکلت با موتورسیکلت"],
+	["vehicle_bicycle", "برخورد وسیله نقلیه با دوچرخه", "warn"],
+	["bicycle_pedestrian", "برخورد دوچرخه با عابر", "warn"],
+	["motorcycle_pedestrian", "برخورد موتورسیکلت با عابر", "warn"],
+	["pedestrian_fall", "سقوط عابر", "warn"],
+	["rider", "برخورد با سوارکار / سوارکاران"],
+	["unknown", "نامشخص"],
 ]);
 
 const LIGHTING = options([
-	["روز"],
-	["طلوع"],
-	["غروب"],
-	["شب با روشنایی"],
-	["شب بدون روشنایی"],
+	["day", "روز"],
+	["dawn", "طلوع"],
+	["dusk", "غروب"],
+	["lit_night", "شب با روشنایی"],
+	["unlit_night", "شب بدون روشنایی"],
 ]);
 
 const WEATHER = options([
-	["صاف"],
-	["ابری"],
-	["بارانی"],
-	["برفی"],
-	["مه‌آلود"],
-	["غبارآلود"],
-	["باد شدید"],
-	["طوفان شن"],
+	["clear", "صاف"],
+	["cloudy", "ابری"],
+	["rain", "بارانی"],
+	["snow", "برفی"],
+	["fog", "مه‌آلود"],
+	["dust", "غبارآلود"],
+	["wind", "باد شدید"],
+	["sandstorm", "طوفان شن"],
 ]);
 
 const VEHICLE_TYPE = options([
-	["سواری"],
-	["وانت بار"],
-	["موتورسیکلت"],
-	["مینی‌بوس"],
-	["اتوبوس"],
-	["کامیونت"],
-	["کامیون"],
-	["تریلی"],
-	["تانکر حمل مواد خطرناک", "تانکر حمل مواد خطرناک", "danger"],
-	["خودروی آتش‌نشانی", "خودروی آتش‌نشانی", "danger"],
-	["سایر"],
+	["car", "سواری"],
+	["pickup", "وانت بار"],
+	["motorcycle", "موتورسیکلت"],
+	["minibus", "مینی‌بوس"],
+	["bus", "اتوبوس"],
+	["light_truck", "کامیونت"],
+	["truck", "کامیون"],
+	["trailer", "تریلی"],
+	["hazmat_tanker", "تانکر حمل مواد خطرناک", "danger"],
+	["fire_engine", "خودروی آتش‌نشانی", "danger"],
+	["other", "سایر"],
 ]);
 
 const PLATE_TYPE = options([
-	["ملی"],
-	["موتورسیکلت"],
-	["منطقه آزاد"],
-	["گذر موقت / خاص"],
-	["فاقد پلاک / نامشخص"],
+	["national", "ملی"],
+	["motorcycle", "موتورسیکلت"],
+	["free_zone_permanent", "منطقه آزاد دائمی"],
+	["free_zone_temporary", "منطقه آزاد موقت"],
+	["temporary_special", "گذر موقت / خاص"],
+	["unavailable", "فاقد پلاک / نامشخص"],
 ]);
 
 const MOBILITY = options([
-	["قابل حرکت"],
-	["نیاز به یدک‌کش", "نیاز به یدک‌کش", "warn"],
-	["نیاز به جرثقیل", "نیاز به جرثقیل", "warn"],
+	["moving", "قابل حرکت"],
+	["tow", "نیاز به یدک‌کش", "warn"],
+	["crane", "نیاز به جرثقیل", "warn"],
 ]);
 
 const CARGO = options([
-	["بدون بار"],
-	["مواد سوختی", "مواد سوختی", "danger"],
-	["محصولات کشاورزی"],
-	["مصالح ساختمانی"],
-	["مواد خطرناک", "مواد خطرناک", "danger"],
-	["سایر"],
+	["none", "بدون بار"],
+	["fuel", "مواد سوختی", "danger"],
+	["farm", "محصولات کشاورزی"],
+	["building", "مصالح ساختمانی"],
+	["hazardous", "مواد خطرناک", "danger"],
+	["other", "سایر"],
 ]);
 
 const PERSON_HEALTH = options([
-	["سالم"],
-	["مصدوم", "مصدوم", "warn"],
-	["فوتی در صحنه", "فوتی در صحنه", "danger"],
-	["نامشخص"],
+	["healthy", "سالم"],
+	["injured", "مصدوم", "warn"],
+	["fatal", "فوتی در صحنه", "danger"],
+	["unknown", "نامشخص"],
 ]);
 
 const DRIVER_PRESENCE = options([
-	["در صحنه حضور دارد"],
-	["متواری شده است", "متواری شده است", "warn"],
-	["در صحنه فوت شده", "در صحنه فوت شده", "danger"],
-	["به بیمارستان منتقل شده", "به بیمارستان منتقل شده", "warn"],
+	["present", "در صحنه حضور دارد"],
+	["fled", "متواری شده است", "warn"],
+	["fatal", "در صحنه فوت شده", "danger"],
+	["hospital", "به بیمارستان منتقل شده", "warn"],
 ]);
 
-const FACILITY_TYPE = options([
-	["گاردریل"],
-	["تابلو علامت"],
-	["نیوجرسی بتنی"],
-	["پایه روشنایی"],
-	["دوربین"],
-	["حصار"],
-	["سایر"],
+const GENDER = options([
+	["male", "مرد"],
+	["female", "زن"],
+	["unknown", "نامشخص"],
 ]);
 
-const YES_NO = options([["بله"], ["خیر"]]);
+const YES_NO = options([["yes", "بله"], ["no", "خیر"]]);
 
-/** Vehicles whose `type` makes a cargo declaration meaningful. */
-const HEAVY_VEHICLES = [
-	"وانت بار",
-	"مینی‌بوس",
-	"اتوبوس",
-	"کامیونت",
-	"کامیون",
-	"تریلی",
-	"تانکر حمل مواد خطرناک",
-	"خودروی آتش‌نشانی",
+const DAMAGE_ACTION = options([
+	["repair", "تعمیر"],
+	["replace", "تعویض"],
+]);
+
+const EQUIPMENT_TYPE_OPTIONS = options(
+	EQUIPMENT_TYPES.map((type): [string, string] => [
+		type.equipment_type_id,
+		type.label,
+	]),
+);
+
+const NATIONAL_LETTERS = [
+	"الف",
+	"ب",
+	"پ",
+	"ت",
+	"ث",
+	"ج",
+	"د",
+	"ز",
+	"ژ",
+	"س",
+	"ش",
+	"ص",
+	"ط",
+	"ع",
+	"ف",
+	"ق",
+	"ک",
+	"گ",
+	"ل",
+	"م",
+	"ن",
+	"و",
+	"ه",
+	"ی",
+	"D",
+	"S",
 ];
 
-/**
- * Paths that record a person's condition, for the severity advisory.
- *
- * The driver is deliberately absent: the form no longer asks for a driver's
- * health, because `driver_presence` already says whether they were killed or
- * taken to hospital. That answer is read separately below, so a driver casualty
- * is still seen by the check.
- */
-const PERSON_PATHS = [
-	"vehicles[].passengers[].health",
-	"pedestrians[].health",
+/** The four collision types that involve a pedestrian and show the step. */
+const PEDESTRIAN_COLLISIONS = [
+	"vehicle_pedestrian",
+	"bicycle_pedestrian",
+	"motorcycle_pedestrian",
+	"pedestrian_fall",
 ];
 
-/** `driver_presence` answers that mean the driver was hurt, not merely present. */
-const DRIVER_CASUALTY = ["در صحنه فوت شده", "به بیمارستان منتقل شده"];
+/** Collision types for which the form still requires at least one vehicle. */
+const VEHICLE_MINIMUM_WAIVED = [
+	"bicycle_pedestrian",
+	"pedestrian_fall",
+];
+
+/** Collision types that expect two or more vehicles (advisory warning). */
+const MULTI_VEHICLE_COLLISIONS = [
+	"vehicle_vehicle",
+	"multiple",
+	"vehicle_multiple",
+	"vehicle_parked",
+	"vehicle_motorcycle",
+	"motorcycle_motorcycle",
+	"vehicle_bicycle",
+	"motorcycle_bicycle",
+];
+
+/** Vehicle types that reveal the cargo question. */
+const CARGO_VEHICLE_IDS = [
+	"pickup",
+	"light_truck",
+	"truck",
+	"trailer",
+	"hazmat_tanker",
+];
+
+const NUMBERED_PLATE_TYPES = [
+	"national",
+	"motorcycle",
+	"free_zone_permanent",
+	"free_zone_temporary",
+	"temporary_special",
+];
+
+const CUSTOM_COMPONENT_IDS = EQUIPMENT_TYPES.flatMap((type) =>
+	type.components
+		.filter((component) =>
+			component.requires_custom_label || component.unit_id === null
+		)
+		.map((component) => component.component_id)
+);
+
+// ---------------------------------------------------------------------------
+// Cross-field warning rules
+// ---------------------------------------------------------------------------
+
+const anyIn = (paths: string[], values: string[]): Rule => ({
+	op: "or",
+	rules: paths.map((path): Rule => ({
+		op: "anyIn",
+		path,
+		value: values,
+	})),
+});
+
+const INJURED_RULE: Rule = {
+	op: "or",
+	rules: [
+		{
+			op: "anyIn",
+			path: "vehicles[].driver[].driver_presence",
+			value: ["hospital"],
+		},
+		{
+			op: "anyIn",
+			path: "vehicles[].passengers[].passenger_health",
+			value: ["injured"],
+		},
+		{
+			op: "anyIn",
+			path: "pedestrians[].pedestrian_health",
+			value: ["injured"],
+		},
+	],
+};
+
+const FATAL_RULE: Rule = anyIn(
+	[
+		"vehicles[].driver[].driver_presence",
+		"vehicles[].passengers[].passenger_health",
+		"pedestrians[].pedestrian_health",
+	],
+	["fatal"],
+);
+
+const SEVERITY_WARNINGS: Array<{ rule: Rule; message: string }> = [
+	{
+		rule: {
+			op: "and",
+			rules: [
+				{ op: "eq", path: "severity", value: "property" },
+				{
+					op: "or",
+					rules: [INJURED_RULE, FATAL_RULE],
+				},
+			],
+		},
+		message: "شدت خسارتی است، اما برای افراد مصدومیت یا فوت ثبت شده است.",
+	},
+	{
+		rule: {
+			op: "and",
+			rules: [
+				{ op: "eq", path: "severity", value: "injury" },
+				{ op: "not", rule: INJURED_RULE },
+			],
+		},
+		message: "شدت جرحی است، اما مصدومی ثبت نشده است.",
+	},
+	{
+		rule: {
+			op: "and",
+			rules: [
+				{ op: "eq", path: "severity", value: "injury" },
+				FATAL_RULE,
+			],
+		},
+		message: "شدت جرحی است، اما فوت در صحنه ثبت شده است.",
+	},
+	{
+		rule: {
+			op: "and",
+			rules: [
+				{ op: "eq", path: "severity", value: "fatal" },
+				{ op: "not", rule: FATAL_RULE },
+			],
+		},
+		message: "شدت فوتی در صحنه است، اما فوتی ثبت نشده است.",
+	},
+];
+
+const COLLISION_WARNINGS: Array<{ rule: Rule; message: string }> = [
+	{
+		rule: {
+			op: "and",
+			rules: [
+				{
+					op: "in",
+					path: "collision",
+					value: MULTI_VEHICLE_COLLISIONS,
+				},
+				{
+					op: "not",
+					rule: { op: "count", path: "vehicles", gte: 2 },
+				},
+			],
+		},
+		message: "برای نوع برخورد انتخاب‌شده کمتر از دو وسیله ثبت شده است.",
+	},
+	{
+		rule: {
+			op: "and",
+			rules: [
+				{ op: "count", path: "pedestrians", gte: 1 },
+				{
+					op: "nin",
+					path: "collision",
+					value: PEDESTRIAN_COLLISIONS,
+				},
+			],
+		},
+		message: "اطلاعات عابر پیاده با نوع برخورد انتخاب‌شده هم‌خوانی ندارد.",
+	},
+];
 
 // ---------------------------------------------------------------------------
 // Field helpers
@@ -232,8 +404,14 @@ const field = (
 	...extra,
 });
 
-/** Marks a field required, optionally only while a rule holds. */
-const must = (rule: Rule = { op: "always" }) => ({ requiredWhen: rule });
+/** Marks a field required, optionally while a rule holds. */
+const must = (
+	rule: Rule = { op: "always" },
+	requiredMessage?: string,
+): Partial<FieldNode> => ({
+	requiredWhen: rule,
+	...(requiredMessage ? { requiredMessage } : {}),
+});
 
 const choice = (
 	key: string,
@@ -250,214 +428,181 @@ const choice = (
 // Shared child groups
 // ---------------------------------------------------------------------------
 
-/** A person card: health + gender, used for passengers and pedestrians alike. */
-const personFields = (prefix = ""): ContentNode[] => [
-	choice(`${prefix}health`, "وضعیت فرد", PERSON_HEALTH, must()),
-	field(`${prefix}gender`, "جنسیت", "select", {
-		options: {
-			kind: "literal",
-			items: options([["مرد"], ["زن"], ["نامشخص"]]),
-		},
-	}),
+const personFields = (
+	prefix: "passenger_" | "pedestrian_",
+	statusLabel: string,
+	statusMessage: string,
+	attachmentsLabel: string,
+): ContentNode[] => [
+	choice(
+		`${prefix}health`,
+		statusLabel,
+		PERSON_HEALTH,
+		must(
+			{ op: "always" },
+			statusMessage,
+		),
+	),
+	choice(`${prefix}gender`, "جنسیت", GENDER),
+	field(`${prefix}attachments`, attachmentsLabel, "file"),
 ];
 
-const plateFields = (prefix: string): ContentNode[] => {
-	const letterField = (key: string, label: string) =>
-		field(
-			`${prefix}${key}`,
-			label,
-			"text",
-			{ inputModeMaxLengthHint: undefined } as never,
-		);
-
-	void letterField;
-
-	const fieldKey = (part: string) => `${prefix}plate_${part}`;
-
-	return [
-		choice(`${prefix}plateType`, "نوع پلاک", PLATE_TYPE, {
-			// Switching plate type invalidates the parts that were entered for the
-			// previous type, so they are cleared rather than left to look valid.
-			clearOnChange: [
-				`${prefix}plate_national`,
-				`${prefix}plate_motorcycle`,
-				`${prefix}plate_free`,
-			],
+const plateField = (): FieldNode => {
+	const digits = (
+		key: string,
+		label: string,
+		length: number,
+	): PlatePartInput => ({
+		key,
+		label,
+		kind: "digits",
+		length,
+		inputMode: "numeric",
+	});
+	return field("plate", "پلاک", "plate", {
+		visibleWhen: {
+			op: "in",
+			path: "plateType",
+			value: NUMBERED_PLATE_TYPES,
+		},
+		...must({
+			op: "in",
+			path: "plateType",
+			value: NUMBERED_PLATE_TYPES,
 		}),
-		// National plate: 2 digits / letter / 3 digits / 2 digits.
-		field(fieldKey("national"), "پلاک ملی", "plate", {
-			visibleWhen: { op: "eq", path: `${prefix}plateType`, value: "ملی" },
-			...must({ op: "eq", path: `${prefix}plateType`, value: "ملی" }),
-			plateVariants: [{
-				when: { op: "eq", path: `${prefix}plateType`, value: "ملی" },
+		plateVariants: [
+			{
+				when: { op: "eq", path: "plateType", value: "national" },
 				parts: [
+					digits("prefix", "دو رقم", 2),
 					{
-						key: "a",
-						label: "دو رقم",
-						kind: "digits",
-						length: 2,
-						inputMode: "numeric",
-					},
-					{
-						key: "b",
+						key: "letter",
 						label: "حرف",
 						kind: "select",
 						items: options(
-							[
-								"ب",
-								"ج",
-								"د",
-								"س",
-								"ص",
-								"ط",
-								"ق",
-								"ل",
-								"م",
-								"ن",
-								"و",
-								"ه",
-								"ی",
-								"ت",
-								"ع",
-								"ک",
-								"ژ",
-								"پ",
-								"ث",
-								"ز",
-								"ف",
-								"ش",
-								"گ",
-							]
-								.map((letter) => [letter] as [string]),
+							NATIONAL_LETTERS.map((
+								letter,
+							): [string] => [letter]),
 						),
 					},
-					{
-						key: "c",
-						label: "سه رقم",
-						kind: "digits",
-						length: 3,
-						inputMode: "numeric",
-					},
-					{
-						key: "d",
-						label: "کد",
-						kind: "digits",
-						length: 2,
-						inputMode: "numeric",
-					},
+					digits("serial", "سه رقم", 3),
+					digits("iran", "ایران", 2),
 				],
-			}],
-		}),
-		// Motorcycle plate: 3 digits / 5 digits.
-		field(fieldKey("motorcycle"), "پلاک موتورسیکلت", "plate", {
-			visibleWhen: {
-				op: "eq",
-				path: `${prefix}plateType`,
-				value: "موتورسیکلت",
 			},
-			...must({
-				op: "eq",
-				path: `${prefix}plateType`,
-				value: "موتورسیکلت",
-			}),
-			plateVariants: [{
+			{
+				when: { op: "eq", path: "plateType", value: "motorcycle" },
+				parts: [
+					digits("top", "سه رقم ردیف بالا", 3),
+					digits("bottom", "پنج رقم ردیف پایین", 5),
+				],
+			},
+			{
 				when: {
 					op: "eq",
-					path: `${prefix}plateType`,
-					value: "موتورسیکلت",
+					path: "plateType",
+					value: "free_zone_permanent",
 				},
 				parts: [
-					{
-						key: "a",
-						label: "سه رقم",
-						kind: "digits",
-						length: 3,
-						inputMode: "numeric",
-					},
-					{
-						key: "b",
-						label: "پنج رقم",
-						kind: "digits",
-						length: 5,
-						inputMode: "numeric",
-					},
+					digits("main", "شماره اصلی پنج‌رقمی", 5),
+					digits("code", "کد سمت راست دو رقمی", 2),
 				],
-			}],
-		}),
-		// Free-zone plate: region code / 5 digits.
-		field(fieldKey("free"), "پلاک منطقه آزاد", "plate", {
-			visibleWhen: {
-				op: "eq",
-				path: `${prefix}plateType`,
-				value: "منطقه آزاد",
 			},
-			...must({
-				op: "eq",
-				path: `${prefix}plateType`,
-				value: "منطقه آزاد",
-			}),
-			plateVariants: [{
+			{
 				when: {
 					op: "eq",
-					path: `${prefix}plateType`,
-					value: "منطقه آزاد",
+					path: "plateType",
+					value: "free_zone_temporary",
 				},
 				parts: [
-					{ key: "a", label: "کد منطقه", kind: "text" },
-					{
-						key: "b",
-						label: "شماره",
-						kind: "digits",
-						length: 5,
-						inputMode: "numeric",
-					},
+					digits("top", "شماره اصلی، پنج رقم", 5),
+					digits("part1", "کد بالای سمت راست، دو رقم", 2),
+					digits("bottom", "کد پایین سمت راست، چهار رقم", 4),
 				],
-			}],
-		}),
-		field(`${prefix}plate_temporary_a`, "شناسه پلاک گذر موقت", "text", {
-			visibleWhen: {
-				op: "in",
-				path: `${prefix}plateType`,
-				value: ["گذر موقت / خاص"],
 			},
-			...must({
-				op: "in",
-				path: `${prefix}plateType`,
-				value: ["گذر موقت / خاص"],
-			}),
-		}),
-		field(`${prefix}plate_temporary_b`, "شماره پلاک گذر موقت", "text", {
-			visibleWhen: {
-				op: "in",
-				path: `${prefix}plateType`,
-				value: ["گذر موقت / خاص"],
+			{
+				when: {
+					op: "eq",
+					path: "plateType",
+					value: "temporary_special",
+				},
+				parts: [
+					digits("prefix", "شماره اول، دو رقم", 2),
+					digits("serial", "شماره دوم، سه رقم", 3),
+					digits("top_code", "کد بالای سمت راست، دو رقم", 2),
+					digits("lower_first", "بخش اول کد پایین، دو رقم", 2),
+					digits(
+						"lower_second",
+						"بخش دوم کد پایین، یک یا دو رقم",
+						2,
+					),
+				],
 			},
-			...must({
-				op: "in",
-				path: `${prefix}plateType`,
-				value: ["گذر موقت / خاص"],
-			}),
-		}),
-	];
+		],
+	});
 };
 
+type PlatePartInput = NonNullable<
+	NonNullable<FieldNode["plateVariants"]>[number]["parts"][number]
+>;
+
 const vehicleFields = (): ContentNode[] => [
-	choice("vehicleType", "نوع وسیله نقلیه", VEHICLE_TYPE, must()),
-	...plateFields(""),
-	// Cargo only matters for heavy vehicles — the QA app's `heavy(v)` check.
-	choice("cargo", "نوع بار", CARGO, {
-		visibleWhen: { op: "in", path: "vehicleType", value: HEAVY_VEHICLES },
-		...must({ op: "in", path: "vehicleType", value: HEAVY_VEHICLES }),
-	}),
-	choice("mobility", "وضعیت جابه‌جایی پس از تصادف", MOBILITY, must()),
+	choice(
+		"vehicleType",
+		"نوع وسیله نقلیه",
+		VEHICLE_TYPE,
+		{
+			...must({ op: "always" }, "نوع وسیله نقلیه را مشخص کنید."),
+			clearOnChangeWhen: [{
+				paths: ["cargo"],
+				when: {
+					op: "nin",
+					path: "vehicleType",
+					value: CARGO_VEHICLE_IDS,
+				},
+			}],
+		},
+	),
+	choice(
+		"plateType",
+		"نوع پلاک",
+		PLATE_TYPE,
+		{
+			...must({ op: "always" }, "نوع پلاک را مشخص کنید."),
+			clearOnChange: ["plate"],
+		},
+	),
+	plateField(),
+	choice(
+		"cargo",
+		"نوع بار",
+		CARGO,
+		{
+			visibleWhen: {
+				op: "in",
+				path: "vehicleType",
+				value: CARGO_VEHICLE_IDS,
+			},
+			...must(
+				{
+					op: "in",
+					path: "vehicleType",
+					value: CARGO_VEHICLE_IDS,
+				},
+				"نوع بار را مشخص کنید.",
+			),
+		},
+	),
+	choice(
+		"mobility",
+		"وضعیت جابه‌جایی پس از تصادف",
+		MOBILITY,
+		must(
+			{ op: "always" },
+			"وضعیت جابه‌جایی پس از تصادف را مشخص کنید.",
+		),
+	),
 	field("vehicle_attachments", "مستندات وسیله", "file"),
-	// The driver belongs to the vehicle, so the two are one row. The QA prototype
-	// keeps them on separate sheets keyed by index, which can drift out of step;
-	// nesting removes the possibility of a driver attached to the wrong vehicle.
-	//
-	// Declared before `passengers` because the officer identifies who was driving
-	// before counting who was riding: the driver's row is the one that carries the
-	// documents question, and answering it first is what the client asked for.
+	// The driver belongs to the vehicle, so the two are one row.
 	{
 		kind: "repeatable",
 		key: "driver",
@@ -471,26 +616,43 @@ const vehicleFields = (): ContentNode[] => [
 				"driver_presence",
 				"وضعیت حضور راننده",
 				DRIVER_PRESENCE,
-				must(),
+				must({ op: "always" }, "وضعیت راننده را مشخص کنید."),
 			),
-			field("driver_gender", "جنسیت راننده", "select", {
-				options: {
-					kind: "literal",
-					items: options([["مرد"], ["زن"], ["نامشخص"]]),
-				},
-			}),
+			choice("driver_gender", "جنسیت راننده", GENDER),
 			choice(
 				"driver_documents",
 				"آیا مدارک راننده در دسترس است؟",
 				YES_NO,
+				{
+					confirmOnChange: {
+						title: "تغییر وضعیت مدارک",
+						message: "پیوست‌های مدارک راننده از پرونده حذف شوند؟",
+						confirmLabel: "تأیید و حذف",
+					},
+					clearOnChangeWhen: [{
+						paths: ["driver_document_photos"],
+						when: {
+							op: "eq",
+							path: "driver_documents",
+							value: "no",
+						},
+					}],
+				},
 			),
 			field("driver_document_photos", "تصویر مدارک", "file", {
 				visibleWhen: {
 					op: "eq",
 					path: "driver_documents",
-					value: "بله",
+					value: "yes",
 				},
-				...must({ op: "eq", path: "driver_documents", value: "بله" }),
+				...must(
+					{
+						op: "eq",
+						path: "driver_documents",
+						value: "yes",
+					},
+					"اگر مدارک در دسترس است، دست‌کم یک فایل اضافه کنید.",
+				),
 			}),
 		],
 	} as RepeatableNode,
@@ -500,9 +662,117 @@ const vehicleFields = (): ContentNode[] => [
 		key: "passengers",
 		label: "سرنشینان",
 		order: nextOrder(),
-		children: personFields("passenger_"),
+		children: personFields(
+			"passenger_",
+			"وضعیت فرد",
+			"وضعیت سرنشین را مشخص کنید.",
+			"مستندات سرنشین",
+		),
 	} as RepeatableNode,
 ];
+
+const damagesRepeatable = (): RepeatableNode => ({
+	kind: "repeatable",
+	key: "damages",
+	label: "آسیب تجهیزات راه",
+	itemLabel: "آسیب",
+	order: nextOrder(),
+	minItems: 1,
+	ui: "equipment_damage",
+	visibleWhen: { op: "eq", path: "hasDamage", value: "yes" },
+	children: [
+		choice(
+			"equipmentType",
+			"نوع تجهیزات راه",
+			EQUIPMENT_TYPE_OPTIONS,
+			{
+				...must({ op: "always" }, "نوع تجهیزات راه را مشخص کنید."),
+				confirmOnChange: {
+					title: "تغییر نوع تجهیز",
+					message:
+						"با تغییر نوع، ردیف‌ها، توضیحات و مستندات همین کارت پاک می‌شوند.",
+					confirmLabel: "تغییر نوع و پاک کردن",
+				},
+				clearOnChange: ["components", "description", "photos"],
+			},
+		),
+		{
+			kind: "repeatable",
+			key: "components",
+			label: "اجزای آسیب‌دیده",
+			itemLabel: "جزء",
+			order: nextOrder(),
+			minItems: 1,
+			children: [
+				choice("component", "عنوان جزء", [], {
+					options: {
+						kind: "catalog_components",
+						typePath: "equipmentType",
+					},
+					validation: {
+						message:
+							"این جزء در فهرست فعلی نیست. ردیف را پاک یا نوع تجهیز را به‌روز کنید.",
+					},
+					...must({ op: "always" }),
+				}),
+				field("quantity", "مقدار", "text", {
+					validation: {
+						message: "مقدار اعشاری مثبت وارد کنید.",
+					},
+					...must(
+						{ op: "always" },
+						"مقدار اعشاری مثبت وارد کنید.",
+					),
+				}),
+				choice(
+					"action",
+					"اقدام موردنیاز",
+					DAMAGE_ACTION,
+					must(
+						{ op: "always" },
+						"اقدام موردنیاز را انتخاب کنید.",
+					),
+				),
+				field("customLabel", "عنوان تجهیز یا جزء", "text", {
+					visibleWhen: {
+						op: "in",
+						path: "component",
+						value: CUSTOM_COMPONENT_IDS,
+					},
+					...must(
+						{
+							op: "in",
+							path: "component",
+							value: CUSTOM_COMPONENT_IDS,
+						},
+						"عنوان را وارد کنید.",
+					),
+				}),
+				field("customUnit", "عنوان واحد", "text", {
+					visibleWhen: {
+						op: "in",
+						path: "component",
+						value: CUSTOM_COMPONENT_IDS,
+					},
+					...must(
+						{
+							op: "in",
+							path: "component",
+							value: CUSTOM_COMPONENT_IDS,
+						},
+						"عنوان واحد را وارد کنید.",
+					),
+				}),
+			],
+		} as RepeatableNode,
+		field(
+			"description",
+			"توضیحات خسارت (اختیاری)",
+			"textarea",
+		),
+		field("photos", "مستندات خسارت", "file"),
+	],
+});
 
 // ---------------------------------------------------------------------------
 // Pages
@@ -511,8 +781,8 @@ const vehicleFields = (): ContentNode[] => [
 const pages: PageNode[] = [
 	{
 		key: "location",
-		title: "موقعیت واقعه",
-		description: "محل دقیق واقعه را روی نقشه مشخص کنید.",
+		title: "موقعیت",
+		description: "محل دقیق واقعه و خط عبور را کنترل کنید.",
 		icon: "mapPin",
 		order: 1,
 		sections: [{
@@ -523,23 +793,34 @@ const pages: PageNode[] = [
 				choice(
 					"direction",
 					"جهت حرکت",
-					options([["اهواز به بندر امام"], ["بندر امام به اهواز"]]),
+					options([
+						["outbound", "اهواز به بندر امام"],
+						["inbound", "بندر امام به اهواز"],
+						["mahshahr_to_bandar_imam", "ماهشهر به بندر امام"],
+						["bandar_imam_to_mahshahr", "بندر امام به ماهشهر"],
+					]),
+					must(
+						{ op: "always" },
+						"جهت حرکت را مشخص کنید.",
+					),
 				),
 				choice(
 					"lane",
 					"خط / باند",
-					// Two carriageways, not three: آزادراه خلیج فارس — the road this
-					// form's demo organization patrols — carries one lane each way, so
-					// «خط ۳» would offer a lane the officer cannot be standing in.
 					options([
-						["شانه راست"],
-						["خط ۱"],
-						["خط ۲"],
-						["شانه چپ / میانی"],
+						["right_shoulder", "شانه راست"],
+						["lane_1", "خط ۱"],
+						["lane_2", "خط ۲"],
+						["median_shoulder", "شانه چپ / میانی"],
 					]),
-					must(),
+					must({ op: "always" }, "خط / باند را مشخص کنید."),
 				),
-				field("incident_coords", "موقعیت روی نقشه", "location", must()),
+				field("incident_coords", "موقعیت روی نقشه", "location", {
+					...must(
+						{ op: "always" },
+						"محل واقعه را روی نقشه تعیین و تأیید کنید.",
+					),
+				}),
 			],
 		}],
 	},
@@ -554,18 +835,19 @@ const pages: PageNode[] = [
 			title: "زمان وقوع",
 			order: 1,
 			nodes: [
-				// Both start at now: an officer at the roadside is describing an
-				// incident that has just happened, and the common case should not
-				// need a picker opened at all. It is a default, not a fact — the
-				// officer can change either answer, and a value restored from a
-				// saved draft always wins over it (`seedDefaultAnswers`).
 				field("date_of_accident", "تاریخ وقوع", "date", {
-					...must(),
+					...must(
+						{ op: "always" },
+						"تاریخ وقوع معتبر را وارد کنید.",
+					),
 					binding: { kind: "pure", path: "date_of_accident" },
 					defaultSource: "now",
 				}),
 				field("time_of_accident", "ساعت وقوع", "time", {
-					...must(),
+					...must(
+						{ op: "always" },
+						"ساعت وقوع معتبر را وارد کنید.",
+					),
 					defaultSource: "now",
 				}),
 				field("notes", "توضیحات (اختیاری)", "textarea"),
@@ -584,91 +866,32 @@ const pages: PageNode[] = [
 			order: 1,
 			nodes: [
 				choice("severity", "شدت تصادف", SEVERITY, {
-					...must(),
-					// No relation binding: this is a literal choice, so its answer is
-					// 'خسارتی' rather than a record id. Binding it would make every
-					// submission fail the backend's `typeId: objectIdValidation`. The
-					// answer is still stored, in `dynamic_answers`.
-					// Damage-only severity with a casualty on file is contradictory:
-					// warn without blocking, exactly as the QA app does.
-					validation: {
-						warnings: [{
-							rule: {
-								op: "and",
-								rules: [
-									{
-										op: "eq",
-										path: "severity",
-										value: "خسارتی",
-									},
-									{
-										op: "or",
-										rules: [
-											// `: Rule` is not decoration: spreading a mapped array
-											// into a larger literal drops the contextual type,
-											// and `op` would widen to `string`.
-											...PERSON_PATHS.map((
-												path,
-											): Rule => ({
-												op: "anyIn",
-												path,
-												value: [
-													"مصدوم",
-													"فوتی در صحنه",
-												],
-											})),
-											// The driver's own condition, now that the form
-											// asks for no driver health. Without this the
-											// check would stop seeing a driver casualty at
-											// all — the one person every vehicle has.
-											{
-												op: "anyIn",
-												path:
-													"vehicles[].driver.presence",
-												value: DRIVER_CASUALTY,
-											},
-										],
-									},
-								],
-							},
-							message:
-								"شدت خسارتی با وجود مصدوم یا فوتی سازگار نیست.",
-						}],
-					},
+					...must(
+						{ op: "always" },
+						"شدت تصادف را مشخص کنید.",
+					),
+					validation: { warnings: SEVERITY_WARNINGS },
 				}),
 				choice("collision", "نوع برخورد", COLLISION, {
-					...must(),
-					// Literal choices, so no relation binding — see `severity` above.
-					validation: {
-						warnings: [{
-							rule: {
-								op: "and",
-								rules: [
-									{
-										op: "eq",
-										path: "collision",
-										value: "برخورد با وسیله نقلیه",
-									},
-									// «Fewer than two vehicles on file», written as the
-									// negation of `gte: 2` because `count` has no `lt`.
-									// The rule used to carry `count >= 2` *and*
-									// `not (count >= 2)` — a contradiction, false for
-									// every possible answer, so this warning could never
-									// fire however the report was filled in.
-									{
-										op: "not",
-										rule: {
-											op: "count",
-											path: "vehicles",
-											gte: 2,
-										},
-									},
-								],
-							},
-							message:
-								"برای برخورد با وسیله نقلیه بیش از یک وسیله لازم است.",
-						}],
+					...must(
+						{ op: "always" },
+						"نوع برخورد را مشخص کنید.",
+					),
+					confirmOnChange: {
+						title: "تغییر نوع برخورد",
+						message:
+							"با انتخاب این نوع برخورد، اطلاعات ثبت‌شده عابران پیاده و مستنداتشان حذف و مرحله عابران غیرفعال می‌شود.",
+						confirmLabel: "تغییر و حذف اطلاعات",
 					},
+					clearOnChangeWhen: [{
+						paths: ["pedestrians"],
+						when: {
+							op: "nin",
+							path: "collision",
+							value: PEDESTRIAN_COLLISIONS,
+						},
+					}],
+					validation: { warnings: COLLISION_WARNINGS },
 				}),
 			],
 		}],
@@ -676,7 +899,7 @@ const pages: PageNode[] = [
 	{
 		key: "environment",
 		title: "شرایط محیطی",
-		description: "شرایط قابل مشاهده در زمان حضور در صحنه.",
+		description: "شرایط قابل مشاهده در زمان وقوع را ثبت کنید.",
 		icon: "sun",
 		order: 4,
 		sections: [{
@@ -684,11 +907,24 @@ const pages: PageNode[] = [
 			title: "روشنایی و هوا",
 			order: 1,
 			nodes: [
-				choice("lighting", "وضعیت روشنایی", LIGHTING, {
-					...must(),
-					// Literal choices, so no relation binding — see `severity` above.
-				}),
-				choice("weather", "وضع هوا", WEATHER, must()),
+				choice(
+					"lighting",
+					"وضعیت روشنایی",
+					LIGHTING,
+					must(
+						{ op: "always" },
+						"وضعیت روشنایی را مشخص کنید.",
+					),
+				),
+				choice(
+					"weather",
+					"وضع هوا",
+					WEATHER,
+					must(
+						{ op: "always" },
+						"وضع هوا را مشخص کنید.",
+					),
+				),
 			],
 		}],
 	},
@@ -710,6 +946,11 @@ const pages: PageNode[] = [
 					itemLabel: "وسیله نقلیه",
 					order: nextOrder(),
 					minItems: 1,
+					minItemsWhen: {
+						op: "nin",
+						path: "collision",
+						value: VEHICLE_MINIMUM_WAIVED,
+					},
 					children: vehicleFields(),
 				} as RepeatableNode,
 			],
@@ -717,13 +958,18 @@ const pages: PageNode[] = [
 	},
 	{
 		key: "people",
-		title: "افراد",
-		description: "وضعیت رانندگان، سرنشینان و عابران.",
+		title: "عابران پیاده درگیر",
+		description: "اطلاعات عابران پیاده درگیر را ثبت کنید.",
 		icon: "users",
 		order: 6,
+		visibleWhen: {
+			op: "in",
+			path: "collision",
+			value: PEDESTRIAN_COLLISIONS,
+		},
 		sections: [{
 			key: "peopleSection",
-			title: "عابران",
+			title: "عابران پیاده",
 			order: 1,
 			nodes: [
 				{
@@ -732,37 +978,22 @@ const pages: PageNode[] = [
 					label: "عابر پیاده",
 					itemLabel: "عابر پیاده",
 					order: nextOrder(),
-					children: [
-						choice(
-							"pedestrian_health",
-							"وضعیت عابر",
-							PERSON_HEALTH,
-							must(),
-						),
-						field("pedestrian_gender", "جنسیت", "select", {
-							options: {
-								kind: "literal",
-								items: options([["مرد"], ["زن"], ["نامشخص"]]),
-							},
-						}),
-					],
+					children: personFields(
+						"pedestrian_",
+						"وضعیت عابر",
+						"وضعیت عابر پیاده را مشخص کنید.",
+						"مستندات عابر پیاده",
+					),
 				} as RepeatableNode,
 			],
 		}],
 	},
 	{
 		key: "facilityDamage",
-		title: "آسیب تجهیزات راه",
-		description:
-			"اگر به تجهیزات راه آسیبی وارد شده، جزئیات آن را ثبت کنید.",
+		title: "آسیب به تجهیزات راه",
+		description: "جزئیات اجزای آسیب‌دیده و اقدام موردنیاز را ثبت کنید.",
 		icon: "wrench",
 		order: 7,
-		// Always reachable. This page used to be conditional on `hasDamage`, which
-		// made the question that gates it unanswerable — the QA prototype's own
-		// circular gate. It is also the only place road-equipment damage is
-		// reported now that the control centre is not yet operational, so it must
-		// not be skipped. The answer gates the *list* instead: «بله» reveals
-		// «افزودن آسیب» on the spot, «خیر» files the page with nothing on it.
 		sections: [{
 			key: "facilityDamageSection",
 			title: "آسیب تجهیزات",
@@ -770,74 +1001,42 @@ const pages: PageNode[] = [
 			nodes: [
 				choice(
 					"hasDamage",
-					"آیا به تجهیزات راه آسیبی وارد شده است؟",
+					"آیا به تجهیزات راه آسیب وارد شده است؟",
 					YES_NO,
 					{
-						...must(),
+						...must(
+							{ op: "always" },
+							"مشخص کنید آیا تجهیزات راه آسیب دیده‌اند.",
+						),
 						description:
 							"در صورت انتخاب «بله»، فهرست آسیب‌ها برای ثبت جزئیات فعال می‌شود.",
+						confirmOnChange: {
+							title: "تغییر پاسخ آسیب تجهیزات",
+							message:
+								"با انتخاب «خیر»، تمام کارت‌های خسارت و مستندات آن‌ها پاک می‌شوند.",
+							confirmLabel: "تأیید و پاک کردن",
+						},
+						clearOnChangeWhen: [{
+							paths: ["damages"],
+							when: {
+								op: "eq",
+								path: "hasDamage",
+								value: "no",
+							},
+						}],
 					},
 				),
-				{
-					kind: "repeatable",
-					key: "damages",
-					label: "آسیب تجهیزات راه",
-					itemLabel: "آسیب",
-					order: nextOrder(),
-					minItems: 1,
-					// No `requiredWhen`: an invisible node is never required
-					// (`isNodeRequired` says so), and the validator skips it outright,
-					// so a rule here would read like a second gate without being one.
-					// `minItems` is what makes «بله» mean "record at least one".
-					visibleWhen: { op: "eq", path: "hasDamage", value: "بله" },
-					children: [
-						choice(
-							"damage_type",
-							"نوع تجهیزات راه",
-							FACILITY_TYPE,
-							must(),
-						),
-						field("damage_other", "عنوان تجهیز", "text", {
-							visibleWhen: {
-								op: "eq",
-								path: "damage_type",
-								value: "سایر",
-							},
-							...must({
-								op: "eq",
-								path: "damage_type",
-								value: "سایر",
-							}),
-						}),
-						field(
-							"damage_description",
-							"شرح کوتاه خسارت",
-							"textarea",
-							must(),
-						),
-						// A damage record references the vehicle list: a cross-group
-						// reference the QA app builds by hand.
-						field(
-							"damage_vehicleId",
-							"وسیله مرتبط با این خسارت",
-							"select",
-							{
-								options: { kind: "literal", items: [] },
-								optionalHint: "نامشخص",
-							},
-						),
-						field("damage_photos", "تصاویر آسیب", "file"),
-					],
-				} as RepeatableNode,
+				damagesRepeatable(),
 			],
 		}],
 	},
 	{
 		key: "review",
-		title: "بازبینی نهایی",
-		description: "اطلاعات را کنترل و گزارش را برای ارسال آماده کنید.",
+		title: "بازبینی و ثبت نهایی",
+		description: "اطلاعات را کنترل و گزارش را روی این دستگاه ثبت کنید.",
 		icon: "checkCircle",
 		order: 8,
+		ui: "review",
 		sections: [{
 			key: "reviewSection",
 			title: "توضیحات نهایی",

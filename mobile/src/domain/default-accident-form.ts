@@ -40,8 +40,14 @@ export const DEFAULT_ACCIDENT_FORM_ICON = 'car';
  * `emergency`, `driver_health`) that this build no longer renders. They are
  * preserved untouched and simply ignored — a report in progress must never be
  * damaged by the form moving on under it.
+ *
+ * `3`: option values moved from Persian literals to the spec's exact data keys
+ * (`property`, `vehicle_pedestrian`, `outbound`, …) and legacy damage card keys
+ * were replaced by the catalog-backed card. A v2 draft carrying the old literals
+ * is rejected by option membership rather than silently accepted as a new key,
+ * while unknown keys remain preserved.
  */
-export const DEFAULT_ACCIDENT_FORM_VERSION = 2;
+export const DEFAULT_ACCIDENT_FORM_VERSION = 3;
 
 export const DEFAULT_ACCIDENT_FORM_SCHEMA_VERSION = 1;
 

@@ -57,6 +57,21 @@ describe('bundled default accident form', () => {
 		expect(visiblePages(defaultAccidentForm, {}).length).toBeGreaterThan(0);
 	});
 
+	it('reports version 3 so a v2 draft with old literals is distinguishable', () => {
+		expect(defaultAccidentFormPayload().version).toEqual({ version: 3 });
+		const result = validateForm(defaultAccidentForm, {
+			severity: 'خسارتی',
+			direction: 'اهواز به بندر امام',
+		});
+		for (const path of ['severity', 'direction']) {
+			expect(
+				result.errors.some((issue) =>
+					issue.path === path && issue.message === 'گزینه انتخابی معتبر نیست.'
+				),
+			).toBe(true);
+		}
+	});
+
 	it('has a unique key per field, so answers cannot collide', () => {
 		const keys: string[] = [];
 		const visit = (nodes: unknown[] | undefined) => {

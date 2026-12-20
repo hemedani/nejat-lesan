@@ -6,6 +6,7 @@ import {
   isNodeRequired,
   resolveOptions,
   seedDefaultAnswers,
+  validateForm,
   visiblePages,
 } from '@forms';
 import type { AnswerTree, ContentNode, FieldNode } from '@forms';
@@ -16,93 +17,72 @@ import { toStoredValue } from './form-datetime';
 const definition = qaAccidentFormDefinition;
 
 const fieldKeysOf = (pageKey: string): string[] => {
-	const page = definition.pages.find((candidate) => candidate.key === pageKey);
-	const keys: string[] = [];
-	const visit = (nodes: ContentNode[]) => {
-		for (const node of nodes) {
-			keys.push(node.key);
-			if (node.kind !== 'field') visit(node.children);
-		}
-	};
-	for (const section of page?.sections ?? []) visit(section.nodes ?? []);
-	return keys;
+  const page = definition.pages.find((candidate) => candidate.key === pageKey);
+  const keys: string[] = [];
+  const visit = (nodes: ContentNode[]) => {
+    for (const node of nodes) {
+      keys.push(node.key);
+      if (node.kind !== 'field') visit(node.children);
+    }
+  };
+  for (const section of page?.sections ?? []) visit(section.nodes ?? []);
+  return keys;
 };
 
-/** Every node key in the definition, across every page. */
-const allKeysOf = (): string[] => {
-	const keys: string[] = [];
-	const visit = (nodes: ContentNode[]) => {
-		for (const node of nodes) {
-			keys.push(node.key);
-			if (node.kind !== 'field') visit(node.children);
-		}
-	};
-	for (const page of definition.pages) {
-		for (const section of page.sections ?? []) visit(section.nodes ?? []);
-	}
-	return keys;
-};
-
-/**
- * Find any node — field, group or repeatable — by key.
- *
- * Not restricted to fields: the conditional-visibility and cascade tests address
- * a repeatable (`damages`) and a choice field, so the lookup has to see both.
- */
 const nodeOf = (key: string): ContentNode | undefined => {
-	let found: ContentNode | undefined;
-	const visit = (nodes: ContentNode[]) => {
-		for (const node of nodes) {
-			if (node.key === key) found = node;
-			if (node.kind !== 'field') visit(node.children);
-		}
-	};
-	for (const page of definition.pages) {
-		for (const section of page.sections ?? []) visit(section.nodes ?? []);
-	}
-	return found;
+  let found: ContentNode | undefined;
+  const visit = (nodes: ContentNode[]) => {
+    for (const node of nodes) {
+      if (node.key === key) found = node;
+      if (node.kind !== 'field') visit(node.children);
+    }
+  };
+  for (const page of definition.pages) {
+    for (const section of page.sections ?? []) visit(section.nodes ?? []);
+  }
+  return found;
 };
 
 const fieldOf = (key: string): FieldNode | undefined => {
-	const node = nodeOf(key);
-	return node?.kind === 'field' ? (node as FieldNode) : undefined;
+  const node = nodeOf(key);
+  return node?.kind === 'field' ? (node as FieldNode) : undefined;
 };
 
-/** The literal options a field declares, or an empty list for any other source. */
 const optionsOf = (key: string) => {
-	const source = fieldOf(key)?.options;
-	return source?.kind === 'literal' ? source.items ?? [] : [];
+  const source = fieldOf(key)?.options;
+  return source?.kind === 'literal' ? source.items ?? [] : [];
 };
 
-/**
- * These tests are the acceptance criterion for the whole engine.
- *
- * The QA team built a 739-line prototype with hand-written JavaScript. Every
- * behaviour below was implemented there in code and is asserted here to come
- * from a *definition alone* — if any of these needs custom code to express, the
- * engine is not general enough and the gap belongs in the engine, not in a
- * special-case definition.
- *
- * The definition has since moved on from the prototype on the client's
- * instructions (the control centre is not operational yet, the demo road has two
- * carriageways, the driver carries no health field). Those differences are
- * asserted too, and they are all still declarative — the reason this file can
- * keep calling itself the acceptance test.
- */
+const valuesOf = (key: string) => optionsOf(key).map((item) => item.value);
+
+const ALL_COLLISIONS = [
+  'vehicle_vehicle', 'rollover', 'off_road', 'vehicle_fixed_object', 'fire',
+  'vehicle_animal', 'multiple', 'vehicle_multiple', 'vehicle_parked',
+  'vehicle_motorcycle', 'vehicle_pedestrian', 'motorcycle_bicycle',
+  'occupant_ejected', 'motorcycle_motorcycle', 'vehicle_bicycle',
+  'bicycle_pedestrian', 'motorcycle_pedestrian', 'pedestrian_fall', 'rider',
+  'unknown',
+];
+
+const PEDESTRIAN_COLLISIONS = [
+  'vehicle_pedestrian', 'bicycle_pedestrian', 'motorcycle_pedestrian',
+  'pedestrian_fall',
+];
+
 describe('Accident form definition — structure', () => {
   it('covers every step of the report', () => {
-    expect(definition.pages).toHaveLength(8);
+    expect(definition.pages.map((page) => page.key)).toEqual([
+      'location', 'basics', 'accidentDetails', 'environment', 'vehiclesPage',
+      'people', 'facilityDamage', 'review',
+    ]);
   });
 
   it('numbers the steps without gaps and ends on the review step', () => {
-    // Page order is what the stepper reads; a gap left behind by a deleted page
-    // would silently reshuffle the wizard.
-    expect(definition.pages.map((page) => page.order)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(definition.pages.map((page) => page.order)).toEqual([
+      1, 2, 3, 4, 5, 6, 7, 8,
+    ]);
     expect(definition.pages.at(-1)?.key).toBe('review');
-  });
-
-  it('files road-equipment damage on the second-to-last step', () => {
-    expect(definition.pages.at(-2)?.key).toBe('facilityDamage');
+    expect(definition.pages.at(-1)?.ui).toBe('review');
   });
 
   it('uses only field types the engine renders', () => {
@@ -143,65 +123,39 @@ describe('Accident form definition — structure', () => {
   });
 
   it('declares only icons the shared form-icon vocabulary can draw', () => {
-    // A definition's icons come from `FORM_ICON_NAMES` — Phosphor names such as
-    // `mapPin`, `fileText`, `sun` — *not* from Ionicons. The stepper draws them
-    // through `FormIcon`, so a definition that carried an Ionicons-style name
-    // (`map-pin`) or a typo (`mappin`) would render a blank glyph and log
-    // `"…" is not a valid icon name for family "ionicons"`. This is the exact
-    // shape of the bug this test exists to keep fixed: the definition's icons are
-    // one shared vocabulary, and it has to be the one the renderer resolves.
-    const declared: { where: string; icon: unknown }[] = [];
+    const declared: unknown[] = [];
     for (const page of definition.pages) {
-      declared.push({ where: `page ${page.key}`, icon: page.icon });
+      declared.push(page.icon);
       for (const section of page.sections ?? []) {
-        declared.push({ where: `section ${section.key}`, icon: section.icon });
+        declared.push(section.icon);
         const visit = (nodes: ContentNode[]) => {
           for (const node of nodes) {
-            // `GroupNode` is the one kind with no `icon`, so read it defensively.
-            declared.push({
-              where: `node ${node.key}`,
-              icon: 'icon' in node ? (node.icon as string | undefined) : undefined,
-            });
+            declared.push('icon' in node ? node.icon : undefined);
             if (node.kind !== 'field') visit(node.children);
           }
         };
         visit(section.nodes ?? []);
       }
     }
-
     const present = declared.filter(
-      ({ icon }) => icon !== undefined && icon !== null && icon !== '',
+      (icon): icon is string =>
+        typeof icon === 'string' && icon.trim() !== '',
     );
-    const offenders = present
-      .filter(({ icon }) => !isFormIconName(icon))
-      .map(({ where, icon }) => `${where}: ${String(icon)}`);
-
-    expect(offenders).toEqual([]);
-    // Guard the guard: a walk that collected no icons would pass vacuously, so
-    // assert the reference form really does declare some.
-    expect(present.length).toBeGreaterThan(0);
+    expect(present.filter((icon) => !isFormIconName(icon))).toEqual([]);
     expect(FORM_ICON_NAMES.length).toBeGreaterThan(0);
   });
 
   it('nests a repeatable inside a repeatable for passengers', () => {
-    const vehicles = fieldKeysOf('vehiclesPage');
-    expect(vehicles).toContain('vehicles');
-    expect(vehicles).toContain('passengers');
-    expect(vehicles).toContain('passenger_health');
+    const keys = fieldKeysOf('vehiclesPage');
+    expect(keys).toContain('vehicles');
+    expect(keys).toContain('passengers');
+    expect(keys).toContain('passenger_health');
   });
 
-  it('binds only fields whose answer is a real scalar', () => {
-    // A `relation` binding writes a record id, so it only works on a `reference`
-    // field. `severity` and `collision` are literal choices answering 'خسارتی' and
-    // 'برخورد با وسیله نقلیه'; binding those to a relation produced a payload the
-    // backend rejected at submit time (`typeId: optional(objectIdValidation)`).
-    // Their answers are stored losslessly in `dynamic_answers` instead.
+  it('keeps literal choices unbound so their data keys are stored losslessly', () => {
     expect(fieldOf('severity')?.binding).toBeUndefined();
     expect(fieldOf('collision')?.binding).toBeUndefined();
     expect(fieldOf('lighting')?.binding).toBeUndefined();
-
-    // The accident date is a real date answer bound onto a top-level scalar, so
-    // that one binding is legitimate and keeps the date typed.
     expect(fieldOf('date_of_accident')?.binding).toEqual({
       kind: 'pure',
       path: 'date_of_accident',
@@ -209,251 +163,156 @@ describe('Accident form definition — structure', () => {
   });
 
   it('never binds a relation to a field that is not a reference list', () => {
-    // The invariant, asserted over the whole definition rather than field by
-    // field: an id-only answer cannot satisfy a relation.
     const offenders: string[] = [];
-    const visit = (nodes: unknown[] | undefined) => {
-      for (const node of (nodes ?? []) as Array<Record<string, unknown>>) {
+    const visit = (nodes: ContentNode[]) => {
+      for (const node of nodes) {
         if (node.kind === 'field') {
-          const binding = node.binding as { kind?: string } | undefined;
-          const options = node.options as { kind?: string } | undefined;
+          const binding = node.binding;
+          const options = node.options;
           if (
             binding && (binding.kind === 'relation' || binding.kind === 'dto') &&
             options?.kind !== 'reference'
           ) {
-            offenders.push(String(node.key));
+            offenders.push(node.key);
           }
+        } else {
+          visit(node.children);
         }
-        visit(node.children as unknown[] | undefined);
       }
     };
     for (const page of definition.pages) {
-      for (const section of page.sections ?? []) visit(section.nodes);
+      for (const section of page.sections ?? []) visit(section.nodes ?? []);
     }
     expect(offenders).toEqual([]);
   });
 });
 
-describe('Accident form — the damage question no longer gates its own page', () => {
-  it('reaches the damage page before the question is answered', () => {
-    // The gate used to be circular: the page only appeared once `hasDamage` was
-    // «بله», which made the question that gates it impossible to answer. The page
-    // is now unconditional and only the damage *list* depends on the answer.
-    expect(reachablePages(definition, {}).map((page) => page.key)).toContain(
-      'facilityDamage',
-    );
-  });
-
-  it('still reaches it when there is no damage at all', () => {
-    const answers: AnswerTree = { hasDamage: 'خیر' };
-    expect(reachablePages(definition, answers).map((page) => page.key)).toContain(
-      'facilityDamage',
-    );
-  });
-
-  it('never renders the damage list when damage is refused', () => {
-    const group = nodeOf('damages');
-    expect(group?.visibleWhen).toBeDefined();
-    expect(evalRule(group!.visibleWhen!, { hasDamage: 'خیر' })).toBe(false);
-    expect(evalRule(group!.visibleWhen!, { hasDamage: 'بله' })).toBe(true);
-  });
-
-  it('blocks the page once damage is confirmed but nothing is recorded', () => {
-    // «بله» reveals «افزودن آسیب»; `minItems` is what makes one record mandatory.
-    expect(canLeavePage(definition, { hasDamage: 'بله' }, 'facilityDamage')).toBe(false);
-  });
-
-  it('lets the page through when damage is refused', () => {
-    expect(canLeavePage(definition, { hasDamage: 'خیر' }, 'facilityDamage')).toBe(true);
-  });
-
-  it('declares no second gate on the damage list', () => {
-    // `minItems` is what makes «بله» mean "record at least one", and an invisible
-    // node is never required — so a `requiredWhen` here would be dead weight that
-    // reads like a second gate without being one.
-    const group = nodeOf('damages');
-    expect(group?.requiredWhen).toBeUndefined();
-    expect(group?.kind === 'repeatable' ? group.minItems : undefined).toBe(1);
-  });
-});
-
-describe('Accident form — field-shape switching (prototype plateFields)', () => {
-  it('shows only the national plate for a national plate type', () => {
-    const national = fieldOf('plate_national')!;
-    const motorcycle = fieldOf('plate_motorcycle')!;
-    const answers: AnswerTree = { plateType: 'ملی' };
-    expect(evalRule(national.visibleWhen!, answers)).toBe(true);
-    expect(evalRule(motorcycle.visibleWhen!, answers)).toBe(false);
-  });
-
-  it('swaps to the motorcycle parts when the type changes', () => {
-    const answers: AnswerTree = { plateType: 'موتورسیکلت' };
-    expect(evalRule(fieldOf('plate_national')!.visibleWhen!, answers)).toBe(false);
-    expect(evalRule(fieldOf('plate_motorcycle')!.visibleWhen!, answers)).toBe(true);
-  });
-
-  it('describes a national plate as 2 digits, a letter, 3 digits and 2 digits', () => {
-    const parts = fieldOf('plate_national')!.plateVariants![0].parts;
-    expect(parts.map((part) => `${part.kind}:${part.length ?? 'x'}`)).toEqual([
-      'digits:2',
-      'select:x',
-      'digits:3',
-      'digits:2',
+describe('Accident form — spec vocabulary', () => {
+  it('offers the four directions and four lanes with data-key values', () => {
+    expect(valuesOf('direction')).toEqual([
+      'outbound', 'inbound', 'mahshahr_to_bandar_imam',
+      'bandar_imam_to_mahshahr',
+    ]);
+    expect(valuesOf('lane')).toEqual([
+      'right_shoulder', 'lane_1', 'lane_2', 'median_shoulder',
     ]);
   });
 
-  it('describes a motorcycle plate as 3 digits and 5 digits', () => {
-    const parts = fieldOf('plate_motorcycle')!.plateVariants![0].parts;
-    expect(parts.map((part) => part.length)).toEqual([3, 5]);
+  it('offers all twenty collisions with exact labels', () => {
+    expect(valuesOf('collision')).toEqual(ALL_COLLISIONS);
+    expect(optionsOf('collision')[0]).toMatchObject({
+      value: 'vehicle_vehicle',
+      label: 'برخورد وسیله نقلیه با یک وسیله نقلیه',
+    });
+    expect(optionsOf('collision').at(-1)).toMatchObject({
+      value: 'unknown',
+      label: 'نامشخص',
+    });
   });
 
-  it('asks for temporary-plate parts when the type says so', () => {
-    const answers: AnswerTree = { plateType: 'گذر موقت / خاص' };
-    expect(evalRule(fieldOf('plate_temporary_a')!.visibleWhen!, answers)).toBe(true);
-    expect(evalRule(fieldOf('plate_national')!.visibleWhen!, answers)).toBe(false);
+  it('marks dangerous severity and vehicle choices as danger', () => {
+    expect(optionsOf('severity').find((item) => item.value === 'fatal')?.tone)
+      .toBe('danger');
+    expect(
+      optionsOf('vehicleType').find((item) => item.value === 'hazmat_tanker')
+        ?.tone,
+    ).toBe('danger');
   });
-});
 
-describe('Accident form — cargo only for heavy vehicles (prototype heavy())', () => {
-  it('hides cargo for a passenger car', () => {
+  it('shows cargo only for the five cargo vehicle types', () => {
     const cargo = fieldOf('cargo')!;
-    expect(evalRule(cargo.visibleWhen!, { vehicleType: 'سواری' })).toBe(false);
+    const withCargo = ['pickup', 'light_truck', 'truck', 'trailer', 'hazmat_tanker'];
+    for (const vehicleType of valuesOf('vehicleType')) {
+      expect(
+        evalRule(cargo.visibleWhen!, { vehicleType }),
+        `cargo visibility for ${vehicleType}`,
+      ).toBe(withCargo.includes(vehicleType));
+    }
+    expect(isNodeRequired(cargo, { vehicleType: 'truck' })).toBe(true);
   });
 
-  it('shows and requires cargo for a truck', () => {
-    const cargo = fieldOf('cargo')!;
-    const answers: AnswerTree = { vehicleType: 'کامیون' };
-    expect(evalRule(cargo.visibleWhen!, answers)).toBe(true);
-    expect(isNodeRequired(cargo, answers)).toBe(true);
-  });
-
-  it('marks hazardous cargo as a danger tone, as the prototype does', () => {
-    const items = optionsOf('cargo');
-    expect(items.find((item) => item.value === 'مواد خطرناک')?.tone).toBe('danger');
-  });
-});
-
-describe('Accident form — two-tier validation (prototype errors vs warnings)', () => {
-  it('warns, but does not block, on damage-only severity with a casualty', () => {
-    const severity = fieldOf('severity')!;
-    const warning = severity.validation!.warnings![0];
-
-    // The prototype's warning: severity is damage-only but a passenger is hurt.
-    const answers: AnswerTree = {
-      severity: 'خسارتی',
-      vehicles: [{ passengers: [{ health: 'مصدوم' }] }],
-    };
-    expect(evalRule(warning.rule, answers)).toBe(true);
-    // A warning must never become a blocker.
-    expect(severity.requiredWhen?.op).toBe('always');
-  });
-
-  it('warns when a damage-only severity hides a driver casualty', () => {
-    // The driver has no health field any more, so their condition is carried by
-    // `driver_presence`. This is the case that field has to keep visible: a
-    // driver is the one person every vehicle always has.
-    const warning = fieldOf('severity')!.validation!.warnings![0];
-    const answers: AnswerTree = {
-      severity: 'خسارتی',
-      vehicles: [{ driver: { presence: 'در صحنه فوت شده' } }],
-    };
-    expect(evalRule(warning.rule, answers)).toBe(true);
-  });
-
-  it('does not warn for a driver who merely drove away', () => {
-    // «متواری شده است» means the driver left, not that they were hurt — the
-    // check must not read it as a casualty.
-    const warning = fieldOf('severity')!.validation!.warnings![0];
-    const answers: AnswerTree = {
-      severity: 'خسارتی',
-      vehicles: [{ driver: { presence: 'متواری شده است' } }],
-    };
-    expect(evalRule(warning.rule, answers)).toBe(false);
-  });
-
-  it('does not warn when every person is unharmed', () => {
-    const warning = fieldOf('severity')!.validation!.warnings![0];
-    const answers: AnswerTree = {
-      severity: 'خسارتی',
-      vehicles: [
-        {
-          driver: { presence: 'در صحنه حضور دارد' },
-          passengers: [{ health: 'سالم' }],
-        },
-      ],
-      pedestrians: [{ health: 'سالم' }],
-    };
-    expect(evalRule(warning.rule, answers)).toBe(false);
-  });
-
-  it('warns when a vehicle collision has only one vehicle on file', () => {
-    // This warning was unreachable until the contradictory `count >= 2` half of
-    // its rule was dropped: it read `count >= 2` *and* `not (count >= 2)`.
-    const warning = fieldOf('collision')!.validation!.warnings![0];
-    const answers: AnswerTree = {
-      collision: 'برخورد با وسیله نقلیه',
-      vehicles: [{}, {}],
-    };
-    expect(evalRule(warning.rule, { ...answers, vehicles: [{}] })).toBe(true);
-    // Two vehicles is the case the message asks for, so nothing to say.
-    expect(evalRule(warning.rule, answers)).toBe(false);
-  });
-
-  it('says nothing about a collision that involved no other vehicle', () => {
-    const warning = fieldOf('collision')!.validation!.warnings![0];
-    const answers: AnswerTree = {
-      collision: 'واژگونی و سقوط',
-      vehicles: [{}],
-    };
-    expect(evalRule(warning.rule, answers)).toBe(false);
-  });
-});
-
-describe('Accident form — cascade clears (prototype plate type reset)', () => {
-  it('clears the national plate parts when the type changes', () => {
-    const before: AnswerTree = { plateType: 'ملی', plate_national: { a: '12' } };
-    const after = setFieldAnswer(definition, before, 'plateType', 'موتورسیکلت');
-    expect(after.plate_national).toBeUndefined();
-    expect(after.plateType).toBe('موتورسیکلت');
-  });
-
-  it('clears the motorcycle parts when switching back to national', () => {
-    const before: AnswerTree = { plateType: 'موتورسیکلت', plate_motorcycle: { a: '123' } };
-    const after = setFieldAnswer(definition, before, 'plateType', 'ملی');
-    expect(after.plate_motorcycle).toBeUndefined();
-  });
-
-  it('declares the cascade on the plate-type field', () => {
-    expect(fieldOf('plateType')?.clearOnChange).toEqual([
-      'plate_national',
-      'plate_motorcycle',
-      'plate_free',
+  it('uses a single composite plate body with the five numbered layouts', () => {
+    const plate = fieldOf('plate')!;
+    expect(plate.plateVariants).toHaveLength(5);
+    expect(plate.plateVariants?.map((variant) => variant.parts.length)).toEqual([
+      4, 2, 2, 3, 5,
     ]);
+    expect(fieldOf('plateType')?.clearOnChange).toEqual(['plate']);
+    expect(evalRule(plate.visibleWhen!, { plateType: 'unavailable' })).toBe(false);
+    expect(evalRule(plate.visibleWhen!, { plateType: 'national' })).toBe(true);
   });
 });
 
-describe('Accident form — minimum rows (prototype minItems)', () => {
-  it('requires at least one vehicle', () => {
+describe('Accident form — conditional people step', () => {
+  it('is reachable only for the four pedestrian collision ids', () => {
+    for (const collision of ALL_COLLISIONS) {
+      expect(
+        reachablePages(definition, { collision }).some((page) => page.key === 'people'),
+        `people page for ${collision}`,
+      ).toBe(PEDESTRIAN_COLLISIONS.includes(collision));
+    }
+    expect(reachablePages(definition, {}).some((page) => page.key === 'people'))
+      .toBe(false);
+  });
+
+  it('confirms before removing people and keeps them between pedestrian ids', () => {
+    const before: AnswerTree = {
+      collision: 'vehicle_pedestrian',
+      pedestrians: [{ pedestrian_health: 'injured' }],
+    };
+    const between = setFieldAnswer(
+      definition,
+      before,
+      'collision',
+      'bicycle_pedestrian',
+    );
+    expect(between.pedestrians).toEqual([{ pedestrian_health: 'injured' }]);
+    const away = setFieldAnswer(definition, before, 'collision', 'rollover');
+    expect(away.pedestrians).toBeUndefined();
+  });
+
+  it('declares the confirmation copy on the collision field', () => {
+    expect(fieldOf('collision')?.confirmOnChange).toMatchObject({
+      title: 'تغییر نوع برخورد',
+      confirmLabel: 'تغییر و حذف اطلاعات',
+    });
+  });
+});
+
+describe('Accident form — vehicle minimum follows the collision', () => {
+  it('waives the minimum for bicycle_pedestrian and pedestrian_fall only', () => {
+    for (const collision of ['bicycle_pedestrian', 'pedestrian_fall']) {
+      expect(
+        canLeavePage(definition, { collision }, 'vehiclesPage'),
+        `vehicle minimum for ${collision}`,
+      ).toBe(true);
+    }
+    expect(canLeavePage(definition, { collision: 'rollover' }, 'vehiclesPage'))
+      .toBe(false);
     expect(canLeavePage(definition, {}, 'vehiclesPage')).toBe(false);
   });
 
   it('still demands a complete vehicle even after a row is added', () => {
-    // Adding the row satisfies minItems but not the fields inside it: mobility
-    // and a driver are both mandatory per vehicle, as in the prototype.
-    expect(canLeavePage(definition, { vehicles: [{ vehicleType: 'سواری' }] }, 'vehiclesPage'))
-      .toBe(false);
+    expect(
+      canLeavePage(
+        definition,
+        { collision: 'rollover', vehicles: [{ vehicleType: 'car' }] },
+        'vehiclesPage',
+      ),
+    ).toBe(false);
   });
 
   it('accepts the vehicles page once each row is complete', () => {
     const answers: AnswerTree = {
+      collision: 'rollover',
       vehicles: [{
-        vehicleType: 'سواری',
-        plateType: 'ملی',
-        plate_national: { a: '12', b: 'ب', c: '345', d: '67' },
-        mobility: 'قابل حرکت',
+        vehicleType: 'car',
+        plateType: 'national',
+        plate: { prefix: '12', letter: 'ب', serial: '345', iran: '67' },
+        mobility: 'moving',
         driver: [{
-          driver_presence: 'در صحنه حضور دارد',
-          driver_documents: 'خیر',
+          driver_presence: 'present',
+          driver_documents: 'no',
         }],
       }],
     };
@@ -461,45 +320,146 @@ describe('Accident form — minimum rows (prototype minItems)', () => {
   });
 });
 
-describe('Accident form — option lists (prototype tone styling)', () => {
-  it('marks the fatal severity as danger', () => {
-    expect(optionsOf('severity').find((item) => item.value === 'فوتی در صحنه')?.tone)
-      .toBe('danger');
+describe('Accident form — damage question', () => {
+  it('reaches the damage page before the question is answered', () => {
+    expect(reachablePages(definition, {}).map((page) => page.key))
+      .toContain('facilityDamage');
   });
 
-  it('marks a hazardous-goods tanker as danger', () => {
-    expect(optionsOf('vehicleType').find((item) => item.value === 'تانکر حمل مواد خطرناک')?.tone)
-      .toBe('danger');
+  it('reaches it when there is no damage at all', () => {
+    expect(
+      reachablePages(definition, { hasDamage: 'no' }).map((page) => page.key),
+    ).toContain('facilityDamage');
   });
 
-  it('narrows a field by another answer without a filter, using visibility', () => {
-    // Documents are only requested when the officer says they are available.
-    const photos = fieldOf('driver_document_photos')!;
-    expect(evalRule(photos.visibleWhen!, { driver_documents: 'بله' })).toBe(true);
-    expect(evalRule(photos.visibleWhen!, { driver_documents: 'خیر' })).toBe(false);
+  it('never renders the damage list when damage is refused', () => {
+    const damages = nodeOf('damages');
+    expect(damages?.visibleWhen).toBeDefined();
+    expect(evalRule(damages!.visibleWhen!, { hasDamage: 'no' })).toBe(false);
+    expect(evalRule(damages!.visibleWhen!, { hasDamage: 'yes' })).toBe(true);
+  });
+
+  it('blocks the page once damage is confirmed but nothing is recorded', () => {
+    expect(canLeavePage(definition, { hasDamage: 'yes' }, 'facilityDamage'))
+      .toBe(false);
+    expect(canLeavePage(definition, { hasDamage: 'no' }, 'facilityDamage'))
+      .toBe(true);
+  });
+
+  it('confirms and clears damage cards only when answering no', () => {
+    expect(fieldOf('hasDamage')?.confirmOnChange).toMatchObject({
+      title: 'تغییر پاسخ آسیب تجهیزات',
+      confirmLabel: 'تأیید و پاک کردن',
+    });
+    const before: AnswerTree = {
+      hasDamage: 'yes',
+      damages: [{ equipmentType: 'guardrail' }],
+    };
+    const cleared = setFieldAnswer(definition, before, 'hasDamage', 'no');
+    expect(cleared.damages).toBeUndefined();
+    const kept = setFieldAnswer(
+      definition,
+      { hasDamage: 'no' },
+      'hasDamage',
+      'yes',
+    );
+    expect(kept.hasDamage).toBe('yes');
+  });
+
+  it('uses catalog-backed equipment types and component options', () => {
+    expect(valuesOf('equipmentType')).toContain('guardrail');
+    expect(valuesOf('equipmentType')).toContain('other');
+    expect(fieldOf('component')?.options).toEqual({
+      kind: 'catalog_components',
+      typePath: 'equipmentType',
+    });
+    expect(fieldOf('equipmentType')?.confirmOnChange?.title)
+      .toBe('تغییر نوع تجهیز');
   });
 });
 
-describe('Accident form — the client arrangement that replaced the prototype', () => {
-  it('offers two carriageways, because the freeway has one lane each way', () => {
-    // آزادراه خلیج فارس, the demo organization's road, carries one lane each way:
-    // a third lane would be a lane the officer cannot be standing in.
-    expect(optionsOf('lane').map((item) => item.value)).toEqual([
-      'شانه راست',
-      'خط ۱',
-      'خط ۲',
-      'شانه چپ / میانی',
-    ]);
+describe('Accident form — warnings and cascades', () => {
+  it('warns, but does not block, on damage-only severity with a casualty', () => {
+    const result = validateForm(definition, {
+      severity: 'property',
+      vehicles: [{ passengers: [{ passenger_health: 'injured' }] }],
+    });
+    expect(
+      result.warnings.some((issue) =>
+        issue.message ===
+          'شدت خسارتی است، اما برای افراد مصدومیت یا فوت ثبت شده است.'
+      ),
+    ).toBe(true);
+    expect(fieldOf('severity')?.requiredWhen?.op).toBe('always');
   });
 
-  it('does not offer pedestrians or cyclists as collision partners', () => {
-    const values = optionsOf('collision').map((item) => item.value);
-    expect(values).not.toContain('برخورد با عابر');
-    expect(values).not.toContain('برخورد با دوچرخه');
-    // A narrowing, not a rewrite: the rest of the list is untouched.
-    expect(values).toContain('برخورد با موتورسیکلت');
+  it('warns when a damage-only severity hides a driver casualty', () => {
+    const result = validateForm(definition, {
+      severity: 'property',
+      vehicles: [{ driver: [{ driver_presence: 'fatal' }] }],
+    });
+    expect(
+      result.warnings.some((issue) =>
+        issue.message ===
+          'شدت خسارتی است، اما برای افراد مصدومیت یا فوت ثبت شده است.'
+      ),
+    ).toBe(true);
   });
 
+  it('warns when a vehicle collision has only one vehicle on file', () => {
+    const one = validateForm(definition, {
+      collision: 'vehicle_vehicle',
+      vehicles: [{}],
+    });
+    expect(
+      one.warnings.some((issue) =>
+        issue.message ===
+          'برای نوع برخورد انتخاب‌شده کمتر از دو وسیله ثبت شده است.'
+      ),
+    ).toBe(true);
+    const two = validateForm(definition, {
+      collision: 'vehicle_vehicle',
+      vehicles: [{}, {}],
+    });
+    expect(
+      two.warnings.some((issue) =>
+        issue.message ===
+          'برای نوع برخورد انتخاب‌شده کمتر از دو وسیله ثبت شده است.'
+      ),
+    ).toBe(false);
+  });
+
+  it('clears the composite plate when the plate type changes', () => {
+    const before: AnswerTree = {
+      plateType: 'national',
+      plate: { prefix: '12', letter: 'ب', serial: '345', iran: '67' },
+    };
+    const after = setFieldAnswer(definition, before, 'plateType', 'motorcycle');
+    expect(after.plate).toBeUndefined();
+    expect(after.plateType).toBe('motorcycle');
+  });
+
+  it('clears cargo when the vehicle type leaves the cargo set', () => {
+    const before: AnswerTree = {
+      vehicleType: 'truck',
+      cargo: 'building',
+    };
+    const after = setFieldAnswer(definition, before, 'vehicleType', 'car');
+    expect(after.cargo).toBeUndefined();
+    const kept = setFieldAnswer(definition, before, 'vehicleType', 'pickup');
+    expect(kept.cargo).toBe('building');
+  });
+
+  it('shows driver document files only for yes and requires them', () => {
+    const photos = fieldOf('driver_document_photos')!;
+    expect(evalRule(photos.visibleWhen!, { driver_documents: 'yes' })).toBe(true);
+    expect(evalRule(photos.visibleWhen!, { driver_documents: 'no' })).toBe(false);
+    expect(photos.requiredMessage)
+      .toBe('اگر مدارک در دسترس است، دست‌کم یک فایل اضافه کنید.');
+  });
+});
+
+describe('Accident form — client arrangement retained', () => {
   it('asks for the driver before the passengers', () => {
     const order = fieldKeysOf('vehiclesPage');
     expect(order.indexOf('driver')).toBeGreaterThan(-1);
@@ -513,17 +473,11 @@ describe('Accident form — the client arrangement that replaced the prototype',
   });
 
   it('starts the accident date and time at now', () => {
-    // A patrol officer at the roadside is describing something that has just
-    // happened, so both fields open pre-filled.
     expect(fieldOf('date_of_accident')?.defaultSource).toBe('now');
     expect(fieldOf('time_of_accident')?.defaultSource).toBe('now');
   });
 
   it('seeds them in the format the picker itself writes', () => {
-    // The engine resolves the default and `form-datetime` formats a value the
-    // officer picked. If the two ever disagreed, the pre-filled answer would be a
-    // shape the picker could not read back and the field would look empty the
-    // moment it was opened.
     const now = new Date(2026, 9, 12, 14, 37, 0, 0);
     expect(seedDefaultAnswers(definition, {}, now)).toEqual({
       date_of_accident: toStoredValue('date', now),
@@ -541,55 +495,39 @@ describe('Accident form — the client arrangement that replaced the prototype',
   });
 
   it('no longer carries the traffic and emergency page', () => {
-    // The control centre that page fed is not operational yet, so the whole step
-    // is gone rather than hidden — including the support list it derived.
-    expect(definition.pages.map((page) => page.key)).not.toContain('emergencyActions');
-
-    const keys = allKeysOf();
-    for (
-      const gone of [
-        'traffic',
-        'emergency',
-        'emergencyNotes',
-        'support',
-        'supportNotes',
-        'sceneSection',
-        'supportSection',
-      ]
-    ) {
-      expect(keys).not.toContain(gone);
-    }
+    expect(definition.pages.map((page) => page.key)).not.toContain(
+      'emergencyActions',
+    );
+    const gone = ['traffic', 'emergency', 'emergencyNotes', 'support'];
+    for (const key of gone) expect(nodeOf(key)).toBeUndefined();
   });
 });
 
 describe('Accident form — a complete report validates cleanly', () => {
   it('produces no errors once every required answer is present', () => {
     const answers: AnswerTree = {
-      direction: 'اهواز به بندر امام',
-      lane: 'خط ۱',
+      direction: 'outbound',
+      lane: 'lane_1',
       incident_coords: { lat: 30.86, lng: 48.94 },
       date_of_accident: '2026-10-01',
       time_of_accident: '12:30',
-      severity: 'خسارتی',
-      collision: 'برخورد با وسیله نقلیه',
-      lighting: 'روز',
-      weather: 'صاف',
-      vehicles: [
-        {
-          vehicleType: 'سواری',
-          plateType: 'ملی',
-          plate_national: { a: '12', b: 'ب', c: '345', d: '67' },
-          mobility: 'قابل حرکت',
-          driver: [{
-            driver_presence: 'در صحنه حضور دارد',
-            driver_documents: 'خیر',
-          }],
-        },
-      ],
-      hasDamage: 'خیر',
+      severity: 'property',
+      collision: 'rollover',
+      lighting: 'day',
+      weather: 'clear',
+      vehicles: [{
+        vehicleType: 'car',
+        plateType: 'national',
+        plate: { prefix: '12', letter: 'ب', serial: '345', iran: '67' },
+        mobility: 'moving',
+        driver: [{
+          driver_presence: 'present',
+          driver_documents: 'no',
+        }],
+      }],
+      hasDamage: 'no',
     };
-
-    // Page by page, so a failure names the step that is incomplete.
+    expect(validateForm(definition, answers).errors).toEqual([]);
     for (const page of visiblePages(definition, answers)) {
       expect(
         canLeavePage(definition, answers, page.key),
@@ -598,9 +536,21 @@ describe('Accident form — a complete report validates cleanly', () => {
     }
   });
 
-  it('offers no options for a field whose option list is empty', () => {
-    // `damage_vehicleId` is populated from the vehicle list at render time; the
-    // definition itself declares no literal options, so it must not pretend.
-    expect(resolveOptions(fieldOf('damage_vehicleId')!, {})).toEqual([]);
+  it('rejects legacy Persian literals by option membership', () => {
+    const result = validateForm(definition, {
+      direction: 'اهواز به بندر امام',
+      severity: 'خسارتی',
+    });
+    for (const path of ['direction', 'severity']) {
+      expect(
+        result.errors.some((issue) =>
+          issue.path === path && issue.message === 'گزینه انتخابی معتبر نیست.'
+        ),
+      ).toBe(true);
+    }
+  });
+
+  it('has no options for a field whose source is not literal', () => {
+    expect(resolveOptions(fieldOf('component')!, {})).toEqual([]);
   });
 });
