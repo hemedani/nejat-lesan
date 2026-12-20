@@ -814,6 +814,49 @@ Deno.test("the three report forms are active incident_report forms, each with a 
 	}
 });
 
+Deno.test("the seeded road-damage report carries the standalone definition", async () => {
+	const org = await readDemoOrg();
+	const row = await form_definition.findOne({
+		filters: {
+			"organization._id": org._id,
+			name: REPORT_FORMS[0].name,
+			status: "active",
+		},
+		projection: { _id: 1, definition: 1 },
+	}) as unknown as
+		| {
+			definition?: {
+				pages?: Array<{
+					key: string;
+					sections?: Array<
+						{ nodes?: Array<Record<string, unknown>> }
+					>;
+				}>;
+			};
+		}
+		| null;
+	assertExists(row, `${REPORT_FORMS[0].name} exists`);
+	const pages = row!.definition?.pages ?? [];
+	assertEquals(
+		pages.map((page) => page.key),
+		["location", "basics", "damage", "review"],
+	);
+	const damageNodes = pages[2]?.sections?.[0]?.nodes ?? [];
+	const origin = damageNodes.find((node) => node.key === "origin");
+	assertExists(origin, "damage has an origin field");
+	const originItems =
+		(origin!.options as { items?: Array<{ value: string }> } | undefined)
+			?.items ?? [];
+	assertEquals(
+		originItems.map((item) => item.value),
+		["hit_and_run", "theft_vandalism"],
+	);
+	const damages = damageNodes.find((node) => node.key === "damages");
+	assertEquals(damages?.autoAddFirst, true);
+	assertEquals(damages?.minItems, 1);
+	assertEquals(damages?.ui, "equipment_damage");
+});
+
 // ---------------------------------------------------------------------------
 // 5. + 6. Filing real reports through the real acts
 // ---------------------------------------------------------------------------
@@ -1121,7 +1164,10 @@ Deno.test("a demo organization seeded before location existed is repaired in pla
 
 Deno.test("an operator's own org location is never overwritten by a re-run", async () => {
 	const org = await readDemoOrg();
-	const chosen = { type: "Point", coordinates: [50.5, 30.2] };
+	const chosen = {
+		type: "Point" as const,
+		coordinates: [50.5, 30.2] as [number, number],
+	};
 
 	await organization.findOneAndUpdate({
 		filter: { _id: org._id },

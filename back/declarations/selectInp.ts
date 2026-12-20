@@ -26640,6 +26640,7 @@ title: string;
 description?: string;
 icon?: string;
 order?: number;
+ui?: ("form" | "review" );
 sections?: {
 key: string;
 title: string;
@@ -26674,15 +26675,17 @@ placeholder?: string;
 optionalHint?: string;
 defaultSource?: ("now" );
 options?: {
-kind: ("literal" | "reference" | "derived" );
+kind: ("literal" | "reference" | "derived" | "catalog_components" );
 items?: {
 value: string;
 label: string;
 tone?: ("normal" | "warn" | "danger" );
 recommended?: boolean;
 symbol?: string;
+unitId?: string;
 }[];
 model?: string;
+typePath?: string;
 allowedIds?: string[];
 rule?: {
 op: string;
@@ -26714,6 +26717,23 @@ field?: string;
 from?: string;
 };
 clearOnChange?: string[];
+clearOnChangeWhen?: {
+paths: string[];
+when: {
+op: string;
+rules?: Record<string, any>;
+rule?: Record<string, any>;
+path?: string;
+gte?: number;
+lte?: number;
+};
+}[];
+confirmOnChange?: {
+title: string;
+message: string;
+confirmLabel: string;
+};
+requiredMessage?: string;
 validation?: {
 min?: number;
 max?: number;
@@ -26762,13 +26782,24 @@ label: string;
 tone?: ("normal" | "warn" | "danger" );
 recommended?: boolean;
 symbol?: string;
+unitId?: string;
 }[];
 }[];
 notApplicableHint?: string;
 }[];
 transient?: boolean;
 minItems?: number;
+minItemsWhen?: {
+op: string;
+rules?: Record<string, any>;
+rule?: Record<string, any>;
+path?: string;
+gte?: number;
+lte?: number;
+};
 maxItems?: number;
+autoAddFirst?: boolean;
+ui?: ("default" | "equipment_damage" );
 itemLabel?: string;
 itemSummary?: string;
 children?: Record<string, any>;
@@ -26962,6 +26993,7 @@ title: string;
 description?: string;
 icon?: string;
 order?: number;
+ui?: ("form" | "review" );
 sections?: {
 key: string;
 title: string;
@@ -26996,15 +27028,17 @@ placeholder?: string;
 optionalHint?: string;
 defaultSource?: ("now" );
 options?: {
-kind: ("literal" | "reference" | "derived" );
+kind: ("literal" | "reference" | "derived" | "catalog_components" );
 items?: {
 value: string;
 label: string;
 tone?: ("normal" | "warn" | "danger" );
 recommended?: boolean;
 symbol?: string;
+unitId?: string;
 }[];
 model?: string;
+typePath?: string;
 allowedIds?: string[];
 rule?: {
 op: string;
@@ -27036,6 +27070,23 @@ field?: string;
 from?: string;
 };
 clearOnChange?: string[];
+clearOnChangeWhen?: {
+paths: string[];
+when: {
+op: string;
+rules?: Record<string, any>;
+rule?: Record<string, any>;
+path?: string;
+gte?: number;
+lte?: number;
+};
+}[];
+confirmOnChange?: {
+title: string;
+message: string;
+confirmLabel: string;
+};
+requiredMessage?: string;
 validation?: {
 min?: number;
 max?: number;
@@ -27084,13 +27135,24 @@ label: string;
 tone?: ("normal" | "warn" | "danger" );
 recommended?: boolean;
 symbol?: string;
+unitId?: string;
 }[];
 }[];
 notApplicableHint?: string;
 }[];
 transient?: boolean;
 minItems?: number;
+minItemsWhen?: {
+op: string;
+rules?: Record<string, any>;
+rule?: Record<string, any>;
+path?: string;
+gte?: number;
+lte?: number;
+};
 maxItems?: number;
+autoAddFirst?: boolean;
+ui?: ("default" | "equipment_damage" );
 itemLabel?: string;
 itemSummary?: string;
 children?: Record<string, any>;
@@ -129809,6 +129871,7 @@ title: string;
 description?: string;
 icon?: string;
 order?: number;
+ui?: ("form" | "review" );
 sections?: {
 key: string;
 title: string;
@@ -129843,15 +129906,17 @@ placeholder?: string;
 optionalHint?: string;
 defaultSource?: ("now" );
 options?: {
-kind: ("literal" | "reference" | "derived" );
+kind: ("literal" | "reference" | "derived" | "catalog_components" );
 items?: {
 value: string;
 label: string;
 tone?: ("normal" | "warn" | "danger" );
 recommended?: boolean;
 symbol?: string;
+unitId?: string;
 }[];
 model?: string;
+typePath?: string;
 allowedIds?: string[];
 rule?: {
 op: string;
@@ -129883,6 +129948,23 @@ field?: string;
 from?: string;
 };
 clearOnChange?: string[];
+clearOnChangeWhen?: {
+paths: string[];
+when: {
+op: string;
+rules?: Record<string, any>;
+rule?: Record<string, any>;
+path?: string;
+gte?: number;
+lte?: number;
+};
+}[];
+confirmOnChange?: {
+title: string;
+message: string;
+confirmLabel: string;
+};
+requiredMessage?: string;
 validation?: {
 min?: number;
 max?: number;
@@ -129931,13 +130013,24 @@ label: string;
 tone?: ("normal" | "warn" | "danger" );
 recommended?: boolean;
 symbol?: string;
+unitId?: string;
 }[];
 }[];
 notApplicableHint?: string;
 }[];
 transient?: boolean;
 minItems?: number;
+minItemsWhen?: {
+op: string;
+rules?: Record<string, any>;
+rule?: Record<string, any>;
+path?: string;
+gte?: number;
+lte?: number;
+};
 maxItems?: number;
+autoAddFirst?: boolean;
+ui?: ("default" | "equipment_damage" );
 itemLabel?: string;
 itemSummary?: string;
 children?: Record<string, any>;
@@ -130054,6 +130147,7 @@ title: string;
 description?: string;
 icon?: string;
 order?: number;
+ui?: ("form" | "review" );
 sections?: {
 key: string;
 title: string;
@@ -130088,15 +130182,17 @@ placeholder?: string;
 optionalHint?: string;
 defaultSource?: ("now" );
 options?: {
-kind: ("literal" | "reference" | "derived" );
+kind: ("literal" | "reference" | "derived" | "catalog_components" );
 items?: {
 value: string;
 label: string;
 tone?: ("normal" | "warn" | "danger" );
 recommended?: boolean;
 symbol?: string;
+unitId?: string;
 }[];
 model?: string;
+typePath?: string;
 allowedIds?: string[];
 rule?: {
 op: string;
@@ -130128,6 +130224,23 @@ field?: string;
 from?: string;
 };
 clearOnChange?: string[];
+clearOnChangeWhen?: {
+paths: string[];
+when: {
+op: string;
+rules?: Record<string, any>;
+rule?: Record<string, any>;
+path?: string;
+gte?: number;
+lte?: number;
+};
+}[];
+confirmOnChange?: {
+title: string;
+message: string;
+confirmLabel: string;
+};
+requiredMessage?: string;
 validation?: {
 min?: number;
 max?: number;
@@ -130176,13 +130289,24 @@ label: string;
 tone?: ("normal" | "warn" | "danger" );
 recommended?: boolean;
 symbol?: string;
+unitId?: string;
 }[];
 }[];
 notApplicableHint?: string;
 }[];
 transient?: boolean;
 minItems?: number;
+minItemsWhen?: {
+op: string;
+rules?: Record<string, any>;
+rule?: Record<string, any>;
+path?: string;
+gte?: number;
+lte?: number;
+};
 maxItems?: number;
+autoAddFirst?: boolean;
+ui?: ("default" | "equipment_damage" );
 itemLabel?: string;
 itemSummary?: string;
 children?: Record<string, any>;

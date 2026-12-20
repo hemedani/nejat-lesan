@@ -1,4 +1,8 @@
-import { type FormDefinition, qaAccidentFormDefinition } from "@forms";
+import {
+	type FormDefinition,
+	qaAccidentFormDefinition,
+	roadDamageFormDefinition,
+} from "@forms";
 import { type ObjectId } from "@deps";
 import { FORM_SCHEMA_VERSION } from "@model";
 import { form_definition, getAtcsWithServices } from "../../../mod.ts";
@@ -54,11 +58,11 @@ export const qaAccidentSeedForm = (): SeedForm => ({
 // ---------------------------------------------------------------------------
 
 /**
- * خرابی سطح راه.
+ * خرابی سطح راه دمو = همان تعریف مستقل ثبت خرابی تجهیزات راه.
  *
- * مکانیزم‌هایی که فرم QA ندارد: گزینهٔ `reference` (فرم QA صفر گزینهٔ
- * مرجع دارد)، اتصال **چندتایی** به `incident_report.road_defects`، و اتصال
- * **تک‌انتخابی** به `incident_report.incident_severity`.
+ * تعریف در `@forms` (موتور فرم مشترک) نگهداری می‌شود تا برنامهٔ موبایل، پیش‌نمایش
+ * وب و اعتبارسنجی سرور یک artefact واحد داشته باشند. فقط مشخصات سند
+ * `form_definition` اینجا می‌ماند.
  */
 export const roadDamageSeedForm = (): SeedForm => ({
 	name: "خرابی سطح راه",
@@ -66,167 +70,7 @@ export const roadDamageSeedForm = (): SeedForm => ({
 		"ثبت نقص سطح راه آسفالت، لبه، شانه و روکش، همراه با شدت و اقدام موقت.",
 	icon: "roadHorizon",
 	form_kind: "incident_report",
-	definition: {
-		schemaVersion,
-		name: "خرابی سطح راه",
-		pages: [
-			{
-				key: "damage",
-				title: "شناسایی آسیب",
-				icon: "roadHorizon",
-				order: 1,
-				sections: [
-					{
-						key: "defect_kind",
-						title: "نوع آسیب",
-						order: 1,
-						nodes: [
-							{
-								kind: "field",
-								key: "damage_defects",
-								type: "multi_select",
-								label: "نوع آسیب سطح راه",
-								order: 1,
-								options: {
-									kind: "reference",
-									model: "road_defect",
-								},
-								binding: {
-									kind: "relation",
-									path: "road_defects",
-									multi: true,
-								},
-							},
-							{
-								kind: "field",
-								key: "severity",
-								type: "reference",
-								label: "سطح اهمیت آسیب",
-								order: 2,
-								options: {
-									kind: "reference",
-									model: "incident_severity",
-								},
-								binding: {
-									kind: "relation",
-									path: "incident_severity",
-								},
-							},
-							{
-								kind: "field",
-								key: "surface_conditions",
-								type: "multi_select",
-								label: "وضعیت سطح راه در محل آسیب",
-								order: 3,
-								options: {
-									kind: "reference",
-									model: "road_surface_condition",
-								},
-								binding: {
-									kind: "relation",
-									path: "road_surface_conditions",
-									multi: true,
-								},
-							},
-						],
-					},
-					{
-						key: "extent",
-						title: "گستره و فوریت",
-						order: 2,
-						nodes: [
-							{
-								kind: "field",
-								key: "damage_length_m",
-								type: "number",
-								label: "طول آسیب (متر)",
-								order: 1,
-								validation: {
-									min: 0,
-									max: 5000,
-									message:
-										"طول آسیب باید عددی بین ۰ تا ۵۰۰۰ متر باشد.",
-								},
-							},
-							{
-								kind: "field",
-								key: "damage_depth_cm",
-								type: "number",
-								label: "عمق آسیب (سانتی‌متر)",
-								order: 2,
-								validation: {
-									min: 0,
-									max: 100,
-									message:
-										"عمق آسیب باید عددی بین ۰ تا ۱۰۰ سانتی‌متر باشد.",
-								},
-							},
-							{
-								kind: "field",
-								key: "needs_repair",
-								type: "boolean",
-								label: "نیاز به تعمیر دارد؟",
-								order: 3,
-								binding: { kind: "pure", path: "needs_repair" },
-							},
-						],
-					},
-				],
-			},
-			{
-				key: "actions",
-				title: "اقدام و شرح",
-				icon: "hardHat",
-				order: 2,
-				sections: [
-					{
-						key: "report",
-						title: "شرح وضعیت",
-						order: 1,
-						nodes: [
-							{
-								kind: "field",
-								key: "damage_description",
-								type: "textarea",
-								label: "شرح آسیب",
-								order: 1,
-								binding: { kind: "pure", path: "description" },
-							},
-							{
-								kind: "field",
-								key: "temporary_action",
-								type: "text",
-								label: "اقدام موقت انجام‌شده",
-								order: 2,
-								optionalHint:
-									"اگر موقتاً چیزی انجام نشده، خالی بگذارید.",
-								visibleWhen: {
-									op: "eq",
-									path: "needs_repair",
-									value: true,
-								},
-								binding: {
-									kind: "pure",
-									path: "temporary_action",
-								},
-							},
-							{
-								kind: "field",
-								key: "follow_up_required",
-								type: "boolean",
-								label: "نیاز به پیگیری بعدی دارد؟",
-								order: 3,
-								binding: {
-									kind: "pure",
-									path: "follow_up_required",
-								},
-							},
-						],
-					},
-				],
-			},
-		],
-	},
+	definition: roadDamageFormDefinition,
 });
 
 // ---------------------------------------------------------------------------

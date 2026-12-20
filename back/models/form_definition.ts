@@ -63,13 +63,17 @@ export const form_option_item_struct = object({
 	tone: optional(enums(["normal", "warn", "danger"])),
 	recommended: optional(boolean()),
 	symbol: optional(string()),
+	// Measurement unit carried by catalog-backed choices, e.g. "m2" / "custom".
+	unitId: optional(string()),
 });
 
 export const form_option_source_struct = object({
-	kind: enums(["literal", "reference", "derived"]),
+	kind: enums(["literal", "reference", "derived", "catalog_components"]),
 	items: optional(array(form_option_item_struct)),
 	// reference source: any Lesan model exposing `{ _id, name }`
 	model: optional(string()),
+	// catalog_components source: sibling field holding the equipment type id
+	typePath: optional(string()),
 	allowedIds: optional(array(objectIdValidation)),
 	rule: optional(form_rule_struct),
 });
@@ -190,13 +194,31 @@ export const form_content_node_struct = object({
 	),
 	binding: optional(form_binding_struct),
 	clearOnChange: optional(array(string())),
+	clearOnChangeWhen: optional(array(object({
+		paths: array(string()),
+		when: form_rule_struct,
+	}))),
+	// Client confirmation shown before a destructive change is applied.
+	confirmOnChange: optional(object({
+		title: string(),
+		message: string(),
+		confirmLabel: string(),
+	})),
+	// Replaces the default missing-field message when this field is required.
+	requiredMessage: optional(string()),
 	validation: optional(form_validation_struct),
 	valueFrom: optional(form_rule_struct),
 	plateVariants: optional(array(form_plate_variant_struct)),
 	transient: optional(boolean()),
 	// group / repeatable
 	minItems: optional(number()),
+	// When the rule does not hold, `minItems` is treated as 0 for this evaluation.
+	minItemsWhen: optional(form_rule_struct),
 	maxItems: optional(number()),
+	// Client seeds an empty first row once when this repeatable becomes visible.
+	autoAddFirst: optional(boolean()),
+	// Presentation hint; all validation and visibility still come from the engine.
+	ui: optional(enums(["default", "equipment_damage"])),
 	itemLabel: optional(string()),
 	itemSummary: optional(string()),
 	children: optional(array(record(string(), anyStruct()))),
@@ -219,6 +241,8 @@ export const form_page_struct = object({
 	description: optional(string()),
 	icon: optional(string()),
 	order: optional(number()),
+	// Presentation hint; `review` pages render summaries before their fields.
+	ui: optional(enums(["form", "review"])),
 	sections: optional(array(form_section_struct)),
 	visibleWhen: optional(form_rule_struct),
 	requiredWhen: optional(form_rule_struct),

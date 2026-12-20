@@ -22,6 +22,7 @@ import {
 // ordering), matching every other test in this directory.
 import "../mod.ts";
 import { assert as structAssert } from "@deps";
+import { qaAccidentFormDefinition, roadDamageFormDefinition } from "@forms";
 import {
 	form_content_node_struct,
 	form_definition_struct,
@@ -232,7 +233,9 @@ Deno.test("form_content_node_struct — accepts a literal and a dynamic default"
 Deno.test("form_content_node_struct — rejects an unknown default source", () => {
 	// The engine would ignore it, so the field would silently start empty and the
 	// author would have no idea why.
-	assert(rejects(node({ defaultSource: "tomorrow" }), form_content_node_struct));
+	assert(
+		rejects(node({ defaultSource: "tomorrow" }), form_content_node_struct),
+	);
 });
 
 Deno.test("form_content_node_struct — accepts composite plate variants", () => {
@@ -275,6 +278,66 @@ Deno.test("form_content_node_struct — accepts repeatable bounds", () => {
 	);
 });
 
+Deno.test("form_content_node_struct — accepts engine metadata", () => {
+	valid(
+		node({
+			requiredMessage: "بارگذاری مستند الزامی است.",
+			confirmOnChange: {
+				title: "تغییر نوع",
+				message: "اطلاعات پاک می‌شود.",
+				confirmLabel: "تأیید",
+			},
+			clearOnChangeWhen: [{
+				paths: ["passengers"],
+				when: { op: "eq", path: "type", value: "cargo" },
+			}],
+		}),
+		form_content_node_struct,
+	);
+	valid(
+		node({
+			kind: "repeatable",
+			label: "آسیب‌ها",
+			ui: "equipment_damage",
+			autoAddFirst: true,
+			minItems: 1,
+			minItemsWhen: { op: "ne", path: "collision", value: "pedestrian" },
+			children: [],
+		}),
+		form_content_node_struct,
+	);
+	valid(
+		node({ kind: "repeatable", label: "ردیف", ui: "default" }),
+		form_content_node_struct,
+	);
+	assert(
+		rejects(
+			node({ kind: "repeatable", label: "ردیف", ui: "unknown" }),
+			form_content_node_struct,
+		),
+	);
+});
+
+Deno.test("form_option_source_struct — accepts catalog components", () => {
+	valid(
+		node({
+			type: "choice_group",
+			options: { kind: "catalog_components", typePath: "equipmentType" },
+		}),
+		form_content_node_struct,
+	);
+	valid(
+		node({
+			type: "choice_group",
+			options: {
+				kind: "literal",
+				items: [{ value: "a", label: "الف", unitId: "m2" }],
+			},
+		}),
+		form_content_node_struct,
+	);
+});
+
 Deno.test("form_section_struct — requires a key and title", () => {
 	valid({ key: "s", title: "بخش", nodes: [node()] }, form_section_struct);
 	assert(rejects({ title: "بخش" }, form_section_struct));
@@ -290,6 +353,12 @@ Deno.test("form_section_struct — a section may omit its nodes", () => {
 Deno.test("form_page_struct — requires a key and title", () => {
 	valid({ key: "p", title: "صفحه", sections: [] }, form_page_struct);
 	assert(rejects({ key: "p" }, form_page_struct));
+});
+
+Deno.test("form_page_struct — accepts form and review ui hints only", () => {
+	valid({ key: "p", title: "صفحه", ui: "review" }, form_page_struct);
+	valid({ key: "p", title: "صفحه", ui: "form" }, form_page_struct);
+	assert(rejects({ key: "p", title: "صفحه", ui: "other" }, form_page_struct));
 });
 
 Deno.test("form_issue_struct — requires path, node_key, message and severity", () => {
@@ -400,6 +469,11 @@ Deno.test("a deeply nested definition still validates", () => {
 		}],
 	};
 	valid(deep, form_definition_struct);
+});
+
+Deno.test("form_definition_struct — accepts the shared seeded definitions", () => {
+	valid(qaAccidentFormDefinition, form_definition_struct);
+	valid(roadDamageFormDefinition, form_definition_struct);
 });
 
 Deno.test("assertEquals sanity — the fixture is what we think it is", () => {
