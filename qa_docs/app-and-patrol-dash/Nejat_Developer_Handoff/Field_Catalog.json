@@ -1,0 +1,2145 @@
+[
+  {
+    "key": "location.point",
+    "label": "موقعیت روی نقشه",
+    "page": "موقعیت",
+    "control": "Canvas و دکمه",
+    "type": "شیء",
+    "defaultValue": "نقطه تأییدشده برای شروع",
+    "condition": "همیشه؛ اجباری",
+    "optionSource": "مختصات محدود و confirmed_at",
+    "options": null,
+    "keyboard": "کلید جهت یا لمس؛ بدون صفحه‌کلید",
+    "message": "محل واقعه را روی نقشه تعیین و تأیید کنید.",
+    "storage": "تغییر نقطه جهت و باند را پاک می‌کند",
+    "source": [
+      "locationStep",
+      "confirmMap"
+    ],
+    "requirement": "REQ-007",
+    "id": "FLD-001",
+    "source_lines": [
+      {
+        "name": "locationStep",
+        "line": 2537
+      },
+      {
+        "name": "confirmMap",
+        "line": 3102
+      }
+    ]
+  },
+  {
+    "key": "location.direction",
+    "label": "جهت حرکت",
+    "page": "موقعیت",
+    "control": "Radio",
+    "type": "String",
+    "defaultValue": "خالی",
+    "condition": "همیشه؛ اجباری",
+    "optionSource": "directions",
+    "options": [
+      [
+        "outbound",
+        "اهواز به بندر امام"
+      ],
+      [
+        "inbound",
+        "بندر امام به اهواز"
+      ],
+      [
+        "mahshahr_to_bandar_imam",
+        "ماهشهر به بندر امام"
+      ],
+      [
+        "bandar_imam_to_mahshahr",
+        "بندر امام به ماهشهر"
+      ]
+    ],
+    "keyboard": "فاقد صفحه‌کلید",
+    "message": "جهت حرکت را مشخص کنید.",
+    "storage": "ثبت فوری، بازیابی از location",
+    "source": [
+      "locationStep",
+      "validateStep"
+    ],
+    "requirement": "REQ-007",
+    "id": "FLD-002",
+    "source_lines": [
+      {
+        "name": "locationStep",
+        "line": 2537
+      },
+      {
+        "name": "validateStep",
+        "line": 2171
+      }
+    ]
+  },
+  {
+    "key": "location.lane",
+    "label": "خط / باند",
+    "page": "موقعیت",
+    "control": "Radio",
+    "type": "String",
+    "defaultValue": "خالی",
+    "condition": "همیشه؛ اجباری",
+    "optionSource": "lanes",
+    "options": [
+      [
+        "right_shoulder",
+        "شانه راست"
+      ],
+      [
+        "lane_1",
+        "خط ۱"
+      ],
+      [
+        "lane_2",
+        "خط ۲"
+      ],
+      [
+        "median_shoulder",
+        "شانه چپ / میانی"
+      ]
+    ],
+    "keyboard": "فاقد صفحه‌کلید",
+    "message": "خط / باند را مشخص کنید.",
+    "storage": "ثبت فوری، بازیابی از location",
+    "source": [
+      "locationStep",
+      "validateStep"
+    ],
+    "requirement": "REQ-007",
+    "id": "FLD-003",
+    "source_lines": [
+      {
+        "name": "locationStep",
+        "line": 2537
+      },
+      {
+        "name": "validateStep",
+        "line": 2171
+      }
+    ]
+  },
+  {
+    "key": "base.date",
+    "label": "تاریخ وقوع",
+    "page": "زمان",
+    "control": "انتخاب‌گر شمسی",
+    "type": "String",
+    "defaultValue": "تاریخ اکنون تهران",
+    "condition": "همیشه؛ اجباری",
+    "optionSource": "YYYY/MM/DD با طول ماه معتبر",
+    "options": null,
+    "keyboard": "انتخاب‌گر",
+    "message": "تاریخ وقوع معتبر را وارد کنید.",
+    "storage": "تأیید ذخیره؛ لغو مقدار قبلی",
+    "source": [
+      "baseStep",
+      "dateSheet",
+      "validDate"
+    ],
+    "requirement": "REQ-008",
+    "id": "FLD-004",
+    "source_lines": [
+      {
+        "name": "baseStep",
+        "line": 2554
+      },
+      {
+        "name": "dateSheet",
+        "line": 3382
+      },
+      {
+        "name": "validDate",
+        "line": 1709
+      }
+    ]
+  },
+  {
+    "key": "base.time",
+    "label": "ساعت وقوع",
+    "page": "زمان",
+    "control": "انتخاب‌گر ساعت",
+    "type": "String",
+    "defaultValue": "زمان اکنون تهران",
+    "condition": "همیشه؛ اجباری",
+    "optionSource": "HH:mm از 00:00 تا 23:59",
+    "options": null,
+    "keyboard": "انتخاب‌گر",
+    "message": "ساعت وقوع معتبر را وارد کنید.",
+    "storage": "تأیید ذخیره؛ لغو مقدار قبلی",
+    "source": [
+      "baseStep",
+      "timeSheet",
+      "validTime"
+    ],
+    "requirement": "REQ-008",
+    "id": "FLD-005",
+    "source_lines": [
+      {
+        "name": "baseStep",
+        "line": 2554
+      },
+      {
+        "name": "timeSheet",
+        "line": 3401
+      },
+      {
+        "name": "validTime",
+        "line": 1714
+      }
+    ]
+  },
+  {
+    "key": "crash.severity",
+    "label": "شدت تصادف",
+    "page": "مشخصات تصادف",
+    "control": "Radio",
+    "type": "String",
+    "defaultValue": "خالی",
+    "condition": "تصادف؛ اجباری",
+    "optionSource": "severity",
+    "options": [
+      [
+        "property",
+        "خسارتی"
+      ],
+      [
+        "injury",
+        "جرحی"
+      ],
+      [
+        "fatal",
+        "فوتی در صحنه"
+      ]
+    ],
+    "keyboard": "فاقد صفحه‌کلید",
+    "message": "شدت تصادف را مشخص کنید.",
+    "storage": "تغییر بر هشدارهای سازگاری اثر دارد",
+    "source": [
+      "crashStep",
+      "reportWarnings"
+    ],
+    "requirement": "REQ-009",
+    "id": "FLD-006",
+    "source_lines": [
+      {
+        "name": "crashStep",
+        "line": 2559
+      },
+      {
+        "name": "reportWarnings",
+        "line": 2237
+      }
+    ]
+  },
+  {
+    "key": "crash.collision",
+    "label": "نوع برخورد",
+    "page": "مشخصات تصادف",
+    "control": "Radio",
+    "type": "String",
+    "defaultValue": "خالی",
+    "condition": "تصادف؛ اجباری",
+    "optionSource": "collisions",
+    "options": [
+      [
+        "vehicle_vehicle",
+        "برخورد وسیله نقلیه با یک وسیله نقلیه"
+      ],
+      [
+        "rollover",
+        "واژگونی و سقوط"
+      ],
+      [
+        "off_road",
+        "خروج از جاده"
+      ],
+      [
+        "vehicle_fixed_object",
+        "برخورد وسیله نقلیه با شیء ثابت"
+      ],
+      [
+        "fire",
+        "ایجاد حریق"
+      ],
+      [
+        "vehicle_animal",
+        "برخورد وسیله نقلیه با حیوان"
+      ],
+      [
+        "multiple",
+        "چندبرخوردی"
+      ],
+      [
+        "vehicle_multiple",
+        "برخورد وسیله نقلیه با چند وسیله نقلیه"
+      ],
+      [
+        "vehicle_parked",
+        "برخورد با وسیله پارک‌شده"
+      ],
+      [
+        "vehicle_motorcycle",
+        "برخورد وسیله نقلیه با موتورسیکلت"
+      ],
+      [
+        "vehicle_pedestrian",
+        "برخورد وسیله نقلیه با عابر"
+      ],
+      [
+        "motorcycle_bicycle",
+        "برخورد موتورسیکلت با دوچرخه"
+      ],
+      [
+        "occupant_ejected",
+        "پرتاب سرنشین"
+      ],
+      [
+        "motorcycle_motorcycle",
+        "برخورد موتورسیکلت با موتورسیکلت"
+      ],
+      [
+        "vehicle_bicycle",
+        "برخورد وسیله نقلیه با دوچرخه"
+      ],
+      [
+        "bicycle_pedestrian",
+        "برخورد دوچرخه با عابر"
+      ],
+      [
+        "motorcycle_pedestrian",
+        "برخورد موتورسیکلت با عابر"
+      ],
+      [
+        "pedestrian_fall",
+        "سقوط عابر"
+      ],
+      [
+        "rider",
+        "برخورد با سوارکار / سوارکاران"
+      ],
+      [
+        "unknown",
+        "نامشخص"
+      ]
+    ],
+    "keyboard": "فاقد صفحه‌کلید",
+    "message": "نوع برخورد را مشخص کنید.",
+    "storage": "مرحله عابر و حداقل وسیله وابسته‌اند",
+    "source": [
+      "crashStep",
+      "changeCollision",
+      "stepsOf"
+    ],
+    "requirement": "REQ-010",
+    "id": "FLD-007",
+    "source_lines": [
+      {
+        "name": "crashStep",
+        "line": 2559
+      },
+      {
+        "name": "changeCollision",
+        "line": 3979
+      },
+      {
+        "name": "stepsOf",
+        "line": 1656
+      }
+    ]
+  },
+  {
+    "key": "environment.light",
+    "label": "وضعیت روشنایی",
+    "page": "شرایط محیطی",
+    "control": "Radio",
+    "type": "String",
+    "defaultValue": "خالی",
+    "condition": "تصادف؛ اجباری",
+    "optionSource": "lights",
+    "options": [
+      [
+        "day",
+        "روز"
+      ],
+      [
+        "dawn",
+        "طلوع"
+      ],
+      [
+        "dusk",
+        "غروب"
+      ],
+      [
+        "lit_night",
+        "شب با روشنایی"
+      ],
+      [
+        "unlit_night",
+        "شب بدون روشنایی"
+      ]
+    ],
+    "keyboard": "فاقد صفحه‌کلید",
+    "message": "وضعیت روشنایی را مشخص کنید.",
+    "storage": "ثبت فوری و بازیابی انتخاب",
+    "source": [
+      "environmentStep",
+      "validateStep"
+    ],
+    "requirement": "REQ-011",
+    "id": "FLD-008",
+    "source_lines": [
+      {
+        "name": "environmentStep",
+        "line": 2566
+      },
+      {
+        "name": "validateStep",
+        "line": 2171
+      }
+    ]
+  },
+  {
+    "key": "environment.weather",
+    "label": "وضع هوا",
+    "page": "شرایط محیطی",
+    "control": "Radio",
+    "type": "String",
+    "defaultValue": "خالی",
+    "condition": "تصادف؛ اجباری",
+    "optionSource": "weather",
+    "options": [
+      [
+        "clear",
+        "صاف"
+      ],
+      [
+        "cloudy",
+        "ابری"
+      ],
+      [
+        "rain",
+        "بارانی"
+      ],
+      [
+        "snow",
+        "برفی"
+      ],
+      [
+        "fog",
+        "مه‌آلود"
+      ],
+      [
+        "dust",
+        "غبارآلود"
+      ],
+      [
+        "wind",
+        "باد شدید"
+      ],
+      [
+        "sandstorm",
+        "طوفان شن"
+      ]
+    ],
+    "keyboard": "فاقد صفحه‌کلید",
+    "message": "وضع هوا را مشخص کنید.",
+    "storage": "ثبت فوری و بازیابی انتخاب",
+    "source": [
+      "environmentStep",
+      "validateStep"
+    ],
+    "requirement": "REQ-011",
+    "id": "FLD-009",
+    "source_lines": [
+      {
+        "name": "environmentStep",
+        "line": 2566
+      },
+      {
+        "name": "validateStep",
+        "line": 2171
+      }
+    ]
+  },
+  {
+    "key": "vehicles[].type",
+    "label": "نوع وسیله نقلیه",
+    "page": "وسایل",
+    "control": "Radio",
+    "type": "String",
+    "defaultValue": "خالی",
+    "condition": "کارت وسیله؛ اجباری",
+    "optionSource": "vehicles",
+    "options": [
+      [
+        "car",
+        "سواری"
+      ],
+      [
+        "pickup",
+        "وانت بار"
+      ],
+      [
+        "motorcycle",
+        "موتورسیکلت"
+      ],
+      [
+        "minibus",
+        "مینی‌بوس"
+      ],
+      [
+        "bus",
+        "اتوبوس"
+      ],
+      [
+        "light_truck",
+        "کامیونت"
+      ],
+      [
+        "truck",
+        "کامیون"
+      ],
+      [
+        "trailer",
+        "تریلی"
+      ],
+      [
+        "hazmat_tanker",
+        "تانکر حمل مواد خطرناک"
+      ],
+      [
+        "fire_engine",
+        "خودروی آتش‌نشانی"
+      ],
+      [
+        "other",
+        "سایر"
+      ]
+    ],
+    "keyboard": "فاقد صفحه‌کلید",
+    "message": "نوع وسیله نقلیه را مشخص کنید.",
+    "storage": "تغییر به غیر باربر، مقدار cargo را پاک می‌کند",
+    "source": [
+      "renderVehicle",
+      "vehicleIssues"
+    ],
+    "requirement": "REQ-013",
+    "id": "FLD-010",
+    "source_lines": [
+      {
+        "name": "renderVehicle",
+        "line": 2715
+      },
+      {
+        "name": "vehicleIssues",
+        "line": 2118
+      }
+    ]
+  },
+  {
+    "key": "vehicles[].plate_type",
+    "label": "نوع پلاک",
+    "page": "وسایل",
+    "control": "Radio",
+    "type": "String",
+    "defaultValue": "خالی",
+    "condition": "کارت وسیله؛ اجباری",
+    "optionSource": "plates",
+    "options": [
+      [
+        "national",
+        "ملی"
+      ],
+      [
+        "motorcycle",
+        "موتورسیکلت"
+      ],
+      [
+        "free_zone_permanent",
+        "منطقه آزاد دائمی"
+      ],
+      [
+        "free_zone_temporary",
+        "منطقه آزاد موقت"
+      ],
+      [
+        "temporary_special",
+        "گذر موقت / خاص"
+      ],
+      [
+        "unavailable",
+        "فاقد پلاک / نامشخص"
+      ]
+    ],
+    "keyboard": "فاقد صفحه‌کلید",
+    "message": "نوع پلاک را مشخص کنید.",
+    "storage": "تغییر نوع شیء plate را جایگزین می‌کند",
+    "source": [
+      "renderVehicle",
+      "plateFields"
+    ],
+    "requirement": "REQ-015",
+    "id": "FLD-011",
+    "source_lines": [
+      {
+        "name": "renderVehicle",
+        "line": 2715
+      },
+      {
+        "name": "plateFields",
+        "line": 2641
+      }
+    ]
+  },
+  {
+    "key": "vehicles[].cargo",
+    "label": "نوع بار",
+    "page": "وسایل",
+    "control": "Radio",
+    "type": "String",
+    "defaultValue": "خالی",
+    "condition": "یکی از CARGO_VEHICLES؛ اجباری",
+    "optionSource": "cargo",
+    "options": [
+      [
+        "none",
+        "بدون بار"
+      ],
+      [
+        "fuel",
+        "مواد سوختی"
+      ],
+      [
+        "farm",
+        "محصولات کشاورزی"
+      ],
+      [
+        "building",
+        "مصالح ساختمانی"
+      ],
+      [
+        "hazardous",
+        "مواد خطرناک"
+      ],
+      [
+        "other",
+        "سایر"
+      ]
+    ],
+    "keyboard": "فاقد صفحه‌کلید",
+    "message": "نوع بار را مشخص کنید.",
+    "storage": "انتخاب ذخیره و در بازیابی بازنشانی نمی‌شود",
+    "source": [
+      "renderVehicle",
+      "vehicleIssues"
+    ],
+    "requirement": "REQ-013",
+    "id": "FLD-012",
+    "source_lines": [
+      {
+        "name": "renderVehicle",
+        "line": 2715
+      },
+      {
+        "name": "vehicleIssues",
+        "line": 2118
+      }
+    ]
+  },
+  {
+    "key": "vehicles[].mobility",
+    "label": "وضعیت جابه‌جایی پس از تصادف",
+    "page": "وسایل",
+    "control": "Radio",
+    "type": "String",
+    "defaultValue": "خالی",
+    "condition": "کارت وسیله؛ اجباری",
+    "optionSource": "mobility",
+    "options": [
+      [
+        "moving",
+        "قابل حرکت"
+      ],
+      [
+        "tow",
+        "نیاز به یدک‌کش"
+      ],
+      [
+        "crane",
+        "نیاز به جرثقیل"
+      ]
+    ],
+    "keyboard": "فاقد صفحه‌کلید",
+    "message": "وضعیت جابه‌جایی پس از تصادف را مشخص کنید.",
+    "storage": "ثبت فوری و بازیابی انتخاب",
+    "source": [
+      "renderVehicle",
+      "vehicleIssues"
+    ],
+    "requirement": "REQ-014",
+    "id": "FLD-013",
+    "source_lines": [
+      {
+        "name": "renderVehicle",
+        "line": 2715
+      },
+      {
+        "name": "vehicleIssues",
+        "line": 2118
+      }
+    ]
+  },
+  {
+    "key": "vehicles[].attachments",
+    "label": "مستندات وسیله",
+    "page": "وسایل",
+    "control": "فایل",
+    "type": "Array",
+    "defaultValue": "خالی",
+    "condition": "کارت وسیله؛ اختیاری",
+    "optionSource": "all",
+    "options": null,
+    "keyboard": "انتخاب‌گر بومی",
+    "message": "خطای هر فایل در صف",
+    "storage": "اتصال به vehicle_id",
+    "source": [
+      "renderVehicle",
+      "attachmentBox"
+    ],
+    "requirement": "REQ-040",
+    "id": "FLD-014",
+    "source_lines": [
+      {
+        "name": "renderVehicle",
+        "line": 2715
+      },
+      {
+        "name": "attachmentBox",
+        "line": 2575
+      }
+    ]
+  },
+  {
+    "key": "vehicles[].driver.status",
+    "label": "وضعیت حضور راننده",
+    "page": "وسایل",
+    "control": "Radio",
+    "type": "String",
+    "defaultValue": "خالی",
+    "condition": "راننده خودکار؛ اجباری",
+    "optionSource": "driver",
+    "options": [
+      [
+        "present",
+        "در صحنه حضور دارد"
+      ],
+      [
+        "fled",
+        "متواری شده است"
+      ],
+      [
+        "fatal",
+        "در صحنه فوت شده"
+      ],
+      [
+        "hospital",
+        "به بیمارستان منتقل شده"
+      ]
+    ],
+    "keyboard": "فاقد صفحه‌کلید",
+    "message": "وضعیت راننده را مشخص کنید.",
+    "storage": "اثر در شمارش و هشدار",
+    "source": [
+      "renderPerson",
+      "personIssues"
+    ],
+    "requirement": "REQ-022",
+    "id": "FLD-015",
+    "source_lines": [
+      {
+        "name": "renderPerson",
+        "line": 2700
+      },
+      {
+        "name": "personIssues",
+        "line": 2109
+      }
+    ]
+  },
+  {
+    "key": "vehicles[].driver.gender",
+    "label": "جنسیت راننده",
+    "page": "وسایل",
+    "control": "Radio",
+    "type": "String",
+    "defaultValue": "خالی",
+    "condition": "راننده؛ اختیاری",
+    "optionSource": "gender",
+    "options": [
+      [
+        "male",
+        "مرد"
+      ],
+      [
+        "female",
+        "زن"
+      ],
+      [
+        "unknown",
+        "نامشخص"
+      ]
+    ],
+    "keyboard": "فاقد صفحه‌کلید",
+    "message": "ندارد",
+    "storage": "ثبت و بازیابی انتخاب",
+    "source": [
+      "renderPerson"
+    ],
+    "requirement": "REQ-022",
+    "id": "FLD-016",
+    "source_lines": [
+      {
+        "name": "renderPerson",
+        "line": 2700
+      }
+    ]
+  },
+  {
+    "key": "vehicles[].driver.has_documents",
+    "label": "آیا مدارک راننده در دسترس است؟",
+    "page": "وسایل",
+    "control": "Radio",
+    "type": "String",
+    "defaultValue": "خالی",
+    "condition": "راننده؛ اختیاری",
+    "optionSource": "yesNo",
+    "options": [
+      [
+        "yes",
+        "بله"
+      ],
+      [
+        "no",
+        "خیر"
+      ]
+    ],
+    "keyboard": "فاقد صفحه‌کلید",
+    "message": "پاسخ به‌تنهایی الزام ثبت ندارد",
+    "storage": "بله پنل و الزام؛ خیر با تأیید پاک‌سازی",
+    "source": [
+      "renderPerson",
+      "changeDriverDocuments"
+    ],
+    "requirement": "REQ-023",
+    "id": "FLD-017",
+    "source_lines": [
+      {
+        "name": "renderPerson",
+        "line": 2700
+      },
+      {
+        "name": "changeDriverDocuments",
+        "line": 3999
+      }
+    ]
+  },
+  {
+    "key": "vehicles[].driver.attachments",
+    "label": "تصویر مدارک",
+    "page": "وسایل",
+    "control": "فایل",
+    "type": "Array",
+    "defaultValue": "خالی",
+    "condition": "has_documents=yes؛ اجباری",
+    "optionSource": "all",
+    "options": null,
+    "keyboard": "انتخاب‌گر بومی",
+    "message": "اگر مدارک در دسترس است، دست‌کم یک فایل اضافه کنید.",
+    "storage": "اتصال به person_id",
+    "source": [
+      "renderPerson",
+      "personIssues"
+    ],
+    "requirement": "REQ-023",
+    "id": "FLD-018",
+    "source_lines": [
+      {
+        "name": "renderPerson",
+        "line": 2700
+      },
+      {
+        "name": "personIssues",
+        "line": 2109
+      }
+    ]
+  },
+  {
+    "key": "vehicles[].passengers[].status",
+    "label": "وضعیت فرد",
+    "page": "وسایل",
+    "control": "Radio",
+    "type": "String",
+    "defaultValue": "خالی",
+    "condition": "سرنشین موجود؛ اجباری",
+    "optionSource": "person",
+    "options": [
+      [
+        "healthy",
+        "سالم"
+      ],
+      [
+        "injured",
+        "مصدوم"
+      ],
+      [
+        "fatal",
+        "فوتی در صحنه"
+      ],
+      [
+        "unknown",
+        "نامشخص"
+      ]
+    ],
+    "keyboard": "فاقد صفحه‌کلید",
+    "message": "وضعیت سرنشین را مشخص کنید.",
+    "storage": "اثر در شمارش",
+    "source": [
+      "renderPerson",
+      "vehicleIssues"
+    ],
+    "requirement": "REQ-022",
+    "id": "FLD-019",
+    "source_lines": [
+      {
+        "name": "renderPerson",
+        "line": 2700
+      },
+      {
+        "name": "vehicleIssues",
+        "line": 2118
+      }
+    ]
+  },
+  {
+    "key": "vehicles[].passengers[].gender",
+    "label": "جنسیت",
+    "page": "وسایل",
+    "control": "Radio",
+    "type": "String",
+    "defaultValue": "خالی",
+    "condition": "سرنشین موجود؛ اختیاری",
+    "optionSource": "gender",
+    "options": [
+      [
+        "male",
+        "مرد"
+      ],
+      [
+        "female",
+        "زن"
+      ],
+      [
+        "unknown",
+        "نامشخص"
+      ]
+    ],
+    "keyboard": "فاقد صفحه‌کلید",
+    "message": "ندارد",
+    "storage": "ثبت و بازیابی انتخاب",
+    "source": [
+      "renderPerson"
+    ],
+    "requirement": "REQ-022",
+    "id": "FLD-020",
+    "source_lines": [
+      {
+        "name": "renderPerson",
+        "line": 2700
+      }
+    ]
+  },
+  {
+    "key": "vehicles[].passengers[].attachments",
+    "label": "مستندات سرنشین",
+    "page": "وسایل",
+    "control": "فایل",
+    "type": "Array",
+    "defaultValue": "خالی",
+    "condition": "سرنشین موجود؛ اختیاری",
+    "optionSource": "all",
+    "options": null,
+    "keyboard": "انتخاب‌گر بومی",
+    "message": "خطای هر فایل در صف",
+    "storage": "اتصال به person_id",
+    "source": [
+      "renderPerson",
+      "attachmentBox"
+    ],
+    "requirement": "REQ-040",
+    "id": "FLD-021",
+    "source_lines": [
+      {
+        "name": "renderPerson",
+        "line": 2700
+      },
+      {
+        "name": "attachmentBox",
+        "line": 2575
+      }
+    ]
+  },
+  {
+    "key": "pedestrians[].status",
+    "label": "وضعیت عابر",
+    "page": "عابران",
+    "control": "Radio",
+    "type": "String",
+    "defaultValue": "خالی",
+    "condition": "مرحله عابران و عابر موجود؛ اجباری",
+    "optionSource": "person",
+    "options": [
+      [
+        "healthy",
+        "سالم"
+      ],
+      [
+        "injured",
+        "مصدوم"
+      ],
+      [
+        "fatal",
+        "فوتی در صحنه"
+      ],
+      [
+        "unknown",
+        "نامشخص"
+      ]
+    ],
+    "keyboard": "فاقد صفحه‌کلید",
+    "message": "وضعیت عابر پیاده را مشخص کنید.",
+    "storage": "اثر در شمارش",
+    "source": [
+      "renderPerson",
+      "validateStep"
+    ],
+    "requirement": "REQ-022",
+    "id": "FLD-022",
+    "source_lines": [
+      {
+        "name": "renderPerson",
+        "line": 2700
+      },
+      {
+        "name": "validateStep",
+        "line": 2171
+      }
+    ]
+  },
+  {
+    "key": "pedestrians[].gender",
+    "label": "جنسیت",
+    "page": "عابران",
+    "control": "Radio",
+    "type": "String",
+    "defaultValue": "خالی",
+    "condition": "عابر موجود؛ اختیاری",
+    "optionSource": "gender",
+    "options": [
+      [
+        "male",
+        "مرد"
+      ],
+      [
+        "female",
+        "زن"
+      ],
+      [
+        "unknown",
+        "نامشخص"
+      ]
+    ],
+    "keyboard": "فاقد صفحه‌کلید",
+    "message": "ندارد",
+    "storage": "ثبت و بازیابی انتخاب",
+    "source": [
+      "renderPerson"
+    ],
+    "requirement": "REQ-022",
+    "id": "FLD-023",
+    "source_lines": [
+      {
+        "name": "renderPerson",
+        "line": 2700
+      }
+    ]
+  },
+  {
+    "key": "pedestrians[].attachments",
+    "label": "مستندات عابر پیاده",
+    "page": "عابران",
+    "control": "فایل",
+    "type": "Array",
+    "defaultValue": "خالی",
+    "condition": "عابر موجود؛ اختیاری",
+    "optionSource": "all",
+    "options": null,
+    "keyboard": "انتخاب‌گر بومی",
+    "message": "خطای هر فایل در صف",
+    "storage": "اتصال به person_id",
+    "source": [
+      "renderPerson",
+      "attachmentBox"
+    ],
+    "requirement": "REQ-040",
+    "id": "FLD-024",
+    "source_lines": [
+      {
+        "name": "renderPerson",
+        "line": 2700
+      },
+      {
+        "name": "attachmentBox",
+        "line": 2575
+      }
+    ]
+  },
+  {
+    "key": "equipment_damaged",
+    "label": "آیا به تجهیزات راه آسیب وارد شده است؟",
+    "page": "آسیب",
+    "control": "Radio",
+    "type": "String",
+    "defaultValue": "خالی در تصادف و yes در مستقل",
+    "condition": "کنترل فقط تصادف؛ اجباری",
+    "optionSource": "yesNo",
+    "options": [
+      [
+        "yes",
+        "بله"
+      ],
+      [
+        "no",
+        "خیر"
+      ]
+    ],
+    "keyboard": "فاقد صفحه‌کلید",
+    "message": "مشخص کنید آیا تجهیزات راه آسیب دیده‌اند.",
+    "storage": "خیر با تأیید حذف کارت‌ها؛ بله نمایش",
+    "source": [
+      "damageStep",
+      "changeDamageAnswer"
+    ],
+    "requirement": "REQ-025",
+    "id": "FLD-025",
+    "source_lines": [
+      {
+        "name": "damageStep",
+        "line": 2805
+      },
+      {
+        "name": "changeDamageAnswer",
+        "line": 3961
+      }
+    ]
+  },
+  {
+    "key": "damage_origin",
+    "label": "منشأ خرابی",
+    "page": "آسیب",
+    "control": "Radio",
+    "type": "String",
+    "defaultValue": "خالی",
+    "condition": "مستقل؛ اجباری",
+    "optionSource": "origins",
+    "options": [
+      [
+        "hit_and_run",
+        "برخورد و فرار"
+      ],
+      [
+        "theft_vandalism",
+        "سرقت یا تخریب"
+      ]
+    ],
+    "keyboard": "فاقد صفحه‌کلید",
+    "message": "لطفاً منشأ خرابی را انتخاب کنید.",
+    "storage": "ثبت فوری و بازنمایی در بازبینی",
+    "source": [
+      "damageStep",
+      "validateStep"
+    ],
+    "requirement": "REQ-026",
+    "id": "FLD-026",
+    "source_lines": [
+      {
+        "name": "damageStep",
+        "line": 2805
+      },
+      {
+        "name": "validateStep",
+        "line": 2171
+      }
+    ]
+  },
+  {
+    "key": "damages[].equipment_type_id",
+    "label": "نوع تجهیزات راه",
+    "page": "آسیب",
+    "control": "Radio",
+    "type": "String",
+    "defaultValue": "خالی",
+    "condition": "کارت خسارت؛ اجباری",
+    "optionSource": "Equipment_Catalog.json",
+    "options": null,
+    "keyboard": "فاقد صفحه‌کلید",
+    "message": "نوع تجهیزات راه را مشخص کنید.",
+    "storage": "تولید ردیف‌ها و پاک‌سازی تأییدشده نوع قبلی",
+    "source": [
+      "damageCard",
+      "changeEquipment"
+    ],
+    "requirement": "REQ-028",
+    "id": "FLD-027",
+    "source_lines": [
+      {
+        "name": "damageCard",
+        "line": 2790
+      },
+      {
+        "name": "changeEquipment",
+        "line": 3938
+      }
+    ]
+  },
+  {
+    "key": "damages[].lines[].quantity_input",
+    "label": "مقدار",
+    "page": "آسیب",
+    "control": "Input",
+    "type": "String",
+    "defaultValue": "خالی",
+    "condition": "ردیف فعال؛ اجباری",
+    "optionSource": "اعشاری مثبت",
+    "options": null,
+    "keyboard": "decimal",
+    "message": "مقدار اعشاری مثبت وارد کنید.",
+    "storage": "رشته در پیش‌نویس؛ quantity_decimal در ثبت",
+    "source": [
+      "damageTable",
+      "canonicalQuantity"
+    ],
+    "requirement": "REQ-029",
+    "id": "FLD-028",
+    "source_lines": [
+      {
+        "name": "damageTable",
+        "line": 2747
+      },
+      {
+        "name": "canonicalQuantity",
+        "line": 1717
+      }
+    ]
+  },
+  {
+    "key": "damages[].lines[].unit_id",
+    "label": "واحد",
+    "page": "آسیب",
+    "control": "متن ثابت یا Select",
+    "type": "String",
+    "defaultValue": "واحد مرجع یا خالی",
+    "condition": "واحد مرجع ثابت؛ انتخاب در جزء سفارشی اجباری",
+    "optionSource": "units در کاتالوگ",
+    "options": null,
+    "keyboard": "فاقد صفحه‌کلید",
+    "message": "واحد را انتخاب کنید.",
+    "storage": "خروج از custom عنوان واحد را پاک می‌کند",
+    "source": [
+      "damageTable",
+      "lineProblems"
+    ],
+    "requirement": "REQ-029",
+    "id": "FLD-029",
+    "source_lines": [
+      {
+        "name": "damageTable",
+        "line": 2747
+      },
+      {
+        "name": "lineProblems",
+        "line": 2135
+      }
+    ]
+  },
+  {
+    "key": "damages[].lines[].custom_label",
+    "label": "عنوان تجهیز یا جزء",
+    "page": "آسیب",
+    "control": "Input",
+    "type": "String",
+    "defaultValue": "خالی",
+    "condition": "جزء requires_custom_label؛ اجباری برای ردیف فعال",
+    "optionSource": "متن غیرخالی بعد از trim",
+    "options": null,
+    "keyboard": "متنی",
+    "message": "عنوان را وارد کنید.",
+    "storage": "عنوان را در ردیف ثبت می‌کند",
+    "source": [
+      "damageTable",
+      "lineProblems"
+    ],
+    "requirement": "REQ-029",
+    "id": "FLD-030",
+    "source_lines": [
+      {
+        "name": "damageTable",
+        "line": 2747
+      },
+      {
+        "name": "lineProblems",
+        "line": 2135
+      }
+    ]
+  },
+  {
+    "key": "damages[].lines[].custom_unit",
+    "label": "عنوان واحد",
+    "page": "آسیب",
+    "control": "Input",
+    "type": "String",
+    "defaultValue": "خالی",
+    "condition": "unit_id=custom؛ اجباری برای ردیف فعال",
+    "optionSource": "متن غیرخالی بعد از trim",
+    "options": null,
+    "keyboard": "متنی",
+    "message": "عنوان واحد را وارد کنید.",
+    "storage": "unit_label نهایی از متن ساخته می‌شود",
+    "source": [
+      "damageTable",
+      "finalizedRecord"
+    ],
+    "requirement": "REQ-029",
+    "id": "FLD-031",
+    "source_lines": [
+      {
+        "name": "damageTable",
+        "line": 2747
+      },
+      {
+        "name": "finalizedRecord",
+        "line": 2253
+      }
+    ]
+  },
+  {
+    "key": "damages[].lines[].required_action",
+    "label": "اقدام موردنیاز",
+    "page": "آسیب",
+    "control": "Radio",
+    "type": "String",
+    "defaultValue": "خالی",
+    "condition": "ردیف فعال؛ اجباری",
+    "optionSource": "actions",
+    "options": [
+      [
+        "repair",
+        "تعمیر"
+      ],
+      [
+        "replace",
+        "تعویض"
+      ]
+    ],
+    "keyboard": "فاقد صفحه‌کلید",
+    "message": "اقدام موردنیاز را انتخاب کنید.",
+    "storage": "ثبت شناسه اقدام",
+    "source": [
+      "damageTable",
+      "lineProblems"
+    ],
+    "requirement": "REQ-029",
+    "id": "FLD-032",
+    "source_lines": [
+      {
+        "name": "damageTable",
+        "line": 2747
+      },
+      {
+        "name": "lineProblems",
+        "line": 2135
+      }
+    ]
+  },
+  {
+    "key": "damages[].description",
+    "label": "توضیحات خسارت (اختیاری)",
+    "page": "آسیب",
+    "control": "Textarea",
+    "type": "String",
+    "defaultValue": "خالی",
+    "condition": "کارت؛ اختیاری در تنظیم فعلی",
+    "optionSource": "متن",
+    "options": null,
+    "keyboard": "متنی",
+    "message": "فقط در تنظیم الزامی: توضیحات خسارت را وارد کنید.",
+    "storage": "ثبت فوری؛ حذف هنگام تغییر نوع تأییدشده",
+    "source": [
+      "damageCard",
+      "damageIssues"
+    ],
+    "requirement": "REQ-030",
+    "id": "FLD-033",
+    "source_lines": [
+      {
+        "name": "damageCard",
+        "line": 2790
+      },
+      {
+        "name": "damageIssues",
+        "line": 2154
+      }
+    ]
+  },
+  {
+    "key": "damages[].attachments",
+    "label": "مستندات خسارت",
+    "page": "آسیب",
+    "control": "فایل",
+    "type": "Array",
+    "defaultValue": "خالی",
+    "condition": "کارت؛ اختیاری",
+    "optionSource": "media",
+    "options": null,
+    "keyboard": "انتخاب‌گر بومی",
+    "message": "خطای هر فایل در صف",
+    "storage": "اتصال به damage_id",
+    "source": [
+      "damageCard",
+      "attachmentBox"
+    ],
+    "requirement": "REQ-040",
+    "id": "FLD-034",
+    "source_lines": [
+      {
+        "name": "damageCard",
+        "line": 2790
+      },
+      {
+        "name": "attachmentBox",
+        "line": 2575
+      }
+    ]
+  },
+  {
+    "key": "damages[].related_vehicle_id",
+    "label": "وسیله نقلیه مرتبط با این خسارت",
+    "page": "آسیب",
+    "control": "Select",
+    "type": "String",
+    "defaultValue": "خالی",
+    "condition": "فقط اگر تنظیم فعال باشد و تصادف؛ در مرجع پنهان",
+    "optionSource": "شناسه وسایل پرونده",
+    "options": null,
+    "keyboard": "فاقد صفحه‌کلید",
+    "message": "ندارد",
+    "storage": "حذف وسیله مقدار رابطه را پاک می‌کند",
+    "source": [
+      "damageCard",
+      "removeVehicle"
+    ],
+    "requirement": "REQ-030",
+    "id": "FLD-035",
+    "source_lines": [
+      {
+        "name": "damageCard",
+        "line": 2790
+      },
+      {
+        "name": "removeVehicle",
+        "line": 3875
+      }
+    ]
+  },
+  {
+    "key": "final.description",
+    "label": "توضیحات نهایی (اختیاری)",
+    "page": "بازبینی",
+    "control": "Textarea",
+    "type": "String",
+    "defaultValue": "خالی",
+    "condition": "هر دو فرم؛ اختیاری",
+    "optionSource": "متن",
+    "options": null,
+    "keyboard": "متنی",
+    "message": "ندارد",
+    "storage": "ثبت فوری و نمایش در جزئیات",
+    "source": [
+      "review",
+      "applyTextInput"
+    ],
+    "requirement": "REQ-032",
+    "id": "FLD-036",
+    "source_lines": [
+      {
+        "name": "review",
+        "line": 2872
+      },
+      {
+        "name": "applyTextInput",
+        "line": 4074
+      }
+    ]
+  },
+  {
+    "key": "final.attachments",
+    "label": "مستندات مرتبط",
+    "page": "بازبینی",
+    "control": "فایل",
+    "type": "Array",
+    "defaultValue": "خالی",
+    "condition": "تصادف اختیاری؛ مستقل برای ثبت اجباری",
+    "optionSource": "all",
+    "options": null,
+    "keyboard": "انتخاب‌گر بومی",
+    "message": "بارگذاری صورت‌جلسه کلانتری الزامی است. لطفاً ابتدا مستند مربوطه را بارگذاری کنید.",
+    "storage": "اتصال به report_id، ذخیره پیش‌نویس بدون فایل مجاز",
+    "source": [
+      "review",
+      "validateReport"
+    ],
+    "requirement": "REQ-034",
+    "id": "FLD-037",
+    "source_lines": [
+      {
+        "name": "review",
+        "line": 2872
+      },
+      {
+        "name": "validateReport",
+        "line": 2218
+      }
+    ]
+  },
+  {
+    "key": "vehicles[].plate.prefix",
+    "label": "دو رقم",
+    "page": "وسایل",
+    "control": "Input",
+    "type": "String",
+    "defaultValue": "",
+    "condition": "نوع پلاک national، اجباری",
+    "optionSource": "PLATE_LAYOUTS",
+    "options": null,
+    "minLength": 2,
+    "maxLength": 2,
+    "keyboard": "numeric",
+    "message": "بخش «دو رقم» پلاک را کامل کنید.",
+    "storage": "ذخیره رشته، حفظ صفر آغازین، مقداردهی مجدد هنگام تغییر نوع",
+    "source": [
+      "PLATE_LAYOUTS",
+      "validatePlate",
+      "plateFields"
+    ],
+    "requirement": "REQ-016",
+    "id": "FLD-038",
+    "source_lines": [
+      {
+        "name": "PLATE_LAYOUTS",
+        "line": 1581
+      },
+      {
+        "name": "validatePlate",
+        "line": 2092
+      },
+      {
+        "name": "plateFields",
+        "line": 2641
+      }
+    ]
+  },
+  {
+    "key": "vehicles[].plate.letter",
+    "label": "حرف",
+    "page": "وسایل",
+    "control": "Select",
+    "type": "String",
+    "defaultValue": "",
+    "condition": "نوع پلاک national، اجباری",
+    "optionSource": "PLATE_LAYOUTS",
+    "options": [
+      "الف",
+      "ب",
+      "پ",
+      "ت",
+      "ث",
+      "ج",
+      "د",
+      "ز",
+      "ژ",
+      "س",
+      "ش",
+      "ص",
+      "ط",
+      "ع",
+      "ف",
+      "ق",
+      "ک",
+      "گ",
+      "ل",
+      "م",
+      "ن",
+      "و",
+      "ه",
+      "ی",
+      "D",
+      "S"
+    ],
+    "keyboard": "فاقد صفحه‌کلید",
+    "message": "بخش «حرف» پلاک را کامل کنید.",
+    "storage": "ذخیره رشته، حفظ صفر آغازین، مقداردهی مجدد هنگام تغییر نوع",
+    "source": [
+      "PLATE_LAYOUTS",
+      "validatePlate",
+      "plateFields"
+    ],
+    "requirement": "REQ-016",
+    "id": "FLD-039",
+    "source_lines": [
+      {
+        "name": "PLATE_LAYOUTS",
+        "line": 1581
+      },
+      {
+        "name": "validatePlate",
+        "line": 2092
+      },
+      {
+        "name": "plateFields",
+        "line": 2641
+      }
+    ]
+  },
+  {
+    "key": "vehicles[].plate.serial",
+    "label": "سه رقم",
+    "page": "وسایل",
+    "control": "Input",
+    "type": "String",
+    "defaultValue": "",
+    "condition": "نوع پلاک national، اجباری",
+    "optionSource": "PLATE_LAYOUTS",
+    "options": null,
+    "minLength": 3,
+    "maxLength": 3,
+    "keyboard": "numeric",
+    "message": "بخش «سه رقم» پلاک را کامل کنید.",
+    "storage": "ذخیره رشته، حفظ صفر آغازین، مقداردهی مجدد هنگام تغییر نوع",
+    "source": [
+      "PLATE_LAYOUTS",
+      "validatePlate",
+      "plateFields"
+    ],
+    "requirement": "REQ-016",
+    "id": "FLD-040",
+    "source_lines": [
+      {
+        "name": "PLATE_LAYOUTS",
+        "line": 1581
+      },
+      {
+        "name": "validatePlate",
+        "line": 2092
+      },
+      {
+        "name": "plateFields",
+        "line": 2641
+      }
+    ]
+  },
+  {
+    "key": "vehicles[].plate.iran",
+    "label": "ایران",
+    "page": "وسایل",
+    "control": "Input",
+    "type": "String",
+    "defaultValue": "",
+    "condition": "نوع پلاک national، اجباری",
+    "optionSource": "PLATE_LAYOUTS",
+    "options": null,
+    "minLength": 2,
+    "maxLength": 2,
+    "keyboard": "numeric",
+    "message": "بخش «ایران» پلاک را کامل کنید.",
+    "storage": "ذخیره رشته، حفظ صفر آغازین، مقداردهی مجدد هنگام تغییر نوع",
+    "source": [
+      "PLATE_LAYOUTS",
+      "validatePlate",
+      "plateFields"
+    ],
+    "requirement": "REQ-016",
+    "id": "FLD-041",
+    "source_lines": [
+      {
+        "name": "PLATE_LAYOUTS",
+        "line": 1581
+      },
+      {
+        "name": "validatePlate",
+        "line": 2092
+      },
+      {
+        "name": "plateFields",
+        "line": 2641
+      }
+    ]
+  },
+  {
+    "key": "vehicles[].plate.top",
+    "label": "سه رقم ردیف بالا",
+    "page": "وسایل",
+    "control": "Input",
+    "type": "String",
+    "defaultValue": "",
+    "condition": "نوع پلاک motorcycle، اجباری",
+    "optionSource": "PLATE_LAYOUTS",
+    "options": null,
+    "minLength": 3,
+    "maxLength": 3,
+    "keyboard": "numeric",
+    "message": "بخش «سه رقم ردیف بالا» پلاک را کامل کنید.",
+    "storage": "ذخیره رشته، حفظ صفر آغازین، مقداردهی مجدد هنگام تغییر نوع",
+    "source": [
+      "PLATE_LAYOUTS",
+      "validatePlate",
+      "plateFields"
+    ],
+    "requirement": "REQ-017",
+    "id": "FLD-042",
+    "source_lines": [
+      {
+        "name": "PLATE_LAYOUTS",
+        "line": 1581
+      },
+      {
+        "name": "validatePlate",
+        "line": 2092
+      },
+      {
+        "name": "plateFields",
+        "line": 2641
+      }
+    ]
+  },
+  {
+    "key": "vehicles[].plate.bottom",
+    "label": "پنج رقم ردیف پایین",
+    "page": "وسایل",
+    "control": "Input",
+    "type": "String",
+    "defaultValue": "",
+    "condition": "نوع پلاک motorcycle، اجباری",
+    "optionSource": "PLATE_LAYOUTS",
+    "options": null,
+    "minLength": 5,
+    "maxLength": 5,
+    "keyboard": "numeric",
+    "message": "بخش «پنج رقم ردیف پایین» پلاک را کامل کنید.",
+    "storage": "ذخیره رشته، حفظ صفر آغازین، مقداردهی مجدد هنگام تغییر نوع",
+    "source": [
+      "PLATE_LAYOUTS",
+      "validatePlate",
+      "plateFields"
+    ],
+    "requirement": "REQ-017",
+    "id": "FLD-043",
+    "source_lines": [
+      {
+        "name": "PLATE_LAYOUTS",
+        "line": 1581
+      },
+      {
+        "name": "validatePlate",
+        "line": 2092
+      },
+      {
+        "name": "plateFields",
+        "line": 2641
+      }
+    ]
+  },
+  {
+    "key": "vehicles[].plate.main",
+    "label": "شماره اصلی پنج‌رقمی",
+    "page": "وسایل",
+    "control": "Input",
+    "type": "String",
+    "defaultValue": "",
+    "condition": "نوع پلاک free_zone_permanent، اجباری",
+    "optionSource": "PLATE_LAYOUTS",
+    "options": null,
+    "minLength": 5,
+    "maxLength": 5,
+    "keyboard": "numeric",
+    "message": "بخش «شماره اصلی پنج‌رقمی» پلاک را کامل کنید.",
+    "storage": "ذخیره رشته، حفظ صفر آغازین، مقداردهی مجدد هنگام تغییر نوع",
+    "source": [
+      "PLATE_LAYOUTS",
+      "validatePlate",
+      "plateFields"
+    ],
+    "requirement": "REQ-018",
+    "id": "FLD-044",
+    "source_lines": [
+      {
+        "name": "PLATE_LAYOUTS",
+        "line": 1581
+      },
+      {
+        "name": "validatePlate",
+        "line": 2092
+      },
+      {
+        "name": "plateFields",
+        "line": 2641
+      }
+    ]
+  },
+  {
+    "key": "vehicles[].plate.code",
+    "label": "کد سمت راست دو رقمی",
+    "page": "وسایل",
+    "control": "Input",
+    "type": "String",
+    "defaultValue": "",
+    "condition": "نوع پلاک free_zone_permanent، اجباری",
+    "optionSource": "PLATE_LAYOUTS",
+    "options": null,
+    "minLength": 2,
+    "maxLength": 2,
+    "keyboard": "numeric",
+    "message": "بخش «کد سمت راست دو رقمی» پلاک را کامل کنید.",
+    "storage": "ذخیره رشته، حفظ صفر آغازین، مقداردهی مجدد هنگام تغییر نوع",
+    "source": [
+      "PLATE_LAYOUTS",
+      "validatePlate",
+      "plateFields"
+    ],
+    "requirement": "REQ-018",
+    "id": "FLD-045",
+    "source_lines": [
+      {
+        "name": "PLATE_LAYOUTS",
+        "line": 1581
+      },
+      {
+        "name": "validatePlate",
+        "line": 2092
+      },
+      {
+        "name": "plateFields",
+        "line": 2641
+      }
+    ]
+  },
+  {
+    "key": "vehicles[].plate.top",
+    "label": "شماره اصلی، پنج رقم",
+    "page": "وسایل",
+    "control": "Input",
+    "type": "String",
+    "defaultValue": "",
+    "condition": "نوع پلاک free_zone_temporary، اجباری",
+    "optionSource": "PLATE_LAYOUTS",
+    "options": null,
+    "minLength": 5,
+    "maxLength": 5,
+    "keyboard": "numeric",
+    "message": "بخش «شماره اصلی، پنج رقم» پلاک را کامل کنید.",
+    "storage": "ذخیره رشته، حفظ صفر آغازین، مقداردهی مجدد هنگام تغییر نوع",
+    "source": [
+      "PLATE_LAYOUTS",
+      "validatePlate",
+      "plateFields"
+    ],
+    "requirement": "REQ-019",
+    "id": "FLD-046",
+    "source_lines": [
+      {
+        "name": "PLATE_LAYOUTS",
+        "line": 1581
+      },
+      {
+        "name": "validatePlate",
+        "line": 2092
+      },
+      {
+        "name": "plateFields",
+        "line": 2641
+      }
+    ]
+  },
+  {
+    "key": "vehicles[].plate.part1",
+    "label": "کد بالای سمت راست، دو رقم",
+    "page": "وسایل",
+    "control": "Input",
+    "type": "String",
+    "defaultValue": "",
+    "condition": "نوع پلاک free_zone_temporary، اجباری",
+    "optionSource": "PLATE_LAYOUTS",
+    "options": null,
+    "minLength": 2,
+    "maxLength": 2,
+    "keyboard": "numeric",
+    "message": "بخش «کد بالای سمت راست، دو رقم» پلاک را کامل کنید.",
+    "storage": "ذخیره رشته، حفظ صفر آغازین، مقداردهی مجدد هنگام تغییر نوع",
+    "source": [
+      "PLATE_LAYOUTS",
+      "validatePlate",
+      "plateFields"
+    ],
+    "requirement": "REQ-019",
+    "id": "FLD-047",
+    "source_lines": [
+      {
+        "name": "PLATE_LAYOUTS",
+        "line": 1581
+      },
+      {
+        "name": "validatePlate",
+        "line": 2092
+      },
+      {
+        "name": "plateFields",
+        "line": 2641
+      }
+    ]
+  },
+  {
+    "key": "vehicles[].plate.bottom",
+    "label": "کد پایین سمت راست، چهار رقم",
+    "page": "وسایل",
+    "control": "Input",
+    "type": "String",
+    "defaultValue": "",
+    "condition": "نوع پلاک free_zone_temporary، اجباری",
+    "optionSource": "PLATE_LAYOUTS",
+    "options": null,
+    "minLength": 4,
+    "maxLength": 4,
+    "keyboard": "numeric",
+    "message": "بخش «کد پایین سمت راست، چهار رقم» پلاک را کامل کنید.",
+    "storage": "ذخیره رشته، حفظ صفر آغازین، مقداردهی مجدد هنگام تغییر نوع",
+    "source": [
+      "PLATE_LAYOUTS",
+      "validatePlate",
+      "plateFields"
+    ],
+    "requirement": "REQ-019",
+    "id": "FLD-048",
+    "source_lines": [
+      {
+        "name": "PLATE_LAYOUTS",
+        "line": 1581
+      },
+      {
+        "name": "validatePlate",
+        "line": 2092
+      },
+      {
+        "name": "plateFields",
+        "line": 2641
+      }
+    ]
+  },
+  {
+    "key": "vehicles[].plate.prefix",
+    "label": "شماره اول، دو رقم",
+    "page": "وسایل",
+    "control": "Input",
+    "type": "String",
+    "defaultValue": "",
+    "condition": "نوع پلاک temporary_special، اجباری",
+    "optionSource": "PLATE_LAYOUTS",
+    "options": null,
+    "minLength": 2,
+    "maxLength": 2,
+    "keyboard": "numeric",
+    "message": "بخش «شماره اول، دو رقم» پلاک را کامل کنید.",
+    "storage": "ذخیره رشته، حفظ صفر آغازین، مقداردهی مجدد هنگام تغییر نوع",
+    "source": [
+      "PLATE_LAYOUTS",
+      "validatePlate",
+      "plateFields"
+    ],
+    "requirement": "REQ-020",
+    "id": "FLD-049",
+    "source_lines": [
+      {
+        "name": "PLATE_LAYOUTS",
+        "line": 1581
+      },
+      {
+        "name": "validatePlate",
+        "line": 2092
+      },
+      {
+        "name": "plateFields",
+        "line": 2641
+      }
+    ]
+  },
+  {
+    "key": "vehicles[].plate.serial",
+    "label": "شماره دوم، سه رقم",
+    "page": "وسایل",
+    "control": "Input",
+    "type": "String",
+    "defaultValue": "",
+    "condition": "نوع پلاک temporary_special، اجباری",
+    "optionSource": "PLATE_LAYOUTS",
+    "options": null,
+    "minLength": 3,
+    "maxLength": 3,
+    "keyboard": "numeric",
+    "message": "بخش «شماره دوم، سه رقم» پلاک را کامل کنید.",
+    "storage": "ذخیره رشته، حفظ صفر آغازین، مقداردهی مجدد هنگام تغییر نوع",
+    "source": [
+      "PLATE_LAYOUTS",
+      "validatePlate",
+      "plateFields"
+    ],
+    "requirement": "REQ-020",
+    "id": "FLD-050",
+    "source_lines": [
+      {
+        "name": "PLATE_LAYOUTS",
+        "line": 1581
+      },
+      {
+        "name": "validatePlate",
+        "line": 2092
+      },
+      {
+        "name": "plateFields",
+        "line": 2641
+      }
+    ]
+  },
+  {
+    "key": "vehicles[].plate.top_code",
+    "label": "کد بالای سمت راست، دو رقم",
+    "page": "وسایل",
+    "control": "Input",
+    "type": "String",
+    "defaultValue": "",
+    "condition": "نوع پلاک temporary_special، اجباری",
+    "optionSource": "PLATE_LAYOUTS",
+    "options": null,
+    "minLength": 2,
+    "maxLength": 2,
+    "keyboard": "numeric",
+    "message": "بخش «کد بالای سمت راست، دو رقم» پلاک را کامل کنید.",
+    "storage": "ذخیره رشته، حفظ صفر آغازین، مقداردهی مجدد هنگام تغییر نوع",
+    "source": [
+      "PLATE_LAYOUTS",
+      "validatePlate",
+      "plateFields"
+    ],
+    "requirement": "REQ-020",
+    "id": "FLD-051",
+    "source_lines": [
+      {
+        "name": "PLATE_LAYOUTS",
+        "line": 1581
+      },
+      {
+        "name": "validatePlate",
+        "line": 2092
+      },
+      {
+        "name": "plateFields",
+        "line": 2641
+      }
+    ]
+  },
+  {
+    "key": "vehicles[].plate.lower_first",
+    "label": "بخش اول کد پایین، دو رقم",
+    "page": "وسایل",
+    "control": "Input",
+    "type": "String",
+    "defaultValue": "",
+    "condition": "نوع پلاک temporary_special، اجباری",
+    "optionSource": "PLATE_LAYOUTS",
+    "options": null,
+    "minLength": 2,
+    "maxLength": 2,
+    "keyboard": "numeric",
+    "message": "بخش «بخش اول کد پایین، دو رقم» پلاک را کامل کنید.",
+    "storage": "ذخیره رشته، حفظ صفر آغازین، مقداردهی مجدد هنگام تغییر نوع",
+    "source": [
+      "PLATE_LAYOUTS",
+      "validatePlate",
+      "plateFields"
+    ],
+    "requirement": "REQ-020",
+    "id": "FLD-052",
+    "source_lines": [
+      {
+        "name": "PLATE_LAYOUTS",
+        "line": 1581
+      },
+      {
+        "name": "validatePlate",
+        "line": 2092
+      },
+      {
+        "name": "plateFields",
+        "line": 2641
+      }
+    ]
+  },
+  {
+    "key": "vehicles[].plate.lower_second",
+    "label": "بخش دوم کد پایین، یک یا دو رقم",
+    "page": "وسایل",
+    "control": "Input",
+    "type": "String",
+    "defaultValue": "",
+    "condition": "نوع پلاک temporary_special، اجباری",
+    "optionSource": "PLATE_LAYOUTS",
+    "options": null,
+    "minLength": 1,
+    "maxLength": 2,
+    "keyboard": "numeric",
+    "message": "بخش «بخش دوم کد پایین، یک یا دو رقم» پلاک را کامل کنید.",
+    "storage": "ذخیره رشته، حفظ صفر آغازین، مقداردهی مجدد هنگام تغییر نوع",
+    "source": [
+      "PLATE_LAYOUTS",
+      "validatePlate",
+      "plateFields"
+    ],
+    "requirement": "REQ-020",
+    "id": "FLD-053",
+    "source_lines": [
+      {
+        "name": "PLATE_LAYOUTS",
+        "line": 1581
+      },
+      {
+        "name": "validatePlate",
+        "line": 2092
+      },
+      {
+        "name": "plateFields",
+        "line": 2641
+      }
+    ]
+  }
+]

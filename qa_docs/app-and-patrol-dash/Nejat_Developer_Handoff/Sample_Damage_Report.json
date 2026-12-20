@@ -1,0 +1,92 @@
+{
+  "report_id": "DMG-14050916-415F5393BC77",
+  "report_type": "damage",
+  "status": "registered",
+  "revision": 1,
+  "created_at": "2026-12-07T05:33:57.131Z",
+  "updated_at": "2026-12-07T05:33:57.137Z",
+  "saved_at": "2026-12-07T05:33:57.137Z",
+  "officer": "مأمور آزمایشی",
+  "location": {
+    "latitude": 31.260394,
+    "longitude": 48.797579,
+    "map_x": 0,
+    "map_y": 0,
+    "confirmed_at": "2026-12-07T05:33:57.130Z",
+    "simulated": true,
+    "route_name": "آزادراه اهواز – بندر امام",
+    "suggested_direction": "outbound",
+    "chainage_m": 49017,
+    "road_distance_m": 11,
+    "outside_route": false,
+    "officer": {
+      "latitude": 31.259872979518505,
+      "longitude": 48.796486084432736
+    },
+    "gps_accuracy_m": 6,
+    "gps_updated_at": "2026-12-07T05:30:00Z",
+    "officer_distance_m": 119,
+    "lane": "lane_1",
+    "direction": "outbound"
+  },
+  "base": {
+    "date": "1405/09/16",
+    "time": "08:45"
+  },
+  "crash": {
+    "severity": "",
+    "collision": ""
+  },
+  "environment": {
+    "light": "",
+    "weather": ""
+  },
+  "vehicles": [],
+  "pedestrians": [],
+  "equipment_damaged": "yes",
+  "damages": [
+    {
+      "damage_id": "62c51d42-c7f0-46f0-8e92-8a4aabdca923",
+      "report_id": "DMG-14050916-415F5393BC77",
+      "source": "damage",
+      "equipment_type_id": "guardrail",
+      "equipment_label": "گاردریل",
+      "custom_label": "",
+      "lines": [
+        {
+          "line_id": "98928622-0be1-429b-b199-7d7ec1fcc2bd",
+          "component_id": "guardrail.beam",
+          "component_label": "سپری",
+          "unit_id": "branch",
+          "unit_label": "شاخه",
+          "custom_label": "",
+          "custom_unit": "",
+          "quantity_decimal": "1.50",
+          "required_action": "repair"
+        }
+      ],
+      "description": "",
+      "attachments": [],
+      "related_vehicle_id": ""
+    }
+  ],
+  "damage_origin": "hit_and_run",
+  "damage_stage_initialized": true,
+  "final": {
+    "description": "",
+    "attachments": [
+      {
+        "attachment_id": "sample-attachment",
+        "owner_id": "DMG-14050916-415F5393BC77",
+        "name": "sample-minutes.pdf",
+        "mime_type": "application/pdf",
+        "local_reference": "sample-attachment",
+        "storage": "indexeddb",
+        "size": 1200
+      }
+    ]
+  },
+  "step": "location",
+  "furthest_step": 0,
+  "editing_review": false
+}

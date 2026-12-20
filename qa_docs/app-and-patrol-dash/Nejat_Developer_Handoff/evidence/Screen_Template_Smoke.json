@@ -1,0 +1,147 @@
+[
+  {
+    "id": "UI-01",
+    "expected": "ورود به نمونه",
+    "generated_characters": 506
+  },
+  {
+    "id": "UI-02",
+    "expected": "ثبت واقعه جدید",
+    "generated_characters": 5350
+  },
+  {
+    "id": "UI-03",
+    "expected": "انتخاب فرم ثبت",
+    "generated_characters": 3053
+  },
+  {
+    "id": "UI-04/map",
+    "expected": "map-canvas",
+    "generated_characters": 4617
+  },
+  {
+    "id": "UI-04/aerial",
+    "expected": "نمای هوایی شماتیک",
+    "generated_characters": 4610
+  },
+  {
+    "id": "UI-05",
+    "expected": "ادامه تکمیل",
+    "generated_characters": 3003
+  },
+  {
+    "id": "UI-06",
+    "expected": "مشاهده گزارش",
+    "generated_characters": 2986
+  },
+  {
+    "id": "UI-07",
+    "expected": "اعلان ثبت گزارش‌های این دستگاه",
+    "generated_characters": 1806
+  },
+  {
+    "id": "UI-08",
+    "expected": "پاک کردن داده‌های آزمایشی",
+    "generated_characters": 1483
+  },
+  {
+    "id": "UI-09",
+    "expected": "زمان ثبت محلی",
+    "generated_characters": 4677
+  },
+  {
+    "id": "UI-10/accident/location",
+    "expected": "موقعیت روی نقشه",
+    "generated_characters": 4161
+  },
+  {
+    "id": "UI-10/accident/base",
+    "expected": "زمان وقوع",
+    "generated_characters": 1637
+  },
+  {
+    "id": "UI-10/accident/crash",
+    "expected": "شدت و نوع برخورد",
+    "generated_characters": 8396
+  },
+  {
+    "id": "UI-10/accident/environment",
+    "expected": "روشنایی و هوا",
+    "generated_characters": 4931
+  },
+  {
+    "id": "UI-10/accident/vehicles",
+    "expected": "افزودن وسیله نقلیه",
+    "generated_characters": 2363
+  },
+  {
+    "id": "UI-10/accident/people",
+    "expected": "افزودن عابر پیاده",
+    "generated_characters": 1123
+  },
+  {
+    "id": "UI-10/accident/damage",
+    "expected": "آیا به تجهیزات راه آسیب وارد شده است؟",
+    "generated_characters": 1599
+  },
+  {
+    "id": "UI-10/accident/review",
+    "expected": "مستندات مرتبط",
+    "generated_characters": 10408
+  },
+  {
+    "id": "UI-10/damage/location",
+    "expected": "موقعیت روی نقشه",
+    "generated_characters": 4147
+  },
+  {
+    "id": "UI-10/damage/base",
+    "expected": "زمان وقوع",
+    "generated_characters": 1632
+  },
+  {
+    "id": "UI-10/damage/damage",
+    "expected": "منشأ خرابی",
+    "generated_characters": 3178
+  },
+  {
+    "id": "UI-10/damage/review",
+    "expected": "مستندات مرتبط",
+    "generated_characters": 8521
+  },
+  {
+    "id": "dialog/date",
+    "expected": "امروز",
+    "generated_characters": 5405
+  },
+  {
+    "id": "dialog/time",
+    "expected": "اکنون",
+    "generated_characters": 11301
+  },
+  {
+    "id": "dialog/camera",
+    "expected": "فیلم",
+    "generated_characters": 932
+  },
+  {
+    "id": "dialog/profile",
+    "expected": "حساب آزمایشی",
+    "generated_characters": 370
+  },
+  {
+    "id": "dialog/success",
+    "expected": "گزارش ثبت شد",
+    "generated_characters": 605
+  },
+  {
+    "id": "dialog/confirm",
+    "expected": "انصراف",
+    "generated_characters": 304
+  },
+  {
+    "id": "dialog/preview",
+    "expected": "دریافت فایل",
+    "generated_characters": 588
+  }
+]

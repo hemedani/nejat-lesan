@@ -1,0 +1,83 @@
+{
+  "report_id": "ACC-14050916-6F3B5211EBF4",
+  "report_type": "accident",
+  "status": "registered",
+  "revision": 1,
+  "created_at": "2026-12-07T05:33:57.130Z",
+  "updated_at": "2026-12-07T05:33:57.137Z",
+  "saved_at": "2026-12-07T05:33:57.137Z",
+  "officer": "مأمور آزمایشی",
+  "location": {
+    "latitude": 31.260394,
+    "longitude": 48.797579,
+    "map_x": 0,
+    "map_y": 0,
+    "confirmed_at": "2026-12-07T05:33:57.130Z",
+    "simulated": true,
+    "route_name": "آزادراه اهواز – بندر امام",
+    "suggested_direction": "outbound",
+    "chainage_m": 49017,
+    "road_distance_m": 11,
+    "outside_route": false,
+    "officer": {
+      "latitude": 31.259872979518505,
+      "longitude": 48.796486084432736
+    },
+    "gps_accuracy_m": 6,
+    "gps_updated_at": "2026-12-07T05:30:00Z",
+    "officer_distance_m": 119,
+    "lane": "lane_1",
+    "direction": "outbound"
+  },
+  "base": {
+    "date": "1405/09/16",
+    "time": "08:45",
+    "origin": "",
+    "related_report_id": ""
+  },
+  "crash": {
+    "severity": "property",
+    "collision": "rollover"
+  },
+  "environment": {
+    "light": "day",
+    "weather": "clear"
+  },
+  "vehicles": [
+    {
+      "vehicle_id": "841a6079-7bb0-4895-a502-5b20a4563c09",
+      "report_id": "ACC-14050916-6F3B5211EBF4",
+      "type": "car",
+      "plate_type": "national",
+      "plate": {
+        "prefix": "01",
+        "letter": "ب",
+        "serial": "023",
+        "iran": "07"
+      },
+      "cargo": "",
+      "mobility": "moving",
+      "attachments": [],
+      "driver": {
+        "person_id": "1d1d899a-7760-4722-8e10-4a95612a3f01",
+        "report_id": "ACC-14050916-6F3B5211EBF4",
+        "vehicle_id": "841a6079-7bb0-4895-a502-5b20a4563c09",
+        "kind": "driver",
+        "status": "present",
+        "gender": "",
+        "has_documents": "",
+        "attachments": []
+      },
+      "passengers": []
+    }
+  ],
+  "equipment_damaged": "no",
+  "damages": [],
+  "final": {
+    "description": "",
+    "attachments": []
+  },
+  "step": "location",
+  "furthest_step": 0,
+  "editing_review": false
+}

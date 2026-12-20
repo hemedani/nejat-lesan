@@ -1,0 +1,19 @@
+{
+  "original_zip_sha256": "ec1d4fc9a1fd5b86785e63ceb6829b8413932e2d14799a931112b93c3303b67a",
+  "reference_html_sha256": "9949c63e93cf6d89be43dd6a98a8c040ef697b9c8a888fad0351ebf23984081c",
+  "source_bytes": 533486,
+  "parent_requirement_count": 44,
+  "atomic_count": 112,
+  "incomplete_atomic_test_executions": 80,
+  "independent_node_executions": 32,
+  "executed_atomic_scenarios": 32,
+  "designed_real_browser_scenarios": 33,
+  "real_browser_executions": 0,
+  "screenshots": 0,
+  "ast_branch_count": 867,
+  "ast_function_count": 446,
+  "ast_event_listener_count": 18,
+  "extracted_set_comparisons": 11,
+  "ast_branch_same_line_atomic_reference": 114,
+  "gap_count": 14
+}

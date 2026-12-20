@@ -1,0 +1,914 @@
+{
+  "source": "Nejat_Freeway_Accident_Demo_V3(1).html",
+  "sha256": "9949c63e93cf6d89be43dd6a98a8c040ef697b9c8a888fad0351ebf23984081c",
+  "storage": [
+    "nejat.freeway.report.v1.",
+    "nejat.freeway.preferences.v1",
+    "nejat.freeway.resume.v1",
+    "nejat.freeway.media.v1.",
+    "nejat-freeway-attachments-v1"
+  ],
+  "statuses": [
+    "draft",
+    "registered"
+  ],
+  "defaults": {
+    "accident": {
+      "report_id": "ACC-14050916-6F3B5211EBF4",
+      "report_type": "accident",
+      "status": "draft",
+      "revision": 0,
+      "created_at": "2026-12-07T05:33:57.130Z",
+      "updated_at": "2026-12-07T05:33:57.130Z",
+      "saved_at": null,
+      "officer": "مأمور آزمایشی",
+      "location": {
+        "latitude": 31.260394,
+        "longitude": 48.797579,
+        "map_x": 0,
+        "map_y": 0,
+        "confirmed_at": "2026-12-07T05:33:57.130Z",
+        "simulated": true,
+        "route_name": "آزادراه اهواز – بندر امام",
+        "suggested_direction": "outbound",
+        "chainage_m": 49017,
+        "road_distance_m": 11,
+        "outside_route": false,
+        "officer": {
+          "latitude": 31.259872979518505,
+          "longitude": 48.796486084432736
+        },
+        "gps_accuracy_m": 6,
+        "gps_updated_at": "2026-12-07T05:30:00Z",
+        "officer_distance_m": 119,
+        "lane": "lane_1",
+        "direction": "outbound"
+      },
+      "base": {
+        "date": "1405/09/16",
+        "time": "08:45",
+        "origin": "",
+        "related_report_id": ""
+      },
+      "crash": {
+        "severity": "property",
+        "collision": "vehicle_pedestrian"
+      },
+      "environment": {
+        "light": "day",
+        "weather": "clear"
+      },
+      "vehicles": [
+        {
+          "vehicle_id": "841a6079-7bb0-4895-a502-5b20a4563c09",
+          "report_id": "ACC-14050916-6F3B5211EBF4",
+          "type": "car",
+          "plate_type": "national",
+          "plate": {
+            "prefix": "01",
+            "letter": "ب",
+            "serial": "023",
+            "iran": "07"
+          },
+          "cargo": "",
+          "mobility": "moving",
+          "attachments": [],
+          "driver": {
+            "person_id": "1d1d899a-7760-4722-8e10-4a95612a3f01",
+            "report_id": "ACC-14050916-6F3B5211EBF4",
+            "vehicle_id": "841a6079-7bb0-4895-a502-5b20a4563c09",
+            "kind": "driver",
+            "status": "present",
+            "gender": "",
+            "has_documents": "",
+            "attachments": []
+          },
+          "passengers": []
+        }
+      ],
+      "pedestrians": [],
+      "equipment_damaged": "no",
+      "damages": [],
+      "final": {
+        "description": "",
+        "attachments": []
+      },
+      "step": "review",
+      "furthest_step": 0,
+      "editing_review": false
+    },
+    "damage": {
+      "report_id": "DMG-14050916-415F5393BC77",
+      "report_type": "damage",
+      "status": "draft",
+      "revision": 0,
+      "created_at": "2026-12-07T05:33:57.131Z",
+      "updated_at": "2026-12-07T05:33:57.131Z",
+      "saved_at": null,
+      "officer": "مأمور آزمایشی",
+      "location": {
+        "latitude": 31.260394,
+        "longitude": 48.797579,
+        "map_x": 0,
+        "map_y": 0,
+        "confirmed_at": "2026-12-07T05:33:57.130Z",
+        "simulated": true,
+        "route_name": "آزادراه اهواز – بندر امام",
+        "suggested_direction": "outbound",
+        "chainage_m": 49017,
+        "road_distance_m": 11,
+        "outside_route": false,
+        "officer": {
+          "latitude": 31.259872979518505,
+          "longitude": 48.796486084432736
+        },
+        "gps_accuracy_m": 6,
+        "gps_updated_at": "2026-12-07T05:30:00Z",
+        "officer_distance_m": 119,
+        "lane": "lane_1",
+        "direction": "outbound"
+      },
+      "base": {
+        "date": "1405/09/16",
+        "time": "08:45"
+      },
+      "crash": {
+        "severity": "",
+        "collision": ""
+      },
+      "environment": {
+        "light": "",
+        "weather": ""
+      },
+      "vehicles": [],
+      "pedestrians": [],
+      "equipment_damaged": "yes",
+      "damages": [
+        {
+          "damage_id": "62c51d42-c7f0-46f0-8e92-8a4aabdca923",
+          "report_id": "DMG-14050916-415F5393BC77",
+          "source": "damage",
+          "equipment_type_id": "guardrail",
+          "equipment_label": "گاردریل",
+          "custom_label": "",
+          "lines": [
+            {
+              "line_id": "98928622-0be1-429b-b199-7d7ec1fcc2bd",
+              "component_id": "guardrail.beam",
+              "component_label": "سپری",
+              "unit_id": "branch",
+              "requires_custom_label": false,
+              "custom_label": "",
+              "custom_unit": "",
+              "quantity_input": "01.50",
+              "required_action": "repair"
+            },
+            {
+              "line_id": "a958ac77-7761-4e7b-a660-4bd772665c81",
+              "component_id": "guardrail.post",
+              "component_label": "پایه گاردریل",
+              "unit_id": "item",
+              "requires_custom_label": false,
+              "custom_label": "",
+              "custom_unit": "",
+              "quantity_input": "",
+              "required_action": ""
+            },
+            {
+              "line_id": "3a6b7f99-c900-475c-b4d8-8c7514e59eb0",
+              "component_id": "guardrail.block",
+              "component_label": "لقه (ضربه‌گیر)",
+              "unit_id": "item",
+              "requires_custom_label": false,
+              "custom_label": "",
+              "custom_unit": "",
+              "quantity_input": "",
+              "required_action": ""
+            },
+            {
+              "line_id": "5fb8a150-45cd-4a0e-bde4-c23756a64c7b",
+              "component_id": "guardrail.terminal",
+              "component_label": "سرسپری",
+              "unit_id": "item",
+              "requires_custom_label": false,
+              "custom_label": "",
+              "custom_unit": "",
+              "quantity_input": "",
+              "required_action": ""
+            },
+            {
+              "line_id": "610a6534-0607-4e5e-ac00-f9ae9697d96e",
+              "component_id": "guardrail.reflector",
+              "component_label": "تودلی گاردریل (شبرنگ)",
+              "unit_id": "item",
+              "requires_custom_label": false,
+              "custom_label": "",
+              "custom_unit": "",
+              "quantity_input": "",
+              "required_action": ""
+            },
+            {
+              "line_id": "e46803d3-211b-4b6c-af54-445032d87540",
+              "component_id": "guardrail.terminal_film",
+              "component_label": "شبرنگ فسفری روی سرسپری",
+              "unit_id": "item",
+              "requires_custom_label": false,
+              "custom_label": "",
+              "custom_unit": "",
+              "quantity_input": "",
+              "required_action": ""
+            },
+            {
+              "line_id": "0c6a965b-0305-41a5-8489-2c3033491963",
+              "component_id": "guardrail.base_plate",
+              "component_label": "بیس پلیت",
+              "unit_id": "item",
+              "requires_custom_label": false,
+              "custom_label": "",
+              "custom_unit": "",
+              "quantity_input": "",
+              "required_action": ""
+            },
+            {
+              "line_id": "f41c2454-9b98-4dcb-b1eb-72c8eb377bb2",
+              "component_id": "guardrail.bolts",
+              "component_label": "پیچ و مهره",
+              "unit_id": "set",
+              "requires_custom_label": false,
+              "custom_label": "",
+              "custom_unit": "",
+              "quantity_input": "",
+              "required_action": ""
+            },
+            {
+              "line_id": "67ca9c87-f880-4371-a6b0-cc3eaba58be8",
+              "component_id": "guardrail.other",
+              "component_label": "سایر",
+              "unit_id": "",
+              "requires_custom_label": true,
+              "custom_label": "",
+              "custom_unit": "",
+              "quantity_input": "",
+              "required_action": ""
+            }
+          ],
+          "description": "",
+          "attachments": [],
+          "related_vehicle_id": ""
+        }
+      ],
+      "damage_origin": "hit_and_run",
+      "damage_stage_initialized": true,
+      "final": {
+        "description": "",
+        "attachments": [
+          {
+            "attachment_id": "sample-attachment",
+            "owner_id": "DMG-14050916-415F5393BC77",
+            "name": "sample-minutes.pdf",
+            "mime_type": "application/pdf",
+            "local_reference": "sample-attachment",
+            "storage": "indexeddb",
+            "size": 1200
+          }
+        ]
+      },
+      "step": "review",
+      "furthest_step": 0,
+      "editing_review": false
+    }
+  },
+  "examples": {
+    "vehicle": {
+      "vehicle_id": "32d0d25b-dc5e-4f7a-8f8f-60b10d39ce2e",
+      "report_id": "sample",
+      "type": "",
+      "plate_type": "",
+      "plate": {},
+      "cargo": "",
+      "mobility": "",
+      "attachments": [],
+      "driver": {
+        "person_id": "629aee0d-919d-427c-8cc4-99e87ec6426f",
+        "report_id": "sample",
+        "vehicle_id": "32d0d25b-dc5e-4f7a-8f8f-60b10d39ce2e",
+        "kind": "driver",
+        "status": "",
+        "gender": "",
+        "has_documents": "",
+        "attachments": []
+      },
+      "passengers": []
+    },
+    "person": {
+      "person_id": "57cf6903-adff-4328-912e-0558844d88e5",
+      "report_id": "sample",
+      "vehicle_id": null,
+      "kind": "pedestrian",
+      "status": "",
+      "gender": "",
+      "has_documents": "",
+      "attachments": []
+    },
+    "damage": {
+      "damage_id": "c7a85415-3053-47b5-bd0f-14c00eec0720",
+      "report_id": "DMG-14050916-415F5393BC77",
+      "source": "damage",
+      "equipment_type_id": "",
+      "equipment_label": "",
+      "custom_label": "",
+      "lines": [],
+      "description": "",
+      "attachments": [],
+      "related_vehicle_id": ""
+    },
+    "line": {
+      "line_id": "7f37a108-0f9b-4ff9-b3ef-bf696e65004e",
+      "component_id": "guardrail.beam",
+      "component_label": "سپری",
+      "unit_id": "branch",
+      "requires_custom_label": false,
+      "custom_label": "",
+      "custom_unit": "",
+      "quantity_input": "",
+      "required_action": ""
+    },
+    "location": {
+      "latitude": 31.260394,
+      "longitude": 48.797579,
+      "map_x": 0,
+      "map_y": 0,
+      "confirmed_at": "2026-12-07T05:33:57.130Z",
+      "simulated": true,
+      "route_name": "آزادراه اهواز – بندر امام",
+      "suggested_direction": "outbound",
+      "chainage_m": 49017,
+      "road_distance_m": 11,
+      "outside_route": false,
+      "officer": {
+        "latitude": 31.259872979518505,
+        "longitude": 48.796486084432736
+      },
+      "gps_accuracy_m": 6,
+      "gps_updated_at": "2026-12-07T05:30:00Z",
+      "officer_distance_m": 119
+    }
+  },
+  "options": {
+    "directions": [
+      [
+        "outbound",
+        "اهواز به بندر امام"
+      ],
+      [
+        "inbound",
+        "بندر امام به اهواز"
+      ],
+      [
+        "mahshahr_to_bandar_imam",
+        "ماهشهر به بندر امام"
+      ],
+      [
+        "bandar_imam_to_mahshahr",
+        "بندر امام به ماهشهر"
+      ]
+    ],
+    "lanes": [
+      [
+        "right_shoulder",
+        "شانه راست"
+      ],
+      [
+        "lane_1",
+        "خط ۱"
+      ],
+      [
+        "lane_2",
+        "خط ۲"
+      ],
+      [
+        "median_shoulder",
+        "شانه چپ / میانی"
+      ]
+    ],
+    "severity": [
+      [
+        "property",
+        "خسارتی"
+      ],
+      [
+        "injury",
+        "جرحی"
+      ],
+      [
+        "fatal",
+        "فوتی در صحنه"
+      ]
+    ],
+    "collisions": [
+      [
+        "vehicle_vehicle",
+        "برخورد وسیله نقلیه با یک وسیله نقلیه"
+      ],
+      [
+        "rollover",
+        "واژگونی و سقوط"
+      ],
+      [
+        "off_road",
+        "خروج از جاده"
+      ],
+      [
+        "vehicle_fixed_object",
+        "برخورد وسیله نقلیه با شیء ثابت"
+      ],
+      [
+        "fire",
+        "ایجاد حریق"
+      ],
+      [
+        "vehicle_animal",
+        "برخورد وسیله نقلیه با حیوان"
+      ],
+      [
+        "multiple",
+        "چندبرخوردی"
+      ],
+      [
+        "vehicle_multiple",
+        "برخورد وسیله نقلیه با چند وسیله نقلیه"
+      ],
+      [
+        "vehicle_parked",
+        "برخورد با وسیله پارک‌شده"
+      ],
+      [
+        "vehicle_motorcycle",
+        "برخورد وسیله نقلیه با موتورسیکلت"
+      ],
+      [
+        "vehicle_pedestrian",
+        "برخورد وسیله نقلیه با عابر"
+      ],
+      [
+        "motorcycle_bicycle",
+        "برخورد موتورسیکلت با دوچرخه"
+      ],
+      [
+        "occupant_ejected",
+        "پرتاب سرنشین"
+      ],
+      [
+        "motorcycle_motorcycle",
+        "برخورد موتورسیکلت با موتورسیکلت"
+      ],
+      [
+        "vehicle_bicycle",
+        "برخورد وسیله نقلیه با دوچرخه"
+      ],
+      [
+        "bicycle_pedestrian",
+        "برخورد دوچرخه با عابر"
+      ],
+      [
+        "motorcycle_pedestrian",
+        "برخورد موتورسیکلت با عابر"
+      ],
+      [
+        "pedestrian_fall",
+        "سقوط عابر"
+      ],
+      [
+        "rider",
+        "برخورد با سوارکار / سوارکاران"
+      ],
+      [
+        "unknown",
+        "نامشخص"
+      ]
+    ],
+    "lights": [
+      [
+        "day",
+        "روز"
+      ],
+      [
+        "dawn",
+        "طلوع"
+      ],
+      [
+        "dusk",
+        "غروب"
+      ],
+      [
+        "lit_night",
+        "شب با روشنایی"
+      ],
+      [
+        "unlit_night",
+        "شب بدون روشنایی"
+      ]
+    ],
+    "weather": [
+      [
+        "clear",
+        "صاف"
+      ],
+      [
+        "cloudy",
+        "ابری"
+      ],
+      [
+        "rain",
+        "بارانی"
+      ],
+      [
+        "snow",
+        "برفی"
+      ],
+      [
+        "fog",
+        "مه‌آلود"
+      ],
+      [
+        "dust",
+        "غبارآلود"
+      ],
+      [
+        "wind",
+        "باد شدید"
+      ],
+      [
+        "sandstorm",
+        "طوفان شن"
+      ]
+    ],
+    "vehicles": [
+      [
+        "car",
+        "سواری"
+      ],
+      [
+        "pickup",
+        "وانت بار"
+      ],
+      [
+        "motorcycle",
+        "موتورسیکلت"
+      ],
+      [
+        "minibus",
+        "مینی‌بوس"
+      ],
+      [
+        "bus",
+        "اتوبوس"
+      ],
+      [
+        "light_truck",
+        "کامیونت"
+      ],
+      [
+        "truck",
+        "کامیون"
+      ],
+      [
+        "trailer",
+        "تریلی"
+      ],
+      [
+        "hazmat_tanker",
+        "تانکر حمل مواد خطرناک"
+      ],
+      [
+        "fire_engine",
+        "خودروی آتش‌نشانی"
+      ],
+      [
+        "other",
+        "سایر"
+      ]
+    ],
+    "plates": [
+      [
+        "national",
+        "ملی"
+      ],
+      [
+        "motorcycle",
+        "موتورسیکلت"
+      ],
+      [
+        "free_zone_permanent",
+        "منطقه آزاد دائمی"
+      ],
+      [
+        "free_zone_temporary",
+        "منطقه آزاد موقت"
+      ],
+      [
+        "temporary_special",
+        "گذر موقت / خاص"
+      ],
+      [
+        "unavailable",
+        "فاقد پلاک / نامشخص"
+      ]
+    ],
+    "cargo": [
+      [
+        "none",
+        "بدون بار"
+      ],
+      [
+        "fuel",
+        "مواد سوختی"
+      ],
+      [
+        "farm",
+        "محصولات کشاورزی"
+      ],
+      [
+        "building",
+        "مصالح ساختمانی"
+      ],
+      [
+        "hazardous",
+        "مواد خطرناک"
+      ],
+      [
+        "other",
+        "سایر"
+      ]
+    ],
+    "mobility": [
+      [
+        "moving",
+        "قابل حرکت"
+      ],
+      [
+        "tow",
+        "نیاز به یدک‌کش"
+      ],
+      [
+        "crane",
+        "نیاز به جرثقیل"
+      ]
+    ],
+    "driver": [
+      [
+        "present",
+        "در صحنه حضور دارد"
+      ],
+      [
+        "fled",
+        "متواری شده است"
+      ],
+      [
+        "fatal",
+        "در صحنه فوت شده"
+      ],
+      [
+        "hospital",
+        "به بیمارستان منتقل شده"
+      ]
+    ],
+    "person": [
+      [
+        "healthy",
+        "سالم"
+      ],
+      [
+        "injured",
+        "مصدوم"
+      ],
+      [
+        "fatal",
+        "فوتی در صحنه"
+      ],
+      [
+        "unknown",
+        "نامشخص"
+      ]
+    ],
+    "gender": [
+      [
+        "male",
+        "مرد"
+      ],
+      [
+        "female",
+        "زن"
+      ],
+      [
+        "unknown",
+        "نامشخص"
+      ]
+    ],
+    "yesNo": [
+      [
+        "yes",
+        "بله"
+      ],
+      [
+        "no",
+        "خیر"
+      ]
+    ],
+    "actions": [
+      [
+        "repair",
+        "تعمیر"
+      ],
+      [
+        "replace",
+        "تعویض"
+      ]
+    ],
+    "origins": [
+      [
+        "hit_and_run",
+        "برخورد و فرار"
+      ],
+      [
+        "theft_vandalism",
+        "سرقت یا تخریب"
+      ]
+    ]
+  },
+  "plate_layouts": {
+    "national": [
+      {
+        "id": "prefix",
+        "label": "دو رقم",
+        "length": 2
+      },
+      {
+        "id": "letter",
+        "label": "حرف",
+        "choices": [
+          "الف",
+          "ب",
+          "پ",
+          "ت",
+          "ث",
+          "ج",
+          "د",
+          "ز",
+          "ژ",
+          "س",
+          "ش",
+          "ص",
+          "ط",
+          "ع",
+          "ف",
+          "ق",
+          "ک",
+          "گ",
+          "ل",
+          "م",
+          "ن",
+          "و",
+          "ه",
+          "ی",
+          "D",
+          "S"
+        ]
+      },
+      {
+        "id": "serial",
+        "label": "سه رقم",
+        "length": 3
+      },
+      {
+        "id": "iran",
+        "label": "ایران",
+        "length": 2
+      }
+    ],
+    "motorcycle": [
+      {
+        "id": "top",
+        "label": "سه رقم ردیف بالا",
+        "length": 3
+      },
+      {
+        "id": "bottom",
+        "label": "پنج رقم ردیف پایین",
+        "length": 5
+      }
+    ],
+    "free_zone_permanent": [
+      {
+        "id": "main",
+        "label": "شماره اصلی پنج‌رقمی",
+        "length": 5
+      },
+      {
+        "id": "code",
+        "label": "کد سمت راست دو رقمی",
+        "length": 2
+      }
+    ],
+    "free_zone_temporary": [
+      {
+        "id": "top",
+        "label": "شماره اصلی، پنج رقم",
+        "length": 5
+      },
+      {
+        "id": "part1",
+        "label": "کد بالای سمت راست، دو رقم",
+        "length": 2
+      },
+      {
+        "id": "bottom",
+        "label": "کد پایین سمت راست، چهار رقم",
+        "length": 4
+      }
+    ],
+    "temporary_special": [
+      {
+        "id": "prefix",
+        "label": "شماره اول، دو رقم",
+        "length": 2
+      },
+      {
+        "id": "serial",
+        "label": "شماره دوم، سه رقم",
+        "length": 3
+      },
+      {
+        "id": "top_code",
+        "label": "کد بالای سمت راست، دو رقم",
+        "length": 2
+      },
+      {
+        "id": "lower_first",
+        "label": "بخش اول کد پایین، دو رقم",
+        "length": 2
+      },
+      {
+        "id": "lower_second",
+        "label": "بخش دوم کد پایین، یک یا دو رقم",
+        "minLength": 1,
+        "length": 2
+      }
+    ],
+    "unavailable": []
+  },
+  "settings": {
+    "showRelatedVehicleOnDamage": false,
+    "damageDescriptionRequired": false,
+    "timeZone": "Asia/Tehran",
+    "routeName": "آزادراه اهواز – بندر امام",
+    "officerName": "مأمور آزمایشی"
+  },
+  "report_steps": {
+    "accident": [
+      "location",
+      "base",
+      "crash",
+      "environment",
+      "vehicles",
+      "people",
+      "damage",
+      "review"
+    ],
+    "damage": [
+      "location",
+      "base",
+      "damage",
+      "review"
+    ]
+  },
+  "gates": {
+    "cargo": [
+      "pickup",
+      "light_truck",
+      "truck",
+      "trailer",
+      "hazmat_tanker"
+    ],
+    "pedestrians": [
+      "vehicle_pedestrian",
+      "bicycle_pedestrian",
+      "motorcycle_pedestrian",
+      "pedestrian_fall"
+    ],
+    "vehicleOptional": [
+      "bicycle_pedestrian",
+      "pedestrian_fall"
+    ],
+    "multipleWarnings": [
+      "vehicle_vehicle",
+      "multiple",
+      "vehicle_multiple",
+      "vehicle_parked",
+      "vehicle_motorcycle",
+      "motorcycle_motorcycle",
+      "vehicle_bicycle",
+      "motorcycle_bicycle"
+    ]
+  }
+}

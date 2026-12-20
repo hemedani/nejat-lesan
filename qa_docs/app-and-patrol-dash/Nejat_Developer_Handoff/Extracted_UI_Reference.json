@@ -1,0 +1,823 @@
+{
+  "options": {
+    "directions": [
+      [
+        "outbound",
+        "اهواز به بندر امام"
+      ],
+      [
+        "inbound",
+        "بندر امام به اهواز"
+      ],
+      [
+        "mahshahr_to_bandar_imam",
+        "ماهشهر به بندر امام"
+      ],
+      [
+        "bandar_imam_to_mahshahr",
+        "بندر امام به ماهشهر"
+      ]
+    ],
+    "lanes": [
+      [
+        "right_shoulder",
+        "شانه راست"
+      ],
+      [
+        "lane_1",
+        "خط ۱"
+      ],
+      [
+        "lane_2",
+        "خط ۲"
+      ],
+      [
+        "median_shoulder",
+        "شانه چپ / میانی"
+      ]
+    ],
+    "severity": [
+      [
+        "property",
+        "خسارتی"
+      ],
+      [
+        "injury",
+        "جرحی"
+      ],
+      [
+        "fatal",
+        "فوتی در صحنه"
+      ]
+    ],
+    "collisions": [
+      [
+        "vehicle_vehicle",
+        "برخورد وسیله نقلیه با یک وسیله نقلیه"
+      ],
+      [
+        "rollover",
+        "واژگونی و سقوط"
+      ],
+      [
+        "off_road",
+        "خروج از جاده"
+      ],
+      [
+        "vehicle_fixed_object",
+        "برخورد وسیله نقلیه با شیء ثابت"
+      ],
+      [
+        "fire",
+        "ایجاد حریق"
+      ],
+      [
+        "vehicle_animal",
+        "برخورد وسیله نقلیه با حیوان"
+      ],
+      [
+        "multiple",
+        "چندبرخوردی"
+      ],
+      [
+        "vehicle_multiple",
+        "برخورد وسیله نقلیه با چند وسیله نقلیه"
+      ],
+      [
+        "vehicle_parked",
+        "برخورد با وسیله پارک‌شده"
+      ],
+      [
+        "vehicle_motorcycle",
+        "برخورد وسیله نقلیه با موتورسیکلت"
+      ],
+      [
+        "vehicle_pedestrian",
+        "برخورد وسیله نقلیه با عابر"
+      ],
+      [
+        "motorcycle_bicycle",
+        "برخورد موتورسیکلت با دوچرخه"
+      ],
+      [
+        "occupant_ejected",
+        "پرتاب سرنشین"
+      ],
+      [
+        "motorcycle_motorcycle",
+        "برخورد موتورسیکلت با موتورسیکلت"
+      ],
+      [
+        "vehicle_bicycle",
+        "برخورد وسیله نقلیه با دوچرخه"
+      ],
+      [
+        "bicycle_pedestrian",
+        "برخورد دوچرخه با عابر"
+      ],
+      [
+        "motorcycle_pedestrian",
+        "برخورد موتورسیکلت با عابر"
+      ],
+      [
+        "pedestrian_fall",
+        "سقوط عابر"
+      ],
+      [
+        "rider",
+        "برخورد با سوارکار / سوارکاران"
+      ],
+      [
+        "unknown",
+        "نامشخص"
+      ]
+    ],
+    "lights": [
+      [
+        "day",
+        "روز"
+      ],
+      [
+        "dawn",
+        "طلوع"
+      ],
+      [
+        "dusk",
+        "غروب"
+      ],
+      [
+        "lit_night",
+        "شب با روشنایی"
+      ],
+      [
+        "unlit_night",
+        "شب بدون روشنایی"
+      ]
+    ],
+    "weather": [
+      [
+        "clear",
+        "صاف"
+      ],
+      [
+        "cloudy",
+        "ابری"
+      ],
+      [
+        "rain",
+        "بارانی"
+      ],
+      [
+        "snow",
+        "برفی"
+      ],
+      [
+        "fog",
+        "مه‌آلود"
+      ],
+      [
+        "dust",
+        "غبارآلود"
+      ],
+      [
+        "wind",
+        "باد شدید"
+      ],
+      [
+        "sandstorm",
+        "طوفان شن"
+      ]
+    ],
+    "vehicles": [
+      [
+        "car",
+        "سواری"
+      ],
+      [
+        "pickup",
+        "وانت بار"
+      ],
+      [
+        "motorcycle",
+        "موتورسیکلت"
+      ],
+      [
+        "minibus",
+        "مینی‌بوس"
+      ],
+      [
+        "bus",
+        "اتوبوس"
+      ],
+      [
+        "light_truck",
+        "کامیونت"
+      ],
+      [
+        "truck",
+        "کامیون"
+      ],
+      [
+        "trailer",
+        "تریلی"
+      ],
+      [
+        "hazmat_tanker",
+        "تانکر حمل مواد خطرناک"
+      ],
+      [
+        "fire_engine",
+        "خودروی آتش‌نشانی"
+      ],
+      [
+        "other",
+        "سایر"
+      ]
+    ],
+    "plates": [
+      [
+        "national",
+        "ملی"
+      ],
+      [
+        "motorcycle",
+        "موتورسیکلت"
+      ],
+      [
+        "free_zone_permanent",
+        "منطقه آزاد دائمی"
+      ],
+      [
+        "free_zone_temporary",
+        "منطقه آزاد موقت"
+      ],
+      [
+        "temporary_special",
+        "گذر موقت / خاص"
+      ],
+      [
+        "unavailable",
+        "فاقد پلاک / نامشخص"
+      ]
+    ],
+    "cargo": [
+      [
+        "none",
+        "بدون بار"
+      ],
+      [
+        "fuel",
+        "مواد سوختی"
+      ],
+      [
+        "farm",
+        "محصولات کشاورزی"
+      ],
+      [
+        "building",
+        "مصالح ساختمانی"
+      ],
+      [
+        "hazardous",
+        "مواد خطرناک"
+      ],
+      [
+        "other",
+        "سایر"
+      ]
+    ],
+    "mobility": [
+      [
+        "moving",
+        "قابل حرکت"
+      ],
+      [
+        "tow",
+        "نیاز به یدک‌کش"
+      ],
+      [
+        "crane",
+        "نیاز به جرثقیل"
+      ]
+    ],
+    "driver": [
+      [
+        "present",
+        "در صحنه حضور دارد"
+      ],
+      [
+        "fled",
+        "متواری شده است"
+      ],
+      [
+        "fatal",
+        "در صحنه فوت شده"
+      ],
+      [
+        "hospital",
+        "به بیمارستان منتقل شده"
+      ]
+    ],
+    "person": [
+      [
+        "healthy",
+        "سالم"
+      ],
+      [
+        "injured",
+        "مصدوم"
+      ],
+      [
+        "fatal",
+        "فوتی در صحنه"
+      ],
+      [
+        "unknown",
+        "نامشخص"
+      ]
+    ],
+    "gender": [
+      [
+        "male",
+        "مرد"
+      ],
+      [
+        "female",
+        "زن"
+      ],
+      [
+        "unknown",
+        "نامشخص"
+      ]
+    ],
+    "yesNo": [
+      [
+        "yes",
+        "بله"
+      ],
+      [
+        "no",
+        "خیر"
+      ]
+    ],
+    "actions": [
+      [
+        "repair",
+        "تعمیر"
+      ],
+      [
+        "replace",
+        "تعویض"
+      ]
+    ],
+    "origins": [
+      [
+        "hit_and_run",
+        "برخورد و فرار"
+      ],
+      [
+        "theft_vandalism",
+        "سرقت یا تخریب"
+      ]
+    ]
+  },
+  "steps": {
+    "location": [
+      "موقعیت",
+      "pin",
+      "محل دقیق واقعه و خط عبور را کنترل کنید."
+    ],
+    "base": [
+      "اطلاعات پایه",
+      "file",
+      "زمان وقوع و موقعیت گزارش را کنترل کنید."
+    ],
+    "crash": [
+      "مشخصات تصادف",
+      "car",
+      "شدت و رخداد نهایی تصادف را مشخص کنید."
+    ],
+    "environment": [
+      "شرایط محیطی",
+      "sun",
+      "شرایط قابل مشاهده در زمان وقوع را ثبت کنید."
+    ],
+    "vehicles": [
+      "وسایل نقلیه",
+      "car",
+      "اطلاعات هر وسیله درگیر را جداگانه ثبت کنید."
+    ],
+    "people": [
+      "عابران پیاده درگیر",
+      "people",
+      "اطلاعات عابران پیاده درگیر را ثبت کنید."
+    ],
+    "damage": [
+      "آسیب به تجهیزات راه",
+      "tool",
+      "جزئیات اجزای آسیب‌دیده و اقدام موردنیاز را ثبت کنید."
+    ],
+    "review": [
+      "بازبینی و ثبت نهایی",
+      "checkCircle",
+      "اطلاعات را کنترل و گزارش را روی این دستگاه ثبت کنید."
+    ]
+  },
+  "report_titles": {
+    "accident": "گزارش تصادف آزادراه اهواز – بندر امام",
+    "damage": "گزارش خرابی تجهیزات راه"
+  },
+  "actions": [
+    "navigate",
+    "new-event",
+    "open-map",
+    "map-zoom",
+    "map-center",
+    "map-officer",
+    "map-gps",
+    "map-compass",
+    "map-layer",
+    "confirm-map",
+    "start-report",
+    "jump-step",
+    "edit-location",
+    "edit-review",
+    "wizard-next",
+    "wizard-prev",
+    "save-exit",
+    "resume-draft",
+    "open-report",
+    "delete-report",
+    "reset-data",
+    "offline-update",
+    "profile",
+    "leave-demo",
+    "toggle-card",
+    "add-vehicle",
+    "add-passenger",
+    "add-pedestrian",
+    "add-damage",
+    "remove-damage",
+    "remove-vehicle",
+    "remove-person",
+    "reset-line",
+    "pick-file",
+    "retry-attachment",
+    "dismiss-attachment",
+    "camera-capture",
+    "view-file",
+    "remove-file",
+    "open-picker",
+    "picker-month",
+    "picker-date",
+    "picker-time",
+    "picker-now",
+    "picker-confirm",
+    "dialog-close",
+    "dialog-accept"
+  ],
+  "icons": [
+    "home",
+    "report",
+    "file",
+    "files",
+    "clipboard",
+    "bell",
+    "map",
+    "more",
+    "pin",
+    "pinSolid",
+    "person",
+    "people",
+    "wifi",
+    "clock",
+    "calendar",
+    "shield",
+    "car",
+    "sun",
+    "tool",
+    "refresh",
+    "plus",
+    "plusCircle",
+    "minus",
+    "back",
+    "left",
+    "right",
+    "down",
+    "up",
+    "check",
+    "checkCircle",
+    "cross",
+    "power",
+    "logout",
+    "warning",
+    "info",
+    "gps",
+    "pulse",
+    "route",
+    "locate",
+    "layers",
+    "compass",
+    "camera",
+    "image",
+    "video",
+    "trash",
+    "edit",
+    "download",
+    "storage"
+  ],
+  "document_types": {
+    "pdf": "application/pdf",
+    "txt": "text/plain",
+    "csv": "text/csv",
+    "doc": "application/msword",
+    "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "xls": "application/vnd.ms-excel",
+    "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "odt": "application/vnd.oasis.opendocument.text",
+    "rtf": "application/rtf"
+  },
+  "media_types": {
+    "jpeg": "image/jpeg",
+    "jpg": "image/jpeg",
+    "png": "image/png",
+    "gif": "image/gif",
+    "webp": "image/webp",
+    "avif": "image/avif",
+    "heic": "image/heic",
+    "mp4": "video/mp4",
+    "webm": "video/webm",
+    "mov": "video/quicktime",
+    "m4v": "video/mp4",
+    "ogv": "video/ogg"
+  },
+  "references": {
+    "SETTINGS": 1488,
+    "POLICE_MINUTES_WARNING": 1495,
+    "OPTIONS": 1497,
+    "CARGO_VEHICLES": 1552,
+    "PEDESTRIAN_COLLISIONS": 1553,
+    "COLLISIONS_WITHOUT_REQUIRED_VEHICLE": 1556,
+    "COLLISIONS_EXPECTING_MULTIPLE_VEHICLES": 1557,
+    "LEGACY_COLLISION_ID_MAP": 1561,
+    "LEGACY_COLLISION_LABEL_MAP": 1566,
+    "isPedestrianCollision": 1572,
+    "collisionNeedsVehicle": 1573,
+    "REFERENCE_DIFFERENCES": 1574,
+    "NATIONAL_LETTERS": 1578,
+    "LEGACY_PLATE_ID_MAP": 1579,
+    "TEMPORARY_PLATE_LETTER": 1580,
+    "PLATE_LAYOUTS": 1581,
+    "STEP_INFO": 1604,
+    "ACCIDENT_STEPS": 1614,
+    "DAMAGE_STEPS": 1615,
+    "REPORT_TITLE": 1616,
+    "REPORT_LABEL": 1620,
+    "byOrder": 1622,
+    "catalogDocument": 1623,
+    "EQUIPMENT": 1624,
+    "UNITS": 1628,
+    "equipmentById": 1629,
+    "unitById": 1630,
+    "months": 1633,
+    "ascii": 1634,
+    "fa": 1637,
+    "motorcycleDigits": 1639,
+    "faDecimal": 1640,
+    "pad": 1641,
+    "escapeHtml": 1642,
+    "uuid": 1645,
+    "optionLabel": 1649,
+    "isChoice": 1650,
+    "migrateCollisionId": 1651,
+    "stepsOf": 1656,
+    "coordinates": 1659,
+    "formatChainage": 1660,
+    "bindRead": 1661,
+    "bindWrite": 1662,
+    "dateFormatter": 1668,
+    "timeFormatter": 1671,
+    "dateParts": 1674,
+    "nowDate": 1677,
+    "nowTime": 1681,
+    "dateLabel": 1682,
+    "timestampLabel": 1683,
+    "DAY_MS": 1684,
+    "yearStarts": 1685,
+    "persianYearStart": 1686,
+    "monthLength": 1699,
+    "firstWeekday": 1704,
+    "validDate": 1709,
+    "validTime": 1714,
+    "decimalInput": 1715,
+    "decimalEditAllowed": 1716,
+    "canonicalQuantity": 1717,
+    "REPORT_PREFIX": 1726,
+    "PREF_KEY": 1727,
+    "RESUME_KEY": 1728,
+    "MEDIA_PREFIX": 1729,
+    "DB_NAME": 1730,
+    "newReport": 1732,
+    "newPerson": 1763,
+    "newVehicle": 1767,
+    "newDamage": 1774,
+    "newLine": 1779,
+    "lineActive": 1784,
+    "migrateVehiclePlate": 1786,
+    "temporaryPlatePartValid": 1804,
+    "completeTemporaryPlate": 1807,
+    "migrateTemporaryPlate": 1816,
+    "unifyFinalAttachments": 1827,
+    "hydrateDraft": 1843,
+    "getReport": 1902,
+    "listReports": 1938,
+    "readPreferences": 1947,
+    "updatePreferences": 1951,
+    "resumeId": 1960,
+    "saveReport": 1967,
+    "openMediaDb": 2001,
+    "mediaRequest": 2019,
+    "toDataUrl": 2029,
+    "addMedia": 2038,
+    "getMedia": 2051,
+    "eraseMedia": 2063,
+    "findOwner": 2069,
+    "vehicleAttachments": 2076,
+    "allAttachments": 2080,
+    "issue": 2088,
+    "requireChoice": 2089,
+    "validatePlate": 2092,
+    "personIssues": 2109,
+    "vehicleIssues": 2118,
+    "lineProblems": 2135,
+    "componentOf": 2149,
+    "completedLines": 2150,
+    "damageIssues": 2154,
+    "validateStep": 2171,
+    "validateReport": 2218,
+    "personCounts": 2226,
+    "reportWarnings": 2237,
+    "finalizedRecord": 2253,
+    "ICONS": 2294,
+    "icon": 2344,
+    "header": 2347,
+    "content": 2348,
+    "footer": 2349,
+    "sheet": 2350,
+    "toast": 2351,
+    "openedCards": 2360,
+    "inputFeedback": 2361,
+    "attachmentQueues": 2365,
+    "thumbnailUrls": 2366,
+    "notify": 2370,
+    "datum": 2377,
+    "button": 2378,
+    "textButton": 2381,
+    "iconButton": 2384,
+    "tag": 2387,
+    "addButton": 2388,
+    "alertIcon": 2389,
+    "empty": 2390,
+    "readout": 2391,
+    "countLine": 2392,
+    "absent": 2393,
+    "pills": 2395,
+    "radio": 2402,
+    "inputField": 2406,
+    "selectField": 2413,
+    "textareaField": 2419,
+    "accordion": 2423,
+    "topbar": 2432,
+    "mainNav": 2435,
+    "dashboard": 2441,
+    "shortLocation": 2473,
+    "eventEntry": 2483,
+    "progressHeader": 2502,
+    "wizardFooter": 2516,
+    "wizard": 2524,
+    "locationStep": 2537,
+    "dateTimeField": 2548,
+    "baseStep": 2554,
+    "crashStep": 2559,
+    "environmentStep": 2566,
+    "fileSize": 2574,
+    "attachmentBox": 2575,
+    "plateLabel": 2600,
+    "motorcyclePlateFields": 2610,
+    "arvandPlateNumber": 2623,
+    "arvandPlateFields": 2627,
+    "plateFields": 2641,
+    "nationalPlateFields": 2655,
+    "arvandTemporaryPlateFields": 2666,
+    "temporaryPlateFields": 2682,
+    "renderPerson": 2700,
+    "renderVehicle": 2715,
+    "vehiclesStep": 2734,
+    "peopleStep": 2739,
+    "damageTable": 2747,
+    "damageTitle": 2782,
+    "damageSummary": 2785,
+    "damageCard": 2790,
+    "damageStep": 2805,
+    "warningBox": 2819,
+    "summaryCard": 2823,
+    "damageReview": 2832,
+    "vehicleReview": 2855,
+    "personAttachmentReview": 2868,
+    "review": 2872,
+    "recordCard": 2902,
+    "recordsView": 2914,
+    "settingsView": 2924,
+    "welcomeView": 2932,
+    "titles": 2936,
+    "render": 2937,
+    "refreshPlateValidation": 2976,
+    "refreshValidation": 2990,
+    "MAP": 3040,
+    "longitudeMeters": 3051,
+    "closestRoutePoint": 3052,
+    "referenceAlong": 3068,
+    "geoPoint": 3069,
+    "mapLocation": 3072,
+    "openMap": 3087,
+    "mapBack": 3097,
+    "confirmMap": 3102,
+    "mapView": 3116,
+    "mapFooter": 3144,
+    "updateMapReadout": 3148,
+    "clamp": 3169,
+    "rotation": 3170,
+    "mapPan": 3171,
+    "mapZoom": 3178,
+    "mapCenter": 3182,
+    "drawMap": 3188,
+    "mountMap": 3243,
+    "openSheet": 3316,
+    "closeSheet": 3323,
+    "sheetHeading": 3337,
+    "confirmAction": 3338,
+    "renderSheet": 3341,
+    "openPicker": 3375,
+    "dateSheet": 3382,
+    "timeSheet": 3401,
+    "dateTimeActions": 3414,
+    "centerTimeColumns": 3420,
+    "pickerMonth": 3426,
+    "pickerNow": 3432,
+    "changeDateTime": 3439,
+    "pickerInput": 3446,
+    "DOC_TYPES": 3447,
+    "MEDIA_TYPES": 3453,
+    "documentAccept": 3457,
+    "fileMime": 3458,
+    "queueMarkup": 3465,
+    "refreshAttachmentQueue": 3487,
+    "pickFile": 3492,
+    "saveQueuedAttachment": 3523,
+    "runAttachmentQueue": 3567,
+    "attachmentQueueAction": 3580,
+    "clearReportQueues": 3597,
+    "activeAttachment": 3603,
+    "mountAttachmentThumbnails": 3608,
+    "viewFile": 3634,
+    "mediaSheet": 3645,
+    "removeFile": 3657,
+    "changeDraft": 3671,
+    "navigate": 3679,
+    "startReport": 3688,
+    "loadDraft": 3694,
+    "showStep": 3713,
+    "jumpStep": 3733,
+    "revealIssue": 3737,
+    "wizardNext": 3756,
+    "wizardPrevious": 3763,
+    "submitReport": 3768,
+    "saveExit": 3795,
+    "showReport": 3801,
+    "deleteReport": 3809,
+    "resetData": 3825,
+    "addVehicle": 3839,
+    "addDamage": 3846,
+    "showNewCard": 3851,
+    "addPerson": 3858,
+    "removeVehicle": 3875,
+    "findPerson": 3888,
+    "removePerson": 3898,
+    "removeDamage": 3913,
+    "afterRemove": 3922,
+    "resetLine": 3927,
+    "changeEquipment": 3938,
+    "changeDamageAnswer": 3961,
+    "changeCollision": 3979,
+    "changeDriverDocuments": 3999,
+    "candidateText": 4018,
+    "numericInputIssue": 4022,
+    "numericEdit": 4024,
+    "rejectNumeric": 4036,
+    "updateArvandLatinRow": 4044,
+    "applyTextInput": 4074,
+    "actions": 4157,
+    "prior": 4243,
+    "record": 4244
+  }
+}
