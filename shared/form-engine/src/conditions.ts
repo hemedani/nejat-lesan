@@ -9,6 +9,8 @@
  * implementation and therefore cannot disagree.
  */
 
+import { equipmentTypeById } from "./equipment-catalog.ts";
+import { resolveScoped } from "./paths.ts";
 import { evalRule } from "./rules.ts";
 import type {
 	AnswerTree,
@@ -16,6 +18,7 @@ import type {
 	ContentNode,
 	FieldNode,
 	OptionItem,
+	OptionSource,
 	PageNode,
 	SectionNode,
 } from "./types.ts";
@@ -73,8 +76,8 @@ export const resolveOptions = (
 	scope: AnswerValue[] = [],
 ): OptionItem[] => {
 	const source = node.options;
-	if (!source || source.kind !== "literal") return [];
-	const items = source.items ?? [];
+	if (!source) return [];
+	const items = baseOptions(source, answers, scope);
 	const filter = node.optionsFilter;
 
 	if (!filter || filter.mode === "all") return items;
@@ -84,6 +87,42 @@ export const resolveOptions = (
 	if (filter.mode === "static") return narrowed;
 
 	return evalRule(filter.rule, answers, scope) ? narrowed : [];
+};
+
+/**
+ * Turn an option source into concrete items.
+ *
+ * A catalog source reads the sibling type field from the current scope, so a
+ * component row inside a repeatable only offers components of that row's
+ * equipment type — and never invents ids offline.
+ */
+const baseOptions = (
+	source: OptionSource,
+	answers: AnswerTree,
+	scope: AnswerValue[],
+): OptionItem[] => {
+	if (source.kind === "literal") return source.items ?? [];
+	if (source.kind === "catalog_components") {
+		const typePath = source.typePath;
+		if (typeof typePath !== "string" || typePath === "") return [];
+		const typeId = resolveScoped(answers, typePath, scope).find(
+			(value): value is string =>
+				typeof value === "string" && value.trim() !== "",
+		);
+		if (!typeId) return [];
+		const type = equipmentTypeById(typeId);
+		if (!type) return [];
+		return type.components.map((component) => {
+			const unitId = component.unit_id ??
+				(component.requires_custom_label ? "custom" : undefined);
+			return {
+				value: component.component_id,
+				label: component.label,
+				...(unitId ? { unitId } : {}),
+			};
+		});
+	}
+	return [];
 };
 
 /**

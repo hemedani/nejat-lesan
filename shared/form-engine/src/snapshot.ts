@@ -131,10 +131,9 @@ export const buildDynamicAnswers = (
 		const stepKey = pageKeyOf.get(field.key) ?? rootOf(meta.instancePath);
 		// Bound fields never reach here, so the only model a row can name is the
 		// one a reference field draws its options from.
-		const modelName =
-			field.options?.kind === "reference"
-				? field.options.model
-				: DYNAMIC_MODEL_NAME;
+		const modelName = field.options?.kind === "reference"
+			? field.options.model
+			: DYNAMIC_MODEL_NAME;
 		const labels = literalLabels(field);
 
 		if (Array.isArray(value)) {

@@ -76,6 +76,8 @@ export type OptionItem = {
 	/** Marks a suggested-but-optional choice (QA: "پیشنهادی"). */
 	recommended?: boolean;
 	symbol?: string;
+	/** Measurement unit for a catalog-backed choice, e.g. "m2" or "custom". */
+	unitId?: string;
 };
 
 export type OptionSource =
@@ -87,7 +89,12 @@ export type OptionSource =
 		/** Empty = all records. Whitelists are stripped from client responses. */
 		allowedIds?: string[];
 	}
-	| { kind: "derived"; rule: Rule };
+	| { kind: "derived"; rule: Rule }
+	| {
+		/** Equipment components of the type chosen in the sibling `typePath`. */
+		kind: "catalog_components";
+		typePath: string;
+	};
 
 export type Binding =
 	| { kind: "relation"; path: string; multi?: boolean }
@@ -191,6 +198,16 @@ export type FieldNode = {
 	binding?: Binding;
 	/** Paths cleared whenever this field's value changes. */
 	clearOnChange?: string[];
+	/** Paths cleared only when the matching rule holds after the change. */
+	clearOnChangeWhen?: Array<{ paths: string[]; when: Rule }>;
+	/** Client confirmation shown before a destructive change is applied. */
+	confirmOnChange?: {
+		title: string;
+		message: string;
+		confirmLabel: string;
+	};
+	/** Replaces the default missing-field message when this field is required. */
+	requiredMessage?: string;
 
 	validation?: Validation;
 	/** Read-only text derived from other answers. */
@@ -223,6 +240,12 @@ export type RepeatableNode = {
 	order: number;
 	minItems?: number;
 	maxItems?: number;
+	/** When false, `minItems` is treated as 0 for this evaluation. */
+	minItemsWhen?: Rule;
+	/** Client seeds an empty first row once when this repeatable becomes visible. */
+	autoAddFirst?: boolean;
+	/** Presentation hint; all validation and visibility still come from the engine. */
+	ui?: "default" | "equipment_damage";
 	/** Persian template, `{index}` and `{n}` expand to the 1-based row number. */
 	itemLabel?: string;
 	/** Summary line shown on the collapsed row, e.g. "۲ · سواری · ۱۲ ب ۳۴۵ ایران". */
@@ -249,6 +272,8 @@ export type PageNode = {
 	description?: string;
 	icon?: string;
 	order: number;
+	/** Presentation hint; `review` pages render summaries before their fields. */
+	ui?: "form" | "review";
 	sections: SectionNode[];
 	visibleWhen?: Rule;
 	requiredWhen?: Rule;

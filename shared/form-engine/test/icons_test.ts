@@ -30,7 +30,9 @@ Deno.test("icons — every grouped icon is declared in FORM_ICON_NAMES", () => {
 	for (const group of FORM_ICON_GROUPS) {
 		for (const icon of group.icons) {
 			if (!isFormIconName(icon)) {
-				throw new Error(`group ${group.key} lists undeclared icon: ${icon}`);
+				throw new Error(
+					`group ${group.key} lists undeclared icon: ${icon}`,
+				);
 			}
 		}
 	}
@@ -75,11 +77,17 @@ Deno.test("icons — phosphorComponentName derives the PascalCase export", () =>
 	assertEquals(phosphorComponentName("car"), "Car");
 	assertEquals(phosphorComponentName("trafficSign"), "TrafficSign");
 	assertEquals(phosphorComponentName("cloudLightning"), "CloudLightning");
-	assertEquals(`${phosphorComponentName("warningOctagon")}Icon`, "WarningOctagonIcon");
+	assertEquals(
+		`${phosphorComponentName("warningOctagon")}Icon`,
+		"WarningOctagonIcon",
+	);
 });
 
 Deno.test("icons — validateIconNames reports every offender, ignoring empty slots", () => {
-	assertEquals(validateIconNames(["car", null, undefined, "", "cloudRain"]), []);
+	assertEquals(
+		validateIconNames(["car", null, undefined, "", "cloudRain"]),
+		[],
+	);
 	assertEquals(
 		validateIconNames(["car", "nope", "cloud", "traffic-sign"]),
 		["nope", "traffic-sign"],

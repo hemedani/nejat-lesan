@@ -82,21 +82,25 @@ export const resolveScoped = (
 	scope: AnswerValue[],
 ): AnswerValue[] => {
 	if (scope.length === 0) return resolvePath(tree, path);
-	const scopeChain = [...scope, tree];
 	const segments = parsePath(path);
 
 	// A leading bare key that exists on a scope object is treated as row-relative;
 	// otherwise resolution falls back to the tree so sibling fields stay reachable.
+	// Scope objects win over the root so a nested row's local answer shadows a
+	// same-named top-level answer (e.g. a row's `collision` over the root's).
 	const first = segments[0];
 	if (first && first.kind === "key") {
-		for (let i = scopeChain.length - 1; i >= 0; i--) {
-			const candidate = scopeChain[i];
+		for (let i = scope.length - 1; i >= 0; i--) {
+			const candidate = scope[i];
 			if (isRecord(candidate) && candidate[first.name] !== undefined) {
-				return resolveFrom([scopeChain[i]], segments);
+				return resolveFrom([candidate], segments);
 			}
 		}
+		if (isRecord(tree) && tree[first.name] !== undefined) {
+			return resolveFrom([tree], segments);
+		}
 	}
-	return resolveFrom(scopeChain, segments);
+	return resolveFrom([...scope, tree], segments);
 };
 
 /** Walk `roots` through `segments`, collecting one value per terminal leaf. */

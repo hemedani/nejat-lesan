@@ -13,6 +13,7 @@
  * every keystroke.
  */
 
+import { evalRule } from "./rules.ts";
 import { findNode } from "./traverse.ts";
 import type { AnswerTree, AnswerValue, FormDefinition } from "./types.ts";
 
@@ -123,6 +124,39 @@ const rowPrefixOf = (path: string): string => {
 };
 
 /**
+ * Collect the enclosing repeatable row objects for a concrete instance path.
+ *
+ * Rules on a changed field inside a repeatable are evaluated in that row's
+ * scope, so `clearOnChangeWhen` can read sibling answers like `passengers`
+ * without seeing another row's values.
+ */
+const scopeFromPath = (
+	tree: AnswerTree,
+	path: string,
+): AnswerValue[] => {
+	const scope: AnswerValue[] = [];
+	const segments = toSegments(path);
+	let current: unknown = tree;
+	for (let index = 0; index < segments.length - 1; index++) {
+		const segment = segments[index];
+		const match = /^([^[]*)\[(\d+)\]$/.exec(segment);
+		if (match) {
+			if (!isRecord(current)) break;
+			const rows = current[match[1]];
+			if (!Array.isArray(rows)) break;
+			const row = rows[Number(match[2])];
+			if (row === undefined) break;
+			scope.push(row as AnswerValue);
+			current = row;
+			continue;
+		}
+		if (!isRecord(current)) break;
+		current = current[segment];
+	}
+	return scope;
+};
+
+/**
  * Set a leaf value at a concrete instance path, immutably.
  *
  * Only the final segment is written; intermediate segments are walked as
@@ -206,15 +240,32 @@ export const applyCascades = (
 	// level. Anchor them to the changed node's row prefix.
 	const rowPrefix = rowPrefixOf(changedPath);
 
-	const targets = (changedNode.clearOnChange ?? []).filter(
-		(target) => typeof target === "string" && target.length > 0,
-	);
-	if (targets.length === 0) return next;
+	const initialTargets: string[] = [];
+	const addTargets = (paths: string[] | undefined) => {
+		for (const target of paths ?? []) {
+			if (typeof target === "string" && target.length > 0) {
+				initialTargets.push(target);
+			}
+		}
+	};
+	addTargets(changedNode.clearOnChange);
+
+	// Conditional clears are evaluated against the tree that already contains
+	// the new value, in the changed row's scope. A rule that is false leaves
+	// every listed path untouched, so moving between two pedestrian collisions
+	// keeps the people answers the officer already entered.
+	const scope = scopeFromPath(next, changedPath);
+	for (const conditional of changedNode.clearOnChangeWhen ?? []) {
+		if (!conditional) continue;
+		if (!evalRule(conditional.when, next, scope)) continue;
+		addTargets(conditional.paths);
+	}
+	if (initialTargets.length === 0) return next;
 
 	// Breadth-first over the dependency graph, with a visited set as the cycle
 	// guard. Order does not matter for clearing, so BFS is fine and cheap.
 	const visited = new Set<string>([changedRoot]);
-	const queue = [...targets];
+	const queue = [...initialTargets];
 
 	while (queue.length > 0) {
 		const target = queue.shift() as string;

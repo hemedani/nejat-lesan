@@ -110,6 +110,8 @@ export const validateForm = (
 					rows,
 					instancePath,
 					pageKey,
+					answers,
+					scope,
 					addError,
 				);
 			}
@@ -126,7 +128,8 @@ export const validateForm = (
 				addError(
 					field,
 					instancePath,
-					field.optionalHint ?? missingMessage(field, meta),
+					field.requiredMessage ?? field.optionalHint ??
+						missingMessage(field, meta),
 					pageKey,
 				);
 			}
@@ -202,6 +205,8 @@ const validateRepeatable = (
 	rows: unknown[],
 	instancePath: string,
 	pageKey: string,
+	answers: AnswerTree,
+	scope: AnswerValue[],
 	addError: (
 		node: ContentNode,
 		path: string,
@@ -209,7 +214,10 @@ const validateRepeatable = (
 		pageKey: string,
 	) => void,
 ) => {
-	const min = node.minItems ?? 0;
+	const min =
+		node.minItemsWhen && !evalRule(node.minItemsWhen, answers, scope)
+			? 0
+			: node.minItems ?? 0;
 	const max = node.maxItems;
 
 	if (rows.length < min) {
@@ -276,12 +284,12 @@ const validateValue = (
 	) => void,
 ) => {
 	const rules = field.validation;
-	if (!rules) return;
 
 	// Option membership, against the *currently* narrowed option list so a value
 	// that a condition has since invalidated is caught. Evaluating the filter
 	// with the live answers is what makes "changing an earlier answer invalidates
-	// this one" actually work.
+	// this one" actually work. This runs even without validation rules: a choice
+	// field with options must not accept a key its definition never offered.
 	const options = resolveOptions(field, answers, scope as AnswerValue[]);
 	const optionValues = new Set(options.map((option) => option.value));
 	if (optionValues.size > 0) {
@@ -293,9 +301,26 @@ const validateValue = (
 			addError(
 				field,
 				instancePath,
-				rules.message ?? "گزینه انتخابی معتبر نیست.",
+				rules?.message ?? "گزینه انتخابی معتبر نیست.",
 				"",
 			);
+			return;
+		}
+	}
+
+	if (!rules) return;
+
+	if (rules.pattern !== undefined) {
+		const text = typeof value === "string" ? value : String(value ?? "");
+		let matches = true;
+		try {
+			matches = new RegExp(rules.pattern).test(text);
+		} catch {
+			// A malformed definition pattern must not block every submission.
+			matches = true;
+		}
+		if (!matches) {
+			addError(field, instancePath, rules.message ?? DEFAULT_MESSAGE, "");
 			return;
 		}
 	}

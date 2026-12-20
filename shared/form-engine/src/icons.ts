@@ -198,7 +198,7 @@ const GROUP_PREFIXES: Array<[FormIconGroupKey, readonly string[]]> = [
 	[
 		"road",
 		[
-				"roadHorizon",
+			"roadHorizon",
 			"path",
 			"signpost",
 			"trafficSign",
@@ -221,7 +221,7 @@ const GROUP_PREFIXES: Array<[FormIconGroupKey, readonly string[]]> = [
 			"engine",
 			"batteryCharging",
 			"gasPump",
-					"anchor",
+			"anchor",
 			"plug",
 			"hardHat",
 			"shovel",
