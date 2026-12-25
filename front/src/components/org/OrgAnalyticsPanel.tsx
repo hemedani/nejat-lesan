@@ -27,12 +27,13 @@ export function OrgAnalyticsPanel({ orgId }: { orgId: string }) {
         const organization = unwrapApiResponse<OrganizationListItem>(
           await getOrganization({ set: { _id: orgId } }),
         );
-        const roadId = organization.road?._id;
+        // فیلتر road در accident.gets بر اساس نام راه اعمال می‌شود (road.name)
+        const roadName = organization.road?.name;
         let records: PatrolReport[] = [];
-        if (roadId) {
+        if (roadName) {
           const data = unwrapApiResponse<PatrolReport[]>(
             await getAccidents({
-              set: { page: 1, limit: 500, road: [roadId] },
+              set: { page: 1, limit: 500, road: [roadName] },
               get: { _id: 1, incident_type: 1, review_status: 1, review_reason: 1 },
             }),
           );
