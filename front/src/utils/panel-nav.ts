@@ -201,8 +201,10 @@ const PATROL_MANAGER_NAV: PanelNav = {
     {
       label: "بررسی",
       items: [
-        { href: "/patrol-manager/dashboard", label: "نمای کلی", icon: "dashboard" },
-        { href: "/patrol-manager/reports", label: "صف گزارش‌ها", icon: "clipboard" },
+        { href: "/patrol-manager", label: "خانه", icon: "dashboard" },
+        { href: "/patrol-manager/archive", label: "بایگانی", icon: "clipboard" },
+        { href: "/patrol-manager/analysis", label: "تحلیل‌ها", icon: "chart" },
+        { href: "/patrol-manager/map", label: "نقشه تصادفات", icon: "map" },
       ],
     },
     {
@@ -220,6 +222,26 @@ const PATROL_MANAGER_NAV: PanelNav = {
           href: "/employee/announcements",
           label: "اطلاعیه‌ها",
           icon: "bell",
+          allowedLevels: ["Manager", "Ghost"],
+        },
+      ],
+    },
+    {
+      // FR-019/FR-020 superadmin surface. The panel itself is gated to
+      // Manager/Ghost, and `allowedLevels` restates the backend gate so the
+      // entries cannot leak if the section is reused elsewhere.
+      label: "مدیریت",
+      items: [
+        {
+          href: "/patrol-manager/admin",
+          label: "مدیریت سامانه",
+          icon: "shield",
+          allowedLevels: ["Manager", "Ghost"],
+        },
+        {
+          href: "/patrol-manager/admin/history",
+          label: "سوابق تغییرات",
+          icon: "history",
           allowedLevels: ["Manager", "Ghost"],
         },
       ],

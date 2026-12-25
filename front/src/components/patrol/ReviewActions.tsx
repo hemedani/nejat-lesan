@@ -9,8 +9,9 @@ import type { ReviewAction, ReviewStatus } from "@/types/patrol";
 import type { ReportSource } from "@/types/report-detail";
 import MyInput from "@/components/atoms/MyInput";
 import { Button } from "@/components/atoms/Button";
-import { Notice } from "@/components/patrol/ui";
+import { Notice, UnavailableNote } from "@/components/patrol/ui";
 import { useScrollLock } from "@/hooks/useScrollLock";
+import { decisionBlockedByDirty } from "@/utils/review-edit";
 
 const reviewProjection = {
   _id: 1,
@@ -42,6 +43,8 @@ export function ReviewActions({
   report,
   source,
   onComplete,
+  dirty = false,
+  onSaveFirst,
 }: {
   /**
    * Only what this component reads.
@@ -53,6 +56,8 @@ export function ReviewActions({
   report: { _id: string; review_status?: ReviewStatus };
   source: ReportSource;
   onComplete: () => Promise<void> | void;
+  dirty?: boolean;
+  onSaveFirst?: () => Promise<boolean>;
 }) {
   const [pending, setPending] = useState<ReviewAction | null>(null);
   const [returnOpen, setReturnOpen] = useState(false);
@@ -73,6 +78,10 @@ export function ReviewActions({
   }, [returnOpen]);
 
   const run = async (action: ReviewAction, actionReason?: string) => {
+    if (dirty && action === "return" && onSaveFirst) {
+      const saved = await onSaveFirst();
+      if (!saved) return;
+    }
     setError(null);
     setPending(action);
     try {
@@ -98,34 +107,64 @@ export function ReviewActions({
   };
 
   if (!actions.length) {
-    return <p className="text-sm text-fg-faint">اقدام مدیریتی برای این وضعیت موجود نیست.</p>;
+    return (
+      <p className="text-sm text-fg-faint">اقدام مدیریتی برای این وضعیت موجود نیست.</p>
+    );
   }
+
+  const decisionBlocked = actions.some((action) =>
+    decisionBlockedByDirty(action, dirty)
+  );
 
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap gap-2">
-        {actions.map((action) =>
-          action === "return" ? (
+        {actions.map((action) => {
+          const blocked = decisionBlockedByDirty(action, !!dirty);
+          if (action === "return") {
+            return (
+              <Button
+                key={action}
+                variant="warning"
+                disabled={!!pending}
+                onClick={() => setReturnOpen(true)}
+              >
+                {reviewActionLabels[action]}
+              </Button>
+            );
+          }
+          return (
             <Button
               key={action}
-              variant="warning"
-              disabled={!!pending}
-              onClick={() => setReturnOpen(true)}
-            >
-              {reviewActionLabels[action]}
-            </Button>
-          ) : (
-            <Button
-              key={action}
-              disabled={!!pending}
+              disabled={!!pending || blocked}
               loading={pending === action}
               onClick={() => void run(action)}
             >
               {pending === action ? "در حال ثبت..." : reviewActionLabels[action]}
             </Button>
-          ),
-        )}
+          );
+        })}
       </div>
+
+      {dirty && decisionBlocked && (
+        <Notice tone="amber">
+          برای تأیید یا تکمیل، ابتدا تغییرات را ذخیره کنید.
+        </Notice>
+      )}
+
+      {report.review_status === "under_review" && (
+        <UnavailableNote>
+          رد گزارش در مدل داده فعلی پشتیبانی نمی‌شود؛ برای اصلاح از «برگشت برای
+          اصلاح» استفاده کنید.
+        </UnavailableNote>
+      )}
+
+      {source === "accident" && report.review_status === "approved" && (
+        <UnavailableNote>
+          شماره سری و سریال کروکی و قفل تکمیل کروکی در مدل داده فعلی ذخیره
+          نمی‌شود؛ تکمیل گزارش بدون این قفل انجام می‌شود.
+        </UnavailableNote>
+      )}
 
       {returnOpen && (
         <div className="fixed inset-0 z-[2000] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">

@@ -25,6 +25,45 @@ export function getPatrolErrorMessage(error: unknown): string {
   // اصلاً معلوم نمی‌شود مشکل سطحِ دسترسی بوده نه داده.
   if (message.includes("You cant do this")) return "شما اجازه این عملیات را ندارید.";
   if (message.includes("ماژول")) return "این بخش برای این نصب/سازمان فعال نیست.";
+  // Superadmin (FR-019/FR-020) refusals: these are already complete Persian
+  // sentences from the backend policy, and the generic branches below would
+  // mangle them ("یافت نشد" → report-not-found, "دلیل" → return reason).
+  const adminPassThrough = [
+    "ثبت دلیل الزامی است",
+    "بایگانی‌شده",
+    "قابل شماره‌گذاری نیست",
+    "شماره معتبر",
+    "شماره جدید",
+    "پیشوند",
+    "شماره ترتیبی",
+    "نام کاربر",
+    "نقش کاربر",
+    "کاربر یافت نشد",
+    "محدوده مدیریت مرکز بررسی",
+    "فهرست نهایی",
+    "مقدار فهرست",
+    "این مقدار قبلاً در فهرست",
+    "فهرست پایه نامعتبر",
+    "متن یادداشت",
+  ];
+  if (adminPassThrough.some((fragment) => message.includes(fragment))) {
+    return message;
+  }
+  const reviewEditPassThrough = [
+    "هم‌زمان",
+    "ویرایش فیلدهای گزارش",
+    "ویرایش مستندات",
+    "هیچ تغییری",
+    "در ویرایش بررسی",
+    "فایل انتخاب‌شده",
+    "مختصات",
+    "متر باید",
+    "تعداد فوتی",
+    "ویرایش گزارش انجام نشد",
+  ];
+  if (reviewEditPassThrough.some((fragment) => message.includes(fragment))) {
+    return message;
+  }
   if (message.includes("اجازه") || message.includes("داشبورد")) return "شما به این بخش دسترسی ندارید.";
   if (message.includes("یافت نشد")) return "گزارش یافت نشد یا دسترسی ندارید.";
   if (message.includes("همگام")) return "گزارش باید ابتدا با موفقیت همگام‌سازی شود.";

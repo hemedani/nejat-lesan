@@ -56,6 +56,16 @@ export function Notice({
   );
 }
 
+
+export function UnavailableNote({ children }: { children: React.ReactNode }) {
+  return (
+    <Notice tone="amber">
+      <p className="text-xs font-semibold">در مدل داده فعلی پشتیبانی نمی‌شود</p>
+      <p className="mt-1 leading-6">{children}</p>
+    </Notice>
+  );
+}
+
 export function PageSkeleton({ blocks = [80, 192, 256] }: { blocks?: number[] }) {
   return (
     <div className="animate-pulse space-y-5">

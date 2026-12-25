@@ -48,3 +48,12 @@ export const reviewProjection = {
   _id: 1, report_id: 1, review_status: 1, review_reason: 1, reviewed_at: 1,
   completed_at: 1, reviewer: { _id: 1, first_name: 1, last_name: 1, personnel_code: 1 },
 } as const;
+
+/**
+ * What a case-field save returns: the refreshed review fields plus the bumped
+ * `updatedAt` that the editor stores as its next optimistic baseline.
+ */
+export const reviewUpdateProjection = {
+  ...reviewProjection,
+  updatedAt: 1,
+} as const;

@@ -25,7 +25,10 @@ const REVIEW_STATUSES = Object.keys(reviewStatusMeta) as ReviewStatus[];
  * `OversightFilters` is a compile error here until someone decides whether the
  * badge counts it, rather than a filter the badge silently ignores.
  */
-type FilterKey = Exclude<keyof OversightFilters, "organizationId" | "page" | "limit">;
+type FilterKey = Exclude<
+  keyof OversightFilters,
+  "organizationId" | "page" | "limit" | "sort"
+>;
 
 const FILTER_KEYS: Record<FilterKey, true> = {
   dateFrom: true,
@@ -37,6 +40,13 @@ const FILTER_KEYS: Record<FilterKey, true> = {
   appVersions: true,
   unlinkedOnly: true,
   search: true,
+  number: true,
+  accidentTypes: true,
+  collisionTypes: true,
+  travelDirection: true,
+  sendFrom: true,
+  sendTo: true,
+  geometry: true,
 };
 
 /** Add or remove one value from a multi-select filter. */

@@ -6,7 +6,9 @@ import { AppApi } from "@/services/api";
 import { unwrapApiResponse } from "@/utils/api-response";
 import type { ReqType } from "@/types/declarations/selectInp";
 import type {
-  OversightFilters,
+  OversightListFilters,
+  OversightListResult,
+  OversightMapPoint,
   OversightRow,
 } from "@/services/report-sources";
 
@@ -25,10 +27,9 @@ type Act = ReqType["main"]["incident_report"]["getOversightList"];
  * strictly, so a snake_case key is an unknown key and comes back as a validation
  * error rather than as an ignored filter.
  */
-export async function fetchOversightList(filters: OversightFilters = {}): Promise<{
-  rows: OversightRow[];
-  total: number;
-}> {
+export async function fetchOversightList(
+  filters: OversightListFilters = {},
+): Promise<OversightListResult> {
   const token = (await cookies()).get(AUTH_COOKIE);
 
   // Annotated rather than passed inline: `send` infers its `set` type from the
@@ -39,6 +40,7 @@ export async function fetchOversightList(filters: OversightFilters = {}): Promis
     organizationId: filters.organizationId,
     page: filters.page ?? 1,
     limit: filters.limit ?? 25,
+    sort: filters.sort,
     dateFrom: filters.dateFrom,
     dateTo: filters.dateTo,
     groupKeys: filters.groupKeys,
@@ -48,6 +50,16 @@ export async function fetchOversightList(filters: OversightFilters = {}): Promis
     appVersions: filters.appVersions,
     unlinkedOnly: filters.unlinkedOnly,
     search: filters.search,
+    number: filters.number,
+    accidentTypes: filters.accidentTypes,
+    collisionTypes: filters.collisionTypes,
+    travelDirection: filters.travelDirection,
+    sendFrom: filters.sendFrom,
+    sendTo: filters.sendTo,
+    geometry: filters.geometry,
+    includeMap: filters.includeMap,
+    scopeReviewStatus: filters.scopeReviewStatus,
+    scopeGroupKeys: filters.scopeGroupKeys,
   };
 
   const response = await AppApi().send(
@@ -77,7 +89,27 @@ export async function fetchOversightList(filters: OversightFilters = {}): Promis
   // the exact silent-blank mode the comment above rejects, reached by a different
   // road.
   const body = unwrapApiResponse<
-    { rows?: OversightRow[]; total?: number } | undefined
+    {
+      rows?: OversightRow[];
+      total?: number;
+      statusCounts?: Record<string, number>;
+      map?: {
+        scopeTotal?: number;
+        points?: OversightMapPoint[];
+      };
+    } | undefined
   >(response);
-  return { rows: body?.rows ?? [], total: body?.total ?? 0 };
+  return {
+    rows: body?.rows ?? [],
+    total: body?.total ?? 0,
+    statusCounts: body?.statusCounts ?? {},
+    ...(body?.map
+      ? {
+        map: {
+          scopeTotal: body.map.scopeTotal ?? 0,
+          points: body.map.points ?? [],
+        },
+      }
+      : {}),
+  };
 }

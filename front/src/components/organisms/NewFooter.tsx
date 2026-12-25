@@ -2,6 +2,7 @@
 import React from "react";
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
+import { patrolManagerRoutes } from "@/utils/patrol-manager-routes";
 
 export const Footer = () => {
   const currentYear = new Date().getFullYear();
@@ -20,7 +21,7 @@ export const Footer = () => {
     features.push({ href: "/org", label: "داشبورد سازمان" });
   }
   if (patrolEnabled && (userLevel === "Ghost" || userLevel === "Manager")) {
-    features.push({ href: "/patrol-manager/dashboard", label: "مرکز بررسی گشت" });
+    features.push({ href: patrolManagerRoutes.root(), label: "مرکز بررسی گشت" });
   }
   if (adminRole) {
     features.push({ href: "/admin", label: "پنل مدیریت سامانه" });

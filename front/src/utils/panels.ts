@@ -106,7 +106,7 @@ export const PANEL_DEFINITIONS: PanelDef[] = [
   },
   {
     id: "patrol-manager",
-    path: "/patrol-manager/dashboard",
+    path: "/patrol-manager",
     label: "مرکز بررسی گشت",
     description: "صف بررسی گزارش‌های مأموران گشت",
     icon: "reports",

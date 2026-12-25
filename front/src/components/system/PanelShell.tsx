@@ -9,6 +9,7 @@ import { usePanelScope } from "@/components/system/PanelScopeProvider";
 import { PanelIcon } from "@/components/system/panel-icons";
 import { ScopePicker } from "@/components/system/ScopePicker";
 import { filterPanelSections, isNavItemActive, PANEL_NAV } from "@/utils/panel-nav";
+import { patrolManagerRoutes } from "@/utils/patrol-manager-routes";
 import { LEVEL_LABELS, type ShellPanelId } from "@/utils/panels";
 import { Button } from "@/components/atoms/Button";
 import type { RoleName } from "@/types/auth";
@@ -53,6 +54,10 @@ export function PanelShell({
         (userLevel ? LEVEL_LABELS[userLevel] : "کاربر");
 
   const hasSidebar = sections.length > 0;
+  // The analysis screen brings its own breadcrumb and action row, so the shared
+  // sidebar and header stay mounted but hidden for that one route.
+  const hideChrome =
+    panel === "patrol-manager" && pathname === patrolManagerRoutes.analysis();
 
   return (
     <div className="min-h-[calc(100vh-4rem)] bg-canvas text-fg" dir="rtl">
@@ -60,7 +65,13 @@ export function PanelShell({
 
       <div className="relative mx-auto flex w-full max-w-[1600px] gap-5 px-4 py-5 sm:px-6 lg:px-8">
         {hasSidebar && (
-          <aside className="hidden w-60 shrink-0 self-start rounded-2xl border border-line bg-surface/75 p-3 shadow-2xl backdrop-blur-xl lg:sticky lg:top-5 lg:block">
+          <aside
+            className={
+              hideChrome
+                ? "hidden"
+                : "hidden w-60 shrink-0 self-start rounded-2xl border border-line bg-surface/75 p-3 shadow-2xl backdrop-blur-xl lg:sticky lg:top-5 lg:block"
+            }
+          >
             <div className="mb-5 flex items-start gap-3 border-b border-line px-3 pb-4">
               <span className="tint-blue mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-tint-border bg-tint-soft text-tint-fg">
                 <PanelIcon name={nav.brand.icon} className="h-5 w-5" />
@@ -119,7 +130,13 @@ export function PanelShell({
         )}
 
         <main className="min-w-0 flex-1">
-          <header className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface/75 px-4 py-3 shadow-xl backdrop-blur-xl sm:px-5">
+          <header
+            className={
+              hideChrome
+                ? "hidden"
+                : "mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface/75 px-4 py-3 shadow-xl backdrop-blur-xl sm:px-5"
+            }
+          >
             <div className="flex min-w-0 items-center gap-3">
               {hasSidebar && (
                 <button
@@ -146,7 +163,7 @@ export function PanelShell({
             </div>
           </header>
 
-          {hasSidebar && mobileNavOpen && (
+          {hasSidebar && !hideChrome && mobileNavOpen && (
             <nav className="mb-5 space-y-3 rounded-2xl border border-line bg-surface/90 p-3 shadow-xl lg:hidden">
               {sections.map((section) => (
                 <div key={section.label}>
@@ -180,7 +197,7 @@ export function PanelShell({
             </nav>
           )}
 
-          {hasSidebar && !mobileNavOpen && (
+          {hasSidebar && !hideChrome && !mobileNavOpen && (
             <div className="mb-5 flex gap-2 overflow-x-auto pb-1 lg:hidden">
               {sections
                 .flatMap((section) => section.items)

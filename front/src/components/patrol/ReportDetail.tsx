@@ -22,8 +22,20 @@ import { ReviewTimeline } from "@/components/report/ReviewTimeline";
 import { attachmentIndex, resolveFileAnswer } from "@/services/answer-files";
 import { labelForQuestion, labelForStep } from "@/services/process-labels";
 import { Field } from "@/components/report/kit";
+import { Notice } from "@/components/patrol/ui";
+import { BasicFieldsEditor } from "@/components/patrol/editor/BasicFieldsEditor";
+import { ReviewLocationCard } from "@/components/patrol/editor/ReviewLocationCard";
+import { AttachmentEditor } from "@/components/patrol/editor/AttachmentEditor";
+import { VehicleEditor } from "@/components/patrol/editor/VehicleEditor";
+import { PeopleEditor } from "@/components/patrol/editor/PeopleEditor";
+import { DamageEditor } from "@/components/patrol/editor/DamageEditor";
+import { LetterSourceSection } from "@/components/patrol/letters/LetterSourceSection";
+import type { ReviewEditorController } from "@/components/patrol/editor/ReviewCaseEditor";
+import { caseNotice } from "@/utils/review-case";
+import { isReviewDirty } from "@/utils/review-edit";
 import { reviewStatusMeta, syncStatusMeta } from "@/utils/patrol-status";
 import { formatJalaliDateTime } from "@/utils/formatters";
+import { ADMIN_MESSAGES, formatAuditTime } from "@/utils/review-admin";
 
 /**
  * One report, rendered in full.
@@ -64,7 +76,10 @@ export function ReportDetail({
   source,
   organizationId,
   manager,
+  archived,
+  archiveInfo,
   onRefresh,
+  editor,
 }: {
   report: ReportDetailDoc;
   source: ReportSource;
@@ -72,13 +87,24 @@ export function ReportDetail({
   organizationId?: string;
   /** Org heads and unit heads review exactly like managers do. */
   manager?: boolean;
+  /** Superadmin archive state: review actions are replaced by a notice. */
+  archived?: boolean;
+  archiveInfo?: { reason?: string; by?: string; at?: string } | null;
   onRefresh: () => Promise<void> | void;
+  editor?: ReviewEditorController;
 }) {
   const isAccident = source === "accident";
+  const notice = caseNotice(report);
 
   return (
     <div>
       <Header report={report} isAccident={isAccident} />
+
+      {notice && (
+        <div className="mt-4">
+          <Notice tone={notice.tone}>{notice.message}</Notice>
+        </div>
+      )}
 
       <div className="mt-4 grid grid-cols-1 items-start gap-4 lg:grid-cols-[16rem_1fr]">
         <div className="space-y-3 lg:sticky lg:top-4">
@@ -88,10 +114,23 @@ export function ReportDetail({
             <h2 className="mb-3 text-sm font-semibold text-fg">
               {manager ? "اقدامات بررسی" : "اقدام مأمور"}
             </h2>
-            {manager ? (
+            {archived ? (
+              <Notice tone="amber">
+                {ADMIN_MESSAGES.archiveLocked}
+                {archiveInfo?.reason ? ` دلیل: ${archiveInfo.reason}` : ""}
+                {archiveInfo?.by ? ` · ثبت‌کننده: ${archiveInfo.by}` : ""}
+                {archiveInfo?.at
+                  ? ` · ${formatAuditTime(archiveInfo.at)}`
+                  : ""}
+              </Notice>
+            ) : manager ? (
               <ReviewActions
                 report={report}
                 source={source}
+                dirty={editor
+                  ? isReviewDirty(source, editor.baseline, editor.draft)
+                  : undefined}
+                onSaveFirst={editor?.saveFirst}
                 onComplete={onRefresh}
               />
             ) : (
@@ -99,30 +138,92 @@ export function ReportDetail({
             )}
           </section>
 
-          <section className="rounded-2xl border border-line bg-surface/75 p-4">
-            <h2 className="mb-3 text-sm font-semibold text-fg">موقعیت</h2>
-            <ExpandableReportMap
-              location={report.location}
-              gps={report.gps_coords}
-              gpsAccuracy={report.gps_accuracy}
+          {editor ? (
+            <ReviewLocationCard
+              report={report}
+              source={source}
+              editor={editor}
             />
-          </section>
+          ) : (
+            <section className="rounded-2xl border border-line bg-surface/75 p-4">
+              <h2 className="mb-3 text-sm font-semibold text-fg">موقعیت</h2>
+              <ExpandableReportMap
+                location={report.location}
+                gps={report.gps_coords}
+                gpsAccuracy={report.gps_accuracy}
+              />
+            </section>
+          )}
         </div>
 
         <div className="space-y-3">
+          {/* The insurance letter starts from the saved report, so the source
+              items are read from the baseline while an edit draft is open. */}
+          <LetterSourceSection
+            report={editor?.baseline ?? report}
+            source={source}
+          />
           {isAccident ? (
-            <>
-              <AccidentContext report={report} />
-              <VehicleSection vehicles={report.vehicle_dtos} />
-              <PeopleSection
-                people={report.people_dtos}
-                pedestrians={report.pedestrian_dtos}
-              />
-              <FacilityDamageSection damages={report.facility_damage_dtos} />
-            </>
+            editor ? (
+              <>
+                <BasicFieldsEditor
+                  source={source}
+                  draft={editor.draft}
+                  canEdit={editor.canEditFields}
+                  lookups={editor.lookups}
+                  onChange={editor.update}
+                />
+                <VehicleEditor
+                  vehicles={editor.draft.vehicle_dtos ?? []}
+                  lookups={editor.lookups}
+                  canEdit={editor.canEditFields}
+                  onChange={(vehicle_dtos) =>
+                    editor.update((draft) => ({ ...draft, vehicle_dtos }))}
+                />
+                <PeopleEditor
+                  people={editor.draft.people_dtos ?? []}
+                  pedestrians={editor.draft.pedestrian_dtos ?? []}
+                  lookups={editor.lookups}
+                  canEdit={editor.canEditFields}
+                  onChange={(next) =>
+                    editor.update((draft) => ({ ...draft, ...next }))}
+                />
+                <DamageEditor
+                  damages={editor.draft.facility_damage_dtos ?? []}
+                  lookups={editor.lookups}
+                  canEdit={editor.canEditFields}
+                  onChange={(facility_damage_dtos) =>
+                    editor.update((draft) => ({
+                      ...draft,
+                      facility_damage_dtos,
+                    }))}
+                />
+              </>
+            ) : (
+              <>
+                <AccidentContext report={report} />
+                <VehicleSection vehicles={report.vehicle_dtos} />
+                <PeopleSection
+                  people={report.people_dtos}
+                  pedestrians={report.pedestrian_dtos}
+                />
+                <FacilityDamageSection
+                  damages={report.facility_damage_dtos}
+                />
+              </>
+            )
           ) : (
             <>
               <ReportContext report={report} />
+              {editor && (
+                <BasicFieldsEditor
+                  source={source}
+                  draft={editor.draft}
+                  canEdit={editor.canEditFields}
+                  lookups={editor.lookups}
+                  onChange={editor.update}
+                />
+              )}
               <FormAnswersSection
                 report={report}
                 organizationId={organizationId}
@@ -133,7 +234,17 @@ export function ReportDetail({
           {/* Both kinds of report file evidence through the same relation, so the
               gallery sits outside the branch rather than in the accident half. It
               renders nothing on its own when a report has no attachments. */}
-          <AttachmentGallery attachments={report.attachments} />
+          {editor ? (
+            <AttachmentEditor
+              attachments={editor.draft.attachments ?? []}
+              canEdit={editor.canEditOffice}
+              onChange={(attachments) =>
+                editor.update((draft) => ({ ...draft, attachments }))
+              }
+            />
+          ) : (
+            <AttachmentGallery attachments={report.attachments} />
+          )}
 
           {report.dynamic_answers && report.dynamic_answers.length > 0 && (
             <DynamicAnswers
@@ -156,6 +267,8 @@ function Header({
   report: ReportDetailDoc;
   isAccident: boolean;
 }) {
+  const lastEdit = when(report.updatedAt);
+
   return (
     <header className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
       <div>
@@ -170,6 +283,7 @@ function Header({
             officerName(report),
             report.patrol_unit?.name || report.patrol_unit?.code,
             when(report.reported_at ?? report.occurred_at),
+            lastEdit ? `آخرین ویرایش: ${lastEdit}` : undefined,
           ]
             .filter(Boolean)
             .join(" · ")}

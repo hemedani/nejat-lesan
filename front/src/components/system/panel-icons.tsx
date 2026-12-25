@@ -23,9 +23,11 @@ export type PanelIconName =
   | "file"
   | "store"
   | "map"
+  | "chart"
   | "road"
   | "settings"
   | "shield"
+  | "history"
   | "plus"
   | "menu"
   | "close"
@@ -53,12 +55,14 @@ const PATHS: Record<PanelIconName, string[]> = {
   file: ["M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M9 13h6M9 17h6"],
   store: ["M3 9 5 3h14l2 6M3 9h18v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM8 21v-6h8v6"],
   map: ["M12 21s-7-6.3-7-11a7 7 0 1 1 14 0c0 4.7-7 11-7 11z", "M12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"],
+  chart: ["M4 20V10M10 20V4M16 20v-7M22 20H2"],
   road: ["M4 3v18M20 3v18M12 5v3M12 12v3M12 19v1"],
   settings: [
     "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
     "M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1",
   ],
   shield: ["M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"],
+  history: ["M3 12a9 9 0 1 0 3-6.7L3 8", "M3 3v5h5", "M12 7v5l3 2"],
   plus: ["M12 5v14M5 12h14"],
   menu: ["M3 6h18M3 12h18M3 18h18"],
   close: ["M18 6 6 18M6 6l12 12"],

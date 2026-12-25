@@ -10,6 +10,7 @@ import {
   TileLayer,
   Tooltip,
   useMap,
+  useMapEvents,
 } from "react-leaflet";
 import type { GeoPoint } from "@/types/patrol";
 import {
@@ -65,6 +66,7 @@ export default function ReportLocationMapClient({
   interactive = false,
   /** Bump this to re-fit the viewport — the modal's fit-bounds button uses it as a key. */
   fitBoundsKey = 0,
+  onPick,
 }: {
   location?: GeoPoint;
   gps?: GeoPoint;
@@ -78,6 +80,7 @@ export default function ReportLocationMapClient({
    */
   interactive?: boolean;
   fitBoundsKey?: number;
+  onPick?: (point: GeoPoint) => void;
 }) {
   useEffect(() => {
     delete (L.Icon.Default.prototype as unknown as { _getIconUrl?: unknown })
@@ -147,9 +150,26 @@ export default function ReportLocationMapClient({
         {fitBoundsKey > 0 && both && (
           <FitBounds location={location} gps={gps} trigger={fitBoundsKey} />
         )}
+        {onPick && <PickHandler onPick={onPick} />}
       </MapContainer>
     </div>
   );
+}
+
+function PickHandler({
+  onPick,
+}: {
+  onPick: (point: GeoPoint) => void;
+}) {
+  useMapEvents({
+    click(event) {
+      onPick({
+        type: "Point",
+        coordinates: [event.latlng.lng, event.latlng.lat],
+      });
+    },
+  });
+  return null;
 }
 
 /** Padding so neither marker lands on the viewport edge once fitted. */

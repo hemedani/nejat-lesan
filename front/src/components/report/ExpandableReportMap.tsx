@@ -33,10 +33,12 @@ export function ExpandableReportMap({
   location,
   gps,
   gpsAccuracy,
+  onPick,
 }: {
   location?: GeoPoint;
   gps?: GeoPoint;
   gpsAccuracy?: number;
+  onPick?: (point: GeoPoint) => void;
 }) {
   const [open, setOpen] = useState(false);
 
@@ -100,6 +102,7 @@ export function ExpandableReportMap({
           location={location}
           gps={gps}
           gpsAccuracy={gpsAccuracy}
+          onPick={onPick}
           onClose={() => setOpen(false)}
         />
       )}
@@ -111,11 +114,13 @@ function MapModal({
   location,
   gps,
   gpsAccuracy,
+  onPick,
   onClose,
 }: {
   location?: GeoPoint;
   gps?: GeoPoint;
   gpsAccuracy?: number;
+  onPick?: (point: GeoPoint) => void;
   onClose: () => void;
 }) {
   // Bumped by the fit-bounds button; passed through to re-fit the viewport.
@@ -198,6 +203,7 @@ function MapModal({
             height="h-full"
             interactive
             fitBoundsKey={fitKey}
+            onPick={onPick}
           />
         </div>
 

@@ -53,6 +53,13 @@ export async function fetchOversightStats(
     appVersions: filters.appVersions,
     unlinkedOnly: filters.unlinkedOnly,
     search: filters.search,
+    number: filters.number,
+    accidentTypes: filters.accidentTypes,
+    collisionTypes: filters.collisionTypes,
+    travelDirection: filters.travelDirection,
+    sendFrom: filters.sendFrom,
+    sendTo: filters.sendTo,
+    geometry: filters.geometry,
     thresholdHours: filters.thresholdHours,
   };
 

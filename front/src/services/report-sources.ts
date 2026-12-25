@@ -33,6 +33,10 @@ export type OversightRow = {
   _id: string;
   source: "accident" | "incident_report";
   sort_at?: string;
+  /** When it happened (normalized server-side across both collections). */
+  occurred_at?: string;
+  /** When it reached the console (normalized server-side). */
+  reported_at?: string;
   /** `accident`, or a form definition id. */
   group_key?: string;
   group_title?: string;
@@ -61,7 +65,34 @@ export type OversightRow = {
   patrol_unit?: { _id?: string; name?: string };
   road?: { _id?: string; name?: string };
   type?: { _id?: string; name?: string };
+  collision_type?: { _id?: string; name?: string };
+  travel_direction?: string;
   incident_severity?: { _id?: string; name?: string };
+};
+
+export type OversightGeometry = {
+  type: "Polygon";
+  coordinates: number[][][];
+};
+
+export type OversightMapPoint = {
+  _id: string;
+  source: "accident" | "incident_report";
+  report_id?: string;
+  serial?: number;
+  group_key?: string;
+  group_title?: string;
+  group_icon?: string;
+  location?: { type?: string; coordinates?: number[] };
+  review_status?: ReviewStatus;
+  sync_status?: SyncStatus;
+  type?: { _id?: string; name?: string };
+  has_facility_damage?: boolean;
+};
+
+export type OversightMapResult = {
+  scopeTotal: number;
+  points: OversightMapPoint[];
 };
 
 /**
@@ -71,10 +102,13 @@ export type OversightRow = {
  * has no page — and `thresholdHours` is the one only it takes. Everything else is
  * shared, so the statistics sitting above the table always describe the table.
  */
+export type OversightSort = "newest" | "queue";
+
 export type OversightFilters = {
   organizationId?: string;
   page?: number;
   limit?: number;
+  sort?: OversightSort;
   dateFrom?: string;
   dateTo?: string;
   groupKeys?: string[];
@@ -84,6 +118,27 @@ export type OversightFilters = {
   appVersions?: string[];
   unlinkedOnly?: boolean;
   search?: string;
+  number?: string;
+  accidentTypes?: string[];
+  collisionTypes?: string[];
+  travelDirection?: "WEST" | "EAST";
+  sendFrom?: string;
+  sendTo?: string;
+  geometry?: OversightGeometry;
+};
+
+export type OversightListFilters = OversightFilters & {
+  includeMap?: boolean;
+  scopeReviewStatus?: ReviewStatus[];
+  scopeGroupKeys?: string[];
+};
+
+/** The list result plus per-status counts for the current filters. */
+export type OversightListResult = {
+  rows: OversightRow[];
+  total: number;
+  statusCounts: Record<string, number>;
+  map?: OversightMapResult;
 };
 
 /** One row of `incident_report.getOversightStats`'s `byOfficer` block. */
@@ -138,4 +193,88 @@ export type ReviewOutcome = {
   ok: boolean;
   error?: string;
   review_status?: ReviewStatus;
+};
+
+// ---------------------------------------------------------------------------
+// Oversight analysis — shapes only
+//
+// The server builds the whole model (KPIs, chart data and table rows); the
+// analysis screen renders it and exports `table` verbatim. Nothing here
+// recomputes a count in the browser.
+// ---------------------------------------------------------------------------
+
+export type OversightAnalysisKey =
+  | "holiday"
+  | "hour"
+  | "collision"
+  | "severity"
+  | "count"
+  | "fatal"
+  | "night"
+  | "impact";
+
+export type OversightAnalysisPeriodUnit = "month" | "year";
+
+export type OversightAnalysisSeries = {
+  name: string;
+  values: Array<number | null>;
+};
+
+export type OversightAnalysisChart =
+  | {
+    kind: "grouped-bar" | "bar" | "stacked-bar";
+    categories: string[];
+    series: OversightAnalysisSeries[];
+  }
+  | {
+    kind: "heatmap";
+    days: string[];
+    hours: number[];
+    matrix: number[][];
+    hourTotals: number[];
+    dayTotals: number[];
+  }
+  | {
+    kind: "hbar";
+    items: Array<{ label: string; count: number; share: number | null }>;
+  };
+
+export type OversightAnalysisKpi = { label: string; value: string };
+
+export type OversightAnalysisTable = {
+  headers: string[];
+  rows: Array<Array<string | number>>;
+};
+
+export type OversightAnalysisModel = {
+  analysis: OversightAnalysisKey;
+  total: number;
+  empty: boolean;
+  kpis: OversightAnalysisKpi[];
+  table: OversightAnalysisTable;
+  chart: OversightAnalysisChart;
+  periods: number;
+};
+
+export type OversightAnalysisRequest = {
+  organizationId?: string;
+  analysis: OversightAnalysisKey;
+  period?: OversightAnalysisPeriodUnit;
+  impact?: string;
+  dateFrom?: string;
+  dateTo?: string;
+  sendFrom?: string;
+  sendTo?: string;
+  number?: string;
+  type?: "damage" | "crash";
+  status?: "approved" | "completed";
+  severity?: string;
+  collision?: string;
+  officerIds?: string[];
+  travelDirection?: "WEST" | "EAST";
+  lighting?: string;
+  weather?: string;
+  vehicle?: string;
+  cargo?: string;
+  holidays?: string[];
 };

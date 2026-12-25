@@ -16,12 +16,14 @@ export function ReportLocationMap({
   height,
   interactive,
   fitBoundsKey,
+  onPick,
 }: {
   location?: GeoPoint;
   gps?: GeoPoint;
   height?: string;
   interactive?: boolean;
   fitBoundsKey?: number;
+  onPick?: (point: GeoPoint) => void;
 }) {
   if (!location && !gps) {
     return (
@@ -37,6 +39,7 @@ export function ReportLocationMap({
       height={height}
       interactive={interactive}
       fitBoundsKey={fitBoundsKey}
+      onPick={onPick}
     />
   );
 }

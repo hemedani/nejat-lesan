@@ -74,6 +74,7 @@ const ACCIDENT_PROJECTION = {
   reviewed_at: 1,
   completed_at: 1,
   reported_at: 1,
+  updatedAt: 1,
 
   // the accident itself
   date_of_accident: 1,
@@ -108,6 +109,7 @@ const ACCIDENT_PROJECTION = {
   road_surface_conditions: { _id: 1, name: 1 },
   road_situation: { _id: 1, name: 1 },
   shoulder_status: { _id: 1, name: 1 },
+  ruling_type: { _id: 1, name: 1 },
 
   // who
   officer: { _id: 1, first_name: 1, last_name: 1, personnel_code: 1 },
@@ -163,6 +165,7 @@ const INCIDENT_REPORT_PROJECTION = {
   completed_at: 1,
   reported_at: 1,
   occurred_at: 1,
+  updatedAt: 1,
   description: 1,
   is_hazard: 1,
   needs_repair: 1,
