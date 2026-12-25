@@ -26,6 +26,7 @@ import { canAuthorForms } from "./form-access.js";
 import { MODULE_KEYS, MODULE_LABELS } from "./org.js";
 import { getSectionCharts, isChartAccessible } from "./chartNavigation.js";
 import { reportDetailHref } from "./report-routes.js";
+import { patrolManagerRoutes } from "./patrol-manager-routes.js";
 
 // `forms` is a fourth module key, not a synonym for `incident_patrol`: the
 // form engine is licensed separately so disabling it must not hide the patrol
@@ -259,6 +260,92 @@ eq(
   navIds(mk("Manager"), "patrol-manager").includes("/forms"),
   false,
 );
+const patrolManagerNavIds = navIds(mk("Manager"), "patrol-manager");
+eq(
+  "patrol-manager nav root is the queue",
+  patrolManagerNavIds.includes("/patrol-manager"),
+  true,
+);
+eq(
+  "patrol-manager nav links the archive",
+  patrolManagerNavIds.includes("/patrol-manager/archive"),
+  true,
+);
+eq(
+  "patrol-manager nav links the analysis screen",
+  patrolManagerNavIds.includes("/patrol-manager/analysis"),
+  true,
+);
+const patrolManagerAnalysisItem = filterPanelSections(
+  PANEL_NAV["patrol-manager"].sections,
+  mk("Manager"),
+).flatMap((section) => section.items).find(
+  (item) => item.href === "/patrol-manager/analysis",
+);
+eq(
+  "patrol-manager analysis nav item label and icon",
+  patrolManagerAnalysisItem && {
+    label: patrolManagerAnalysisItem.label,
+    icon: patrolManagerAnalysisItem.icon,
+  },
+  { label: "تحلیل‌ها", icon: "chart" },
+);
+eq(
+  "patrol-manager nav links the map",
+  patrolManagerNavIds.includes("/patrol-manager/map"),
+  true,
+);
+eq(
+  "patrol-manager nav links the admin surface",
+  patrolManagerNavIds.includes("/patrol-manager/admin"),
+  true,
+);
+eq(
+  "patrol-manager nav links the audit history",
+  patrolManagerNavIds.includes("/patrol-manager/admin/history"),
+  true,
+);
+const patrolManagerAdminItems = filterPanelSections(
+  PANEL_NAV["patrol-manager"].sections,
+  mk("Manager"),
+).flatMap((section) => section.items).filter(
+  (item) => item.href.startsWith("/patrol-manager/admin"),
+);
+eq(
+  "patrol-manager admin nav items labels and icons",
+  patrolManagerAdminItems.map((item) => ({
+    href: item.href,
+    label: item.label,
+    icon: item.icon,
+  })),
+  [
+    {
+      href: "/patrol-manager/admin",
+      label: "مدیریت سامانه",
+      icon: "shield",
+    },
+    {
+      href: "/patrol-manager/admin/history",
+      label: "سوابق تغییرات",
+      icon: "history",
+    },
+  ],
+);
+eq(
+  "patrol-manager admin nav is hidden from non-admin levels",
+  navIds(mk("Patrol"), "patrol-manager").includes("/patrol-manager/admin"),
+  false,
+);
+eq(
+  "patrol-manager nav root matches PANEL_DEFINITIONS",
+  patrolManagerNavIds.includes(getPanelById("patrol-manager").path),
+  true,
+);
+eq(
+  "patrol-manager panel path is the queue",
+  getPanelById("patrol-manager").path,
+  "/patrol-manager",
+);
 // Ghost is exempt from module gating, so the builder stays reachable for it.
 // This must go through `makePanelViewer`, not the `mk()` mock: the Ghost
 // exemption lives in the factory, and `itemVisible` consults `orgHasModule`
@@ -321,6 +408,63 @@ eq("employeeRoutes.warehouse()", employeeRoutes.warehouse(), "/employee/warehous
 eq("employeeRoutes.reports()", employeeRoutes.reports(), "/employee/reports");
 eq("employeeRoutes.map()", employeeRoutes.map(), "/employee/map");
 eq("employeeRoutes.announcements()", employeeRoutes.announcements(), "/employee/announcements");
+
+eq("patrolManagerRoutes.root()", patrolManagerRoutes.root(), "/patrol-manager");
+eq("patrolManagerRoutes.queue()", patrolManagerRoutes.queue(), "/patrol-manager");
+eq("patrolManagerRoutes.archive()", patrolManagerRoutes.archive(), "/patrol-manager/archive");
+eq("patrolManagerRoutes.analysis()", patrolManagerRoutes.analysis(), "/patrol-manager/analysis");
+eq("patrolManagerRoutes.map()", patrolManagerRoutes.map(), "/patrol-manager/map");
+eq("patrolManagerRoutes.letters()", patrolManagerRoutes.letters(), "/patrol-manager/letters");
+eq(
+  "patrolManagerRoutes.insuranceLetter sorts and dedupes ids",
+  patrolManagerRoutes.insuranceLetter(["b", "a", "a"]),
+  "/patrol-manager/letters/a+b",
+);
+eq(
+  "patrolManagerRoutes.insuranceLetter from the internal index",
+  patrolManagerRoutes.insuranceLetter(["a"], "letters"),
+  "/patrol-manager/letters/a?from=letters",
+);
+eq(
+  "patrolManagerRoutes.insuranceLetter with no ids falls back to the index",
+  patrolManagerRoutes.insuranceLetter([]),
+  "/patrol-manager/letters",
+);
+eq(
+  "patrolManagerRoutes.admin()",
+  patrolManagerRoutes.admin(),
+  "/patrol-manager/admin",
+);
+eq(
+  "patrolManagerRoutes.admin(tab)",
+  patrolManagerRoutes.admin("numbering"),
+  "/patrol-manager/admin?tab=numbering",
+);
+eq(
+  "patrolManagerRoutes.adminHistory()",
+  patrolManagerRoutes.adminHistory(),
+  "/patrol-manager/admin/history",
+);
+eq(
+  "patrolManagerRoutes.adminHistory scoped to a case",
+  patrolManagerRoutes.adminHistory({ reportId: "r1", source: "accident" }),
+  "/patrol-manager/admin/history?reportId=r1&source=accident",
+);
+eq(
+  "patrolManagerRoutes.adminHistory ignores source without reportId",
+  patrolManagerRoutes.adminHistory({ source: "accident" }),
+  "/patrol-manager/admin/history",
+);
+eq(
+  "patrol-manager nav has no internal letters link",
+  patrolManagerNavIds.includes("/patrol-manager/letters"),
+  false,
+);
+eq(
+  "reportDetailHref for a patrol-manager case",
+  reportDetailHref(patrolManagerRoutes.root(), "abc123", "incident_report"),
+  "/patrol-manager/reports/abc123?source=incident_report",
+);
 
 // --------------------------------------------------------------- R4: forms role gate
 // `canAuthorForms` decides *who* may author; licensing is ModuleGate's job in

@@ -55,6 +55,7 @@ try:
             "src/utils/org.ts",
             "src/utils/chartNavigation.ts",
             "src/utils/report-routes.ts",
+            "src/utils/patrol-manager-routes.ts",
             "--outDir", str(out),
             "--target", "es2020",
             "--module", "esnext",
@@ -107,6 +108,9 @@ try:
         'replace("/orghead',
         'replace("/unit-head',
         'replace("/employee',
+        'href="/patrol-manager',
+        'push("/patrol-manager',
+        'replace("/patrol-manager',
     )
     for path in (FRONT / "src" / "components").rglob("*.tsx"):
         text = strip_comments(path.read_text(encoding="utf-8"))
@@ -303,6 +307,29 @@ try:
             print(f"  x {x}")
         sys.exit(1)
     print("R7 ok — one source-aware fetch, embedded history, no unreachable link")
+
+    # R8 — the review queue table must link through the shared report-detail
+    # builder, and never template `/reports/...` inline.
+    queue_table_path = (
+        FRONT / "src" / "components" / "patrol" / "ReviewQueueTable.tsx"
+    )
+    if not queue_table_path.exists():
+        print("R8 FAILED — ReviewQueueTable.tsx is missing")
+        sys.exit(1)
+    queue_table = strip_comments(queue_table_path.read_text(encoding="utf-8"))
+    problems8 = []
+    if "reportDetailHref(" not in queue_table:
+        problems8.append("ReviewQueueTable.tsx: does not use reportDetailHref")
+    if "/reports/${" in queue_table:
+        problems8.append(
+            "ReviewQueueTable.tsx: builds a detail URL inline; use reportDetailHref"
+        )
+    if problems8:
+        print("R8 FAILED — the review queue table builds detail links by hand:")
+        for x in problems8:
+            print(f"  x {x}")
+        sys.exit(1)
+    print("R8 ok — queue table links through reportDetailHref")
 
     result = subprocess.run([str(NODE), "test.mjs"], cwd=out, capture_output=True, text=True)
     print(result.stdout, end="")

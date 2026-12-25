@@ -45,6 +45,15 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 FRONT = ROOT / "front" / "src"
 SURFACE = FRONT / "components" / "maps" / "LeafletSurface.tsx"
+REVIEW_MAP_CLIENT = FRONT / "components" / "patrol" / "map" / "ReviewMapClient.tsx"
+REVIEW_MAP = FRONT / "components" / "patrol" / "map" / "ReviewMap.tsx"
+REVIEW_LOCATION_CARD = (
+    FRONT / "components" / "patrol" / "editor" / "ReviewLocationCard.tsx"
+)
+REPORT_DETAIL = FRONT / "components" / "patrol" / "ReportDetail.tsx"
+BASIC_FIELDS_EDITOR = (
+    FRONT / "components" / "patrol" / "editor" / "BasicFieldsEditor.tsx"
+)
 GLOBALS = FRONT / "app" / "globals.css"
 
 failures: list[str] = []
@@ -98,6 +107,107 @@ def check_surface_shape() -> None:
         )
 
 
+def check_review_map_shape() -> None:
+    """The patrol review map keeps the same wrapper/map split as LeafletSurface."""
+    missing = False
+    for path in (REVIEW_MAP_CLIENT, REVIEW_MAP):
+        if not path.exists():
+            failures.append(
+                f"{path.relative_to(ROOT)}: required review-map component is missing."
+            )
+            missing = True
+    if missing:
+        return
+
+    client = REVIEW_MAP_CLIENT.read_text(encoding="utf-8")
+    m = re.search(r"<MapContainer\b", client)
+    if not m:
+        failures.append(
+            f"{REVIEW_MAP_CLIENT.relative_to(ROOT)}: no <MapContainer> found."
+        )
+    else:
+        end = client.find(">", m.end())
+        tag = client[m.start() : end + 1]
+        if "h-full" not in tag or "w-full" not in tag:
+            failures.append(
+                f"{REVIEW_MAP_CLIENT.relative_to(ROOT)}: MapContainer must be "
+                "`h-full w-full` — globals.css forces height 100% on "
+                ".leaflet-container, so a fixed height there is silently inert."
+            )
+        if re.search(r"""className\s*=\s*["'][^"']*\bh-(?:\d|\[)""", tag):
+            failures.append(
+                f"{REVIEW_MAP_CLIENT.relative_to(ROOT)}: MapContainer carries a "
+                "fixed height class; the height belongs on ReviewMap's wrapper."
+            )
+        if re.search(r"""style\s*=\s*\{\{[^}]*\bheight\s*:""", tag, re.S):
+            failures.append(
+                f"{REVIEW_MAP_CLIENT.relative_to(ROOT)}: MapContainer carries an "
+                "inline height; the height belongs on ReviewMap's wrapper."
+            )
+
+    review_map = REVIEW_MAP.read_text(encoding="utf-8")
+    if '<div' not in review_map or not re.search(
+        r"<div[^>]*className=\{`[^`]*\$\{heightClass\}[^`]*`\}[^>]*>",
+        review_map,
+        re.S,
+    ):
+        failures.append(
+            f"{REVIEW_MAP.relative_to(ROOT)}: expected a wrapper div carrying "
+            "`heightClass` so the map itself can stay h-full."
+        )
+    if not re.search(
+        r"<div[^>]*className=\{`[^`]*\$\{heightClass\}[^`]*`\}[^>]*>.*?<ReviewMapClient\b",
+        review_map,
+        re.S,
+    ):
+        failures.append(
+            f"{REVIEW_MAP.relative_to(ROOT)}: expected ReviewMapClient to render "
+            "inside the wrapper that carries heightClass."
+        )
+
+def check_review_location_card() -> None:
+    """The case location workflow lives in one rail card, not BasicFieldsEditor."""
+    if not REVIEW_LOCATION_CARD.exists():
+        failures.append(
+            f"{REVIEW_LOCATION_CARD.relative_to(ROOT)}: required review "
+            "location card is missing."
+        )
+
+    detail = REPORT_DETAIL.read_text(encoding="utf-8")
+    if 'from "@/components/patrol/editor/ReviewLocationCard"' not in detail:
+        failures.append(
+            f"{REPORT_DETAIL.relative_to(ROOT)}: must import ReviewLocationCard "
+            "from its editor module."
+        )
+    if "<ReviewLocationCard" not in detail:
+        failures.append(
+            f"{REPORT_DETAIL.relative_to(ROOT)}: must render ReviewLocationCard "
+            "when an editor is present."
+        )
+    elif "editor={editor}" not in detail:
+        failures.append(
+            f"{REPORT_DETAIL.relative_to(ROOT)}: ReviewLocationCard must "
+            "receive the editor controller."
+        )
+    if "<ExpandableReportMap" not in detail:
+        failures.append(
+            f"{REPORT_DETAIL.relative_to(ROOT)}: non-editor surfaces must keep "
+            "ExpandableReportMap."
+        )
+
+    basic = BASIC_FIELDS_EDITOR.read_text(encoding="utf-8")
+    if "<LocationFields" in basic:
+        failures.append(
+            f"{BASIC_FIELDS_EDITOR.relative_to(ROOT)}: duplicate LocationFields "
+            "must move to ReviewLocationCard."
+        )
+    if "editor-travel-direction" in basic:
+        failures.append(
+            f"{BASIC_FIELDS_EDITOR.relative_to(ROOT)}: duplicate travel "
+            "direction input must move to ReviewLocationCard."
+        )
+
+
 FIXED_HEIGHT = re.compile(
     r"""(?:h-\[[\d.]+[a-z]*\]|h-\d+|style\s*=\s*\{\{[^}]*\bheight\s*:\s*["']\d)"""
 )
@@ -130,6 +240,8 @@ def scan_repo() -> int:
 def main() -> None:
     check_globals_rule_exists()
     check_surface_shape()
+    check_review_map_shape()
+    check_review_location_card()
 
     if failures:
         print("map-surface FAILED:")
