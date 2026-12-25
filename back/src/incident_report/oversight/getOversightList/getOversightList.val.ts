@@ -1,4 +1,13 @@
-import { number, object, optional } from "@deps";
+import {
+	array,
+	boolean,
+	enums,
+	number,
+	object,
+	optional,
+	string,
+} from "@deps";
+import { incident_report_review_status_emums } from "../../../../models/incident_report.ts";
 import { oversightFilterStruct } from "../filterStruct.ts";
 
 export const getOversightListValidator = () =>
@@ -10,6 +19,12 @@ export const getOversightListValidator = () =>
 			...oversightFilterStruct(),
 			page: optional(number()),
 			limit: optional(number()),
+			sort: optional(enums(["newest", "queue"])),
+			includeMap: optional(boolean()),
+			scopeReviewStatus: optional(
+				array(incident_report_review_status_emums),
+			),
+			scopeGroupKeys: optional(array(string())),
 		}),
 		// Empty on purpose: the projection lives in the pipeline (ROW_PROJECTION), and
 		// an empty struct means a client cannot widen it.

@@ -2,6 +2,8 @@ import { type ActFn, ObjectId } from "@deps";
 import { coreApp, incident_report } from "../../../mod.ts";
 import { getOrgReportBase } from "../../accident/reportScope.ts";
 import { type MyContext, throwError } from "@lib";
+import { isAdminLevel } from "../../shared/reviewAdminPolicy.ts";
+import { isReportArchived } from "../oversight/admin/store.ts";
 
 /**
  * Read one report, scoped to what the caller may see.
@@ -22,6 +24,12 @@ export const getFn: ActFn = async (body) => {
 		projection: get,
 	});
 	if (!report) return throwError("گزارش یافت نشد یا دسترسی ندارید");
+	if (
+		!isAdminLevel(user.level) &&
+		await isReportArchived("incident_report", String(set._id))
+	) {
+		return throwError("گزارش یافت نشد یا دسترسی ندارید");
+	}
 
 	return report;
 };

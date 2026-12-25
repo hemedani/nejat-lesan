@@ -124629,6 +124629,496 @@ meter?: (0 | 1 );
 };
 
           
+            reviewUpdate: {
+set: {
+_id: string;
+expectedUpdatedAt: Date;
+patch: {
+date_of_accident?: Date;
+location?: {
+type: "Point";
+coordinates: any[];
+};
+travel_direction?: string;
+kilometer?: number;
+meter?: number;
+dead_count?: number;
+injured_count?: number;
+has_witness?: boolean;
+news_number?: number;
+police_present?: boolean;
+police_expert_name?: string;
+police_arrival_time?: Date;
+officer_cause_description?: string;
+incident_payload?: {
+description?: string;
+is_hazard?: boolean;
+needs_repair?: boolean;
+temporary_action?: string;
+follow_up_required?: boolean;
+};
+vehicle_dtos?: {
+color?: {
+_id: string;
+name: string;
+};
+driver?: {
+sex?: ("Male" | "Female" | "Other" );
+last_name?: string;
+first_name?: string;
+injury_type?: {
+_id: string;
+name: string;
+};
+licence_type?: {
+_id: string;
+name: string;
+};
+national_code?: string;
+licence_number?: string;
+total_reason?: {
+_id: string;
+name: string;
+};
+phone?: string;
+driver_status?: {
+_id: string;
+name: string;
+};
+};
+system?: {
+_id: string;
+name: string;
+};
+plaque_type?: {
+_id: string;
+name: string;
+};
+plaque_no?: any[];
+system_type?: {
+_id: string;
+name: string;
+};
+fault_status?: {
+_id: string;
+name: string;
+};
+insurance_co?: {
+_id: string;
+name: string;
+};
+insurance_no?: string;
+plaque_usage?: {
+_id: string;
+name: string;
+};
+print_number?: string;
+plaque_serial?: string[];
+insurance_date?: Date;
+body_insurance_co?: {
+_id: string;
+name: string;
+};
+body_insurance_no?: string;
+motion_direction?: {
+_id: string;
+name: string;
+};
+body_insurance_date?: Date;
+max_damage_sections?: {
+_id: string;
+name: string;
+}[];
+damage_section_other?: string;
+insurance_warranty_limit?: number;
+passenger_dtos?: {
+sex?: ("Male" | "Female" | "Other" );
+last_name?: string;
+first_name?: string;
+injury_type?: {
+_id: string;
+name: string;
+};
+fault_status?: {
+_id: string;
+name: string;
+};
+total_reason?: {
+_id: string;
+name: string;
+};
+national_code?: string;
+}[];
+vehicle_type?: {
+_id: string;
+name: string;
+};
+year?: number;
+final_status?: {
+_id: string;
+name: string;
+};
+plate_image?: string;
+insurance_image?: string;
+}[];
+pedestrian_dtos?: {
+sex?: ("Male" | "Female" | "Other" );
+last_name?: string;
+first_name?: string;
+injury_type?: {
+_id: string;
+name: string;
+};
+fault_status?: {
+_id: string;
+name: string;
+};
+total_reason?: {
+_id: string;
+name: string;
+};
+national_code?: string;
+}[];
+people_dtos?: {
+role?: {
+_id: string;
+name: string;
+};
+sex?: ("Male" | "Female" | "Other" );
+age?: number;
+age_range?: string;
+injury_status?: {
+_id: string;
+name: string;
+};
+first_name?: string;
+last_name?: string;
+national_code?: string;
+phone?: string;
+}[];
+facility_damage_dtos?: {
+asset_group?: {
+_id: string;
+name: string;
+};
+asset_code?: string;
+damage_type?: string;
+damage_severity?: {
+_id: string;
+name: string;
+};
+quantity?: number;
+unit?: string;
+creates_hazard?: boolean;
+needs_repair?: boolean;
+temporary_action?: string;
+images?: string[];
+}[];
+laneId?: string;
+policeStationId?: string;
+croquisTypeId?: string;
+provinceId?: string;
+cityId?: string;
+roadId?: string;
+trafficZoneId?: string;
+cityZoneId?: string;
+typeId?: string;
+positionId?: string;
+rulingTypeId?: string;
+lightStatusId?: string;
+collisionTypeId?: string;
+incidentSeverityId?: string;
+roadSituationId?: string;
+roadRepairTypeId?: string;
+shoulderStatusId?: string;
+areaUsagesIds?: string[];
+airStatusesIds?: string[];
+roadDefectsIds?: string[];
+humanReasonsIds?: string[];
+vehicleReasonsIds?: string[];
+equipmentDamagesIds?: string[];
+roadSurfaceConditionsIds?: string[];
+attachmentsIds?: string[];
+};
+};
+get: {
+_id?: (0 | 1 );
+seri?: (0 | 1 );
+serial?: (0 | 1 );
+location?: (0 | 1 );
+date_of_accident?: (0 | 1 );
+dead_count?: (0 | 1 );
+has_witness?: (0 | 1 );
+news_number?: (0 | 1 );
+officer?: {
+_id?: (0 | 1 );
+first_name?: (0 | 1 );
+last_name?: (0 | 1 );
+father_name?: (0 | 1 );
+mobile?: (0 | 1 );
+gender?: (0 | 1 );
+birth_date?: (0 | 1 );
+summary?: (0 | 1 );
+email?: (0 | 1 );
+national_number?: (0 | 1 );
+address?: (0 | 1 );
+level?: (0 | 1 );
+is_verified?: (0 | 1 );
+personnel_code?: (0 | 1 );
+is_active?: (0 | 1 );
+patrol_permissions?: (0 | 1 );
+roles?: (0 | 1 );
+failed_login_attempts?: (0 | 1 );
+locked_until?: (0 | 1 );
+settings?: (0 | 1 );
+createdAt?: (0 | 1 );
+updatedAt?: (0 | 1 );
+};
+injured_count?: (0 | 1 );
+completion_date?: (0 | 1 );
+client_report_uuid?: (0 | 1 );
+report_id?: (0 | 1 );
+sync_status?: (0 | 1 );
+rejection_reason?: (0 | 1 );
+synced_at?: (0 | 1 );
+review_status?: (0 | 1 );
+review_reason?: (0 | 1 );
+reviewed_at?: (0 | 1 );
+completed_at?: (0 | 1 );
+reported_at?: (0 | 1 );
+gps_coords?: (0 | 1 );
+gps_accuracy?: (0 | 1 );
+travel_direction?: (0 | 1 );
+kilometer?: (0 | 1 );
+meter?: (0 | 1 );
+police_present?: (0 | 1 );
+police_expert_name?: (0 | 1 );
+police_arrival_time?: (0 | 1 );
+officer_cause_description?: (0 | 1 );
+incident_type?: (0 | 1 );
+incident_payload?: (0 | 1 );
+vehicle_dtos?: (0 | 1 );
+pedestrian_dtos?: (0 | 1 );
+people_dtos?: (0 | 1 );
+facility_damage_dtos?: (0 | 1 );
+review_history?: (0 | 1 );
+dynamic_answers?: (0 | 1 );
+process_version?: (0 | 1 );
+submitted_from?: (0 | 1 );
+createdAt?: (0 | 1 );
+updatedAt?: (0 | 1 );
+reviewer?: {
+_id?: (0 | 1 );
+first_name?: (0 | 1 );
+last_name?: (0 | 1 );
+father_name?: (0 | 1 );
+mobile?: (0 | 1 );
+gender?: (0 | 1 );
+birth_date?: (0 | 1 );
+summary?: (0 | 1 );
+email?: (0 | 1 );
+national_number?: (0 | 1 );
+address?: (0 | 1 );
+level?: (0 | 1 );
+is_verified?: (0 | 1 );
+personnel_code?: (0 | 1 );
+is_active?: (0 | 1 );
+patrol_permissions?: (0 | 1 );
+roles?: (0 | 1 );
+failed_login_attempts?: (0 | 1 );
+locked_until?: (0 | 1 );
+settings?: (0 | 1 );
+createdAt?: (0 | 1 );
+updatedAt?: (0 | 1 );
+};
+organization?: {
+_id?: (0 | 1 );
+code?: (0 | 1 );
+name?: (0 | 1 );
+enName?: (0 | 1 );
+description?: (0 | 1 );
+is_active?: (0 | 1 );
+location?: (0 | 1 );
+location_zoom?: (0 | 1 );
+module_flags?: (0 | 1 );
+createdAt?: (0 | 1 );
+updatedAt?: (0 | 1 );
+};
+patrol_unit?: {
+_id?: (0 | 1 );
+code?: (0 | 1 );
+name?: (0 | 1 );
+is_active?: (0 | 1 );
+createdAt?: (0 | 1 );
+updatedAt?: (0 | 1 );
+};
+vehicle?: {
+_id?: (0 | 1 );
+plaque_no?: (0 | 1 );
+title?: (0 | 1 );
+is_active?: (0 | 1 );
+createdAt?: (0 | 1 );
+updatedAt?: (0 | 1 );
+};
+lane?: {
+_id?: (0 | 1 );
+name?: (0 | 1 );
+seed?: (0 | 1 );
+createdAt?: (0 | 1 );
+updatedAt?: (0 | 1 );
+};
+police_station?: {
+_id?: (0 | 1 );
+name?: (0 | 1 );
+location?: (0 | 1 );
+area?: (0 | 1 );
+code?: (0 | 1 );
+is_active?: (0 | 1 );
+military_rank?: (0 | 1 );
+createdAt?: (0 | 1 );
+updatedAt?: (0 | 1 );
+};
+croquis_type?: {
+_id?: (0 | 1 );
+name?: (0 | 1 );
+seed?: (0 | 1 );
+createdAt?: (0 | 1 );
+updatedAt?: (0 | 1 );
+};
+province?: {
+_id?: (0 | 1 );
+name?: (0 | 1 );
+english_name?: (0 | 1 );
+population?: (0 | 1 );
+};
+city?: {
+_id?: (0 | 1 );
+name?: (0 | 1 );
+english_name?: (0 | 1 );
+population?: (0 | 1 );
+};
+township?: {
+_id?: (0 | 1 );
+name?: (0 | 1 );
+english_name?: (0 | 1 );
+population?: (0 | 1 );
+};
+road?: {
+_id?: (0 | 1 );
+name?: (0 | 1 );
+origin?: (0 | 1 );
+destination?: (0 | 1 );
+total_length_meters?: (0 | 1 );
+lanes?: (0 | 1 );
+};
+traffic_zone?: {
+_id?: (0 | 1 );
+name?: (0 | 1 );
+population?: (0 | 1 );
+};
+city_zone?: {
+_id?: (0 | 1 );
+name?: (0 | 1 );
+population?: (0 | 1 );
+};
+air_pollution_zone?: {
+_id?: (0 | 1 );
+name?: (0 | 1 );
+population?: (0 | 1 );
+};
+type?: {
+_id?: (0 | 1 );
+name?: (0 | 1 );
+seed?: (0 | 1 );
+};
+area_usages?: {
+_id?: (0 | 1 );
+name?: (0 | 1 );
+seed?: (0 | 1 );
+};
+position?: {
+_id?: (0 | 1 );
+name?: (0 | 1 );
+seed?: (0 | 1 );
+};
+ruling_type?: {
+_id?: (0 | 1 );
+name?: (0 | 1 );
+seed?: (0 | 1 );
+};
+air_statuses?: {
+_id?: (0 | 1 );
+name?: (0 | 1 );
+seed?: (0 | 1 );
+};
+light_status?: {
+_id?: (0 | 1 );
+name?: (0 | 1 );
+seed?: (0 | 1 );
+};
+road_defects?: {
+_id?: (0 | 1 );
+name?: (0 | 1 );
+seed?: (0 | 1 );
+};
+human_reasons?: {
+_id?: (0 | 1 );
+name?: (0 | 1 );
+seed?: (0 | 1 );
+};
+collision_type?: {
+_id?: (0 | 1 );
+name?: (0 | 1 );
+seed?: (0 | 1 );
+};
+incident_severity?: {
+_id?: (0 | 1 );
+name?: (0 | 1 );
+seed?: (0 | 1 );
+};
+road_situation?: {
+_id?: (0 | 1 );
+name?: (0 | 1 );
+seed?: (0 | 1 );
+};
+road_repair_type?: {
+_id?: (0 | 1 );
+name?: (0 | 1 );
+seed?: (0 | 1 );
+};
+shoulder_status?: {
+_id?: (0 | 1 );
+name?: (0 | 1 );
+seed?: (0 | 1 );
+};
+vehicle_reasons?: {
+_id?: (0 | 1 );
+name?: (0 | 1 );
+seed?: (0 | 1 );
+};
+equipment_damages?: {
+_id?: (0 | 1 );
+name?: (0 | 1 );
+seed?: (0 | 1 );
+};
+road_surface_conditions?: {
+_id?: (0 | 1 );
+name?: (0 | 1 );
+seed?: (0 | 1 );
+};
+attachments?: {
+_id?: (0 | 1 );
+name?: (0 | 1 );
+type?: (0 | 1 );
+size?: (0 | 1 );
+path?: (0 | 1 );
+category?: (0 | 1 );
+sequence?: (0 | 1 );
+};
+};
+};
+
+          
             roadDefectsAnalytics: {
 set: {
 seri?: number;
@@ -134260,6 +134750,262 @@ meter?: (0 | 1 );
 };
 
           
+            reviewUpdate: {
+set: {
+_id: string;
+expectedUpdatedAt: Date;
+patch: {
+occurred_at?: Date;
+location?: {
+type: "Point";
+coordinates: any[];
+};
+gps_coords?: {
+type: "Point";
+coordinates: any[];
+};
+gps_accuracy?: number;
+travel_direction?: string;
+kilometer?: number;
+meter?: number;
+description?: string;
+is_hazard?: boolean;
+needs_repair?: boolean;
+follow_up_required?: boolean;
+temporary_action?: string;
+policeStationId?: string;
+provinceId?: string;
+cityId?: string;
+roadId?: string;
+trafficZoneId?: string;
+cityZoneId?: string;
+positionId?: string;
+incidentSeverityId?: string;
+lightStatusId?: string;
+roadSituationId?: string;
+shoulderStatusId?: string;
+roadDefectsIds?: string[];
+equipmentDamagesIds?: string[];
+airStatusesIds?: string[];
+roadSurfaceConditionsIds?: string[];
+attachmentsIds?: string[];
+};
+};
+get: {
+_id?: (0 | 1 );
+form_definition_id?: (0 | 1 );
+submitted_from?: (0 | 1 );
+form_title?: (0 | 1 );
+form_icon?: (0 | 1 );
+form_version?: (0 | 1 );
+client_report_uuid?: (0 | 1 );
+serial?: (0 | 1 );
+report_id?: (0 | 1 );
+reported_at?: (0 | 1 );
+occurred_at?: (0 | 1 );
+sync_status?: (0 | 1 );
+rejection_reason?: (0 | 1 );
+synced_at?: (0 | 1 );
+review_status?: (0 | 1 );
+review_reason?: (0 | 1 );
+reviewed_at?: (0 | 1 );
+completed_at?: (0 | 1 );
+review_history?: (0 | 1 );
+description?: (0 | 1 );
+is_hazard?: (0 | 1 );
+needs_repair?: (0 | 1 );
+follow_up_required?: (0 | 1 );
+temporary_action?: (0 | 1 );
+form_answers?: (0 | 1 );
+dynamic_answers?: (0 | 1 );
+location?: (0 | 1 );
+gps_coords?: (0 | 1 );
+gps_accuracy?: (0 | 1 );
+travel_direction?: (0 | 1 );
+kilometer?: (0 | 1 );
+meter?: (0 | 1 );
+createdAt?: (0 | 1 );
+updatedAt?: (0 | 1 );
+organization?: {
+_id?: (0 | 1 );
+code?: (0 | 1 );
+name?: (0 | 1 );
+enName?: (0 | 1 );
+description?: (0 | 1 );
+is_active?: (0 | 1 );
+location?: (0 | 1 );
+location_zoom?: (0 | 1 );
+module_flags?: (0 | 1 );
+createdAt?: (0 | 1 );
+updatedAt?: (0 | 1 );
+};
+officer?: {
+_id?: (0 | 1 );
+first_name?: (0 | 1 );
+last_name?: (0 | 1 );
+father_name?: (0 | 1 );
+mobile?: (0 | 1 );
+gender?: (0 | 1 );
+email?: (0 | 1 );
+national_number?: (0 | 1 );
+address?: (0 | 1 );
+level?: (0 | 1 );
+is_verified?: (0 | 1 );
+personnel_code?: (0 | 1 );
+is_active?: (0 | 1 );
+patrol_permissions?: (0 | 1 );
+roles?: (0 | 1 );
+failed_login_attempts?: (0 | 1 );
+locked_until?: (0 | 1 );
+};
+patrol_unit?: {
+_id?: (0 | 1 );
+code?: (0 | 1 );
+name?: (0 | 1 );
+is_active?: (0 | 1 );
+createdAt?: (0 | 1 );
+updatedAt?: (0 | 1 );
+};
+vehicle?: {
+_id?: (0 | 1 );
+plaque_no?: (0 | 1 );
+title?: (0 | 1 );
+is_active?: (0 | 1 );
+createdAt?: (0 | 1 );
+updatedAt?: (0 | 1 );
+};
+police_station?: {
+_id?: (0 | 1 );
+name?: (0 | 1 );
+location?: (0 | 1 );
+area?: (0 | 1 );
+code?: (0 | 1 );
+is_active?: (0 | 1 );
+military_rank?: (0 | 1 );
+createdAt?: (0 | 1 );
+updatedAt?: (0 | 1 );
+};
+province?: {
+_id?: (0 | 1 );
+name?: (0 | 1 );
+english_name?: (0 | 1 );
+population?: (0 | 1 );
+area?: (0 | 1 );
+center_location?: (0 | 1 );
+createdAt?: (0 | 1 );
+updatedAt?: (0 | 1 );
+};
+city?: {
+_id?: (0 | 1 );
+name?: (0 | 1 );
+english_name?: (0 | 1 );
+population?: (0 | 1 );
+area?: (0 | 1 );
+center_location?: (0 | 1 );
+createdAt?: (0 | 1 );
+updatedAt?: (0 | 1 );
+};
+road?: {
+_id?: (0 | 1 );
+name?: (0 | 1 );
+origin?: (0 | 1 );
+destination?: (0 | 1 );
+total_length_meters?: (0 | 1 );
+lanes?: (0 | 1 );
+};
+traffic_zone?: {
+_id?: (0 | 1 );
+name?: (0 | 1 );
+area?: (0 | 1 );
+population?: (0 | 1 );
+createdAt?: (0 | 1 );
+updatedAt?: (0 | 1 );
+};
+city_zone?: {
+_id?: (0 | 1 );
+name?: (0 | 1 );
+area?: (0 | 1 );
+population?: (0 | 1 );
+createdAt?: (0 | 1 );
+updatedAt?: (0 | 1 );
+};
+position?: {
+_id?: (0 | 1 );
+name?: (0 | 1 );
+seed?: (0 | 1 );
+};
+incident_severity?: {
+_id?: (0 | 1 );
+name?: (0 | 1 );
+seed?: (0 | 1 );
+};
+road_defects?: {
+_id?: (0 | 1 );
+name?: (0 | 1 );
+seed?: (0 | 1 );
+};
+equipment_damages?: {
+_id?: (0 | 1 );
+name?: (0 | 1 );
+seed?: (0 | 1 );
+};
+light_status?: {
+_id?: (0 | 1 );
+name?: (0 | 1 );
+seed?: (0 | 1 );
+};
+air_statuses?: {
+_id?: (0 | 1 );
+name?: (0 | 1 );
+seed?: (0 | 1 );
+};
+road_surface_conditions?: {
+_id?: (0 | 1 );
+name?: (0 | 1 );
+seed?: (0 | 1 );
+};
+road_situation?: {
+_id?: (0 | 1 );
+name?: (0 | 1 );
+seed?: (0 | 1 );
+};
+shoulder_status?: {
+_id?: (0 | 1 );
+name?: (0 | 1 );
+seed?: (0 | 1 );
+};
+reviewer?: {
+_id?: (0 | 1 );
+first_name?: (0 | 1 );
+last_name?: (0 | 1 );
+father_name?: (0 | 1 );
+mobile?: (0 | 1 );
+gender?: (0 | 1 );
+email?: (0 | 1 );
+national_number?: (0 | 1 );
+address?: (0 | 1 );
+level?: (0 | 1 );
+is_verified?: (0 | 1 );
+personnel_code?: (0 | 1 );
+is_active?: (0 | 1 );
+patrol_permissions?: (0 | 1 );
+roles?: (0 | 1 );
+failed_login_attempts?: (0 | 1 );
+locked_until?: (0 | 1 );
+};
+attachments?: {
+_id?: (0 | 1 );
+name?: (0 | 1 );
+type?: (0 | 1 );
+size?: (0 | 1 );
+path?: (0 | 1 );
+category?: (0 | 1 );
+sequence?: (0 | 1 );
+};
+};
+};
+
+          
             reviewHistory: {
 set: {
 reportId: string;
@@ -142536,6 +143282,179 @@ meter?: (0 | 1 );
 };
 
           
+            getAdminUsers: {
+set: {
+};
+get: {
+};
+};
+
+          
+            adminSaveUser: {
+set: {
+_id: string;
+first_name: string;
+last_name?: string;
+level: string;
+is_active: boolean;
+};
+get: {
+};
+};
+
+          
+            getAdminLists: {
+set: {
+};
+get: {
+};
+};
+
+          
+            adminSaveListItem: {
+set: {
+list: string;
+_id?: string;
+label: string;
+};
+get: {
+};
+};
+
+          
+            getAdminNumbering: {
+set: {
+};
+get: {
+};
+};
+
+          
+            saveAdminNumbering: {
+set: {
+damage: string;
+crash: string;
+defect: string;
+next: string;
+};
+get: {
+};
+};
+
+          
+            getAdminArchive: {
+set: {
+};
+get: {
+};
+};
+
+          
+            getAdminCaseState: {
+set: {
+_id: string;
+source?: ("accident" | "incident_report" );
+};
+get: {
+};
+};
+
+          
+            archiveReport: {
+set: {
+_id: string;
+source?: ("accident" | "incident_report" );
+reason: string;
+};
+get: {
+};
+};
+
+          
+            restoreReport: {
+set: {
+_id: string;
+source?: ("accident" | "incident_report" );
+reason: string;
+};
+get: {
+};
+};
+
+          
+            suggestReportNumber: {
+set: {
+_id: string;
+source?: ("accident" | "incident_report" );
+};
+get: {
+};
+};
+
+          
+            renumberReport: {
+set: {
+_id: string;
+source?: ("accident" | "incident_report" );
+number: string;
+reason: string;
+};
+get: {
+};
+};
+
+          
+            getAdminAudit: {
+set: {
+reportId?: string;
+source?: ("accident" | "incident_report" );
+};
+get: {
+};
+};
+
+          
+            annotateAdminAudit: {
+set: {
+eventId: string;
+note: string;
+reportId?: string;
+source?: ("accident" | "incident_report" );
+targetAction?: string;
+};
+get: {
+};
+};
+
+          
+            getOversightAnalysis: {
+set: {
+organizationId?: string;
+analysis: ("holiday" | "hour" | "collision" | "severity" | "count" | "fatal" | "night" | "impact" );
+period?: ("month" | "year" );
+impact?: string;
+dateFrom?: string;
+dateTo?: string;
+sendFrom?: string;
+sendTo?: string;
+number?: string;
+type?: ("damage" | "crash" );
+status?: ("approved" | "completed" );
+severity?: string;
+collision?: string;
+officerIds?: string[];
+travelDirection?: ("WEST" | "EAST" );
+lighting?: string;
+weather?: string;
+vehicle?: string;
+cargo?: string;
+holidays?: string[];
+};
+get: {
+};
+};
+
+          
             getOversightList: {
 set: {
 organizationId?: string;
@@ -142548,8 +143467,22 @@ officerIds?: string[];
 appVersions?: string[];
 unlinkedOnly?: boolean;
 search?: string;
+number?: string;
+accidentTypes?: string[];
+collisionTypes?: string[];
+travelDirection?: ("WEST" | "EAST" );
+sendFrom?: string;
+sendTo?: string;
+geometry?: {
+type: "Polygon";
+coordinates: any[];
+};
 page?: number;
 limit?: number;
+sort?: ("newest" | "queue" );
+includeMap?: boolean;
+scopeReviewStatus?: ("submitted" | "under_review" | "returned" | "approved" | "completed" )[];
+scopeGroupKeys?: string[];
 };
 get: {
 };
@@ -142568,6 +143501,16 @@ officerIds?: string[];
 appVersions?: string[];
 unlinkedOnly?: boolean;
 search?: string;
+number?: string;
+accidentTypes?: string[];
+collisionTypes?: string[];
+travelDirection?: ("WEST" | "EAST" );
+sendFrom?: string;
+sendTo?: string;
+geometry?: {
+type: "Polygon";
+coordinates: any[];
+};
 thresholdHours?: number;
 };
 get: {

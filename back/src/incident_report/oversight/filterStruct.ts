@@ -1,4 +1,12 @@
-import { array, boolean, objectIdValidation, optional, string } from "@deps";
+import {
+	array,
+	boolean,
+	enums,
+	objectIdValidation,
+	optional,
+	string,
+} from "@deps";
+import { geoJSONStruct } from "@model";
 import {
 	incident_report_review_status_emums,
 	incident_report_sync_status_emums,
@@ -30,4 +38,11 @@ export const oversightFilterStruct = () => ({
 	appVersions: optional(array(string())),
 	unlinkedOnly: optional(boolean()),
 	search: optional(string()),
+	number: optional(string()),
+	accidentTypes: optional(array(string())),
+	collisionTypes: optional(array(string())),
+	travelDirection: optional(enums(["WEST", "EAST"])),
+	sendFrom: optional(string()),
+	sendTo: optional(string()),
+	geometry: optional(geoJSONStruct("Polygon")),
 });

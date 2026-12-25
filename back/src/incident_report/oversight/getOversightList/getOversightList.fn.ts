@@ -1,8 +1,17 @@
 import { type ActFn } from "@deps";
 import { coreApp } from "../../../../mod.ts";
 import { type MyContext } from "@lib";
+import { archivedReportIds, withArchivedExclusion } from "../admin/store.ts";
 import { resolveOversightScope } from "../filters.ts";
-import { buildOversightPipeline } from "../pipeline.ts";
+import { prepareOversightFilters } from "../filterValues.ts";
+import {
+	buildOversightPipeline,
+	mapPointsPipeline,
+	type OversightFilters,
+	type OversightRowFilters,
+	scopeCountPipeline,
+	statusCountsPipeline,
+} from "../pipeline.ts";
 
 /**
  * One list of everything an organization filed from the patrol app: accidents and
@@ -26,39 +35,91 @@ export const getOversightListFn: ActFn = async (body) => {
 		Math.max(1, Math.floor(Number(set.limit ?? 25))),
 	);
 
-	const scope = await resolveOversightScope(
-		user as never,
-		typeof set.organizationId === "string" ? set.organizationId : undefined,
+	const scope = withArchivedExclusion(
+		await resolveOversightScope(
+			user as never,
+			typeof set.organizationId === "string" ? set.organizationId : undefined,
+		),
+		await archivedReportIds(),
 	);
 
-	const pipeline = buildOversightPipeline({
-		scope,
-		filters: {
-			page,
-			limit,
-			dateFrom: set.dateFrom as string | undefined,
-			dateTo: set.dateTo as string | undefined,
-			groupKeys: set.groupKeys as string[] | undefined,
-			syncStatus: set.syncStatus as string[] | undefined,
-			reviewStatus: set.reviewStatus as string[] | undefined,
-			officerIds: set.officerIds as string[] | undefined,
-			appVersions: set.appVersions as string[] | undefined,
-			unlinkedOnly: set.unlinkedOnly as boolean | undefined,
-			search: set.search as string | undefined,
-		},
-	});
+	const rowFilters = prepareOversightFilters(set);
+	const filters: OversightFilters = {
+		...rowFilters,
+		page,
+		limit,
+		sort: set.sort === "queue" ? "queue" : "newest",
+	};
+	const includeMap = set.includeMap === true;
+	const scopeReviewStatus = Array.isArray(set.scopeReviewStatus)
+		? (set.scopeReviewStatus as unknown[]).filter(
+			(value): value is string => typeof value === "string",
+		)
+		: undefined;
+	const scopeGroupKeys = Array.isArray(set.scopeGroupKeys)
+		? (set.scopeGroupKeys as unknown[]).filter(
+			(value): value is string => typeof value === "string",
+		)
+		: undefined;
+	const scopeFilters: OversightRowFilters | null =
+		includeMap && scopeReviewStatus?.length
+			? {
+				reviewStatus: scopeReviewStatus,
+				...(scopeGroupKeys?.length
+					? { groupKeys: scopeGroupKeys }
+					: {}),
+			}
+			: null;
 
-	const [result] = await coreApp.odm.getCollection("incident_report")
-		.aggregate(pipeline)
-		.toArray();
+	const collection = coreApp.odm.getCollection("incident_report");
+	const [
+		resultRows,
+		countRows,
+		pointRows,
+		scopeCountRows,
+	] = await Promise.all([
+		collection.aggregate(buildOversightPipeline({ scope, filters }))
+			.toArray(),
+		collection.aggregate(statusCountsPipeline(scope, rowFilters))
+			.toArray(),
+		includeMap
+			? collection.aggregate(mapPointsPipeline(scope, rowFilters))
+				.toArray()
+			: Promise.resolve([]),
+		scopeFilters
+			? collection.aggregate(scopeCountPipeline(scope, scopeFilters))
+				.toArray()
+			: Promise.resolve([]),
+	]);
 
+	const [result] = resultRows;
 	const facet = (result ?? { rows: [], total: [] }) as {
 		rows?: Array<Record<string, unknown>>;
 		total?: Array<{ n: number }>;
 	};
 
-	return {
+	const statusCounts: Record<string, number> = {};
+	for (const row of countRows as Array<{ _id?: unknown; n?: number }>) {
+		const key = typeof row._id === "string" ? row._id : "submitted";
+		statusCounts[key] = (statusCounts[key] ?? 0) + (row.n ?? 0);
+	}
+
+	const total = facet.total?.[0]?.n ?? 0;
+	const base = {
 		rows: facet.rows ?? [],
-		total: facet.total?.[0]?.n ?? 0,
+		total,
+		statusCounts,
+	};
+	if (!includeMap) return base;
+
+	const scopeTotal = scopeFilters
+		? ((scopeCountRows as Array<{ n?: number }>)[0]?.n ?? 0)
+		: total;
+	return {
+		...base,
+		map: {
+			scopeTotal,
+			points: pointRows as Array<Record<string, unknown>>,
+		},
 	};
 };

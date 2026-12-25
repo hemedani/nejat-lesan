@@ -1,5 +1,6 @@
 import { type Document, ObjectId } from "@deps";
 import moment from "npm:jalali-moment";
+import type { OversightGeometry } from "./filterValues.ts";
 
 /**
  * The filters that decide *which* rows, as opposed to how many of them come
@@ -17,12 +18,23 @@ export type OversightRowFilters = {
 	appVersions?: string[];
 	unlinkedOnly?: boolean;
 	search?: string;
+	numberTokens?: string[];
+	accidentTypes?: string[];
+	collisionTypes?: string[];
+	travelDirection?: "WEST" | "EAST";
+	sendFrom?: string;
+	sendTo?: string;
+	geometry?: OversightGeometry;
 };
+
+/** Ordering of the list: newest first, or the review queue order. */
+export type OversightSort = "newest" | "queue";
 
 /** The filters the oversight console can combine. */
 export type OversightFilters = OversightRowFilters & {
 	page: number;
 	limit: number;
+	sort?: OversightSort;
 };
 
 /** The synthetic key the accident branch carries, matching the console's grouping. */
@@ -37,6 +49,8 @@ export const ROW_PROJECTION: Document = {
 	report_id: 1,
 	source: 1,
 	sort_at: 1,
+	occurred_at: 1,
+	reported_at: 1,
 	group_key: 1,
 	group_title: 1,
 	group_icon: 1,
@@ -64,6 +78,9 @@ export const ROW_PROJECTION: Document = {
 	"form_definition_id": 1,
 	"type._id": 1,
 	"type.name": 1,
+	"collision_type._id": 1,
+	"collision_type.name": 1,
+	travel_direction: 1,
 	"incident_severity._id": 1,
 	"incident_severity.name": 1,
 };
@@ -113,6 +130,8 @@ const REPORT_SHAPE: Document = {
 	sort_at: {
 		$ifNull: ["$occurred_at", { $ifNull: ["$reported_at", "$createdAt"] }],
 	},
+	occurred_at: "$occurred_at",
+	reported_at: { $ifNull: ["$reported_at", "$createdAt"] },
 	source: "incident_report",
 	// A report always has a form, but `$toString` on a missing value errors, so the
 	// conditional keeps a hand-inserted legacy row from failing the whole pipeline.
@@ -129,6 +148,8 @@ const REPORT_SHAPE: Document = {
 
 const ACCIDENT_SHAPE: Document = {
 	sort_at: { $ifNull: ["$date_of_accident", "$createdAt"] },
+	occurred_at: "$date_of_accident",
+	reported_at: { $ifNull: ["$reported_at", "$createdAt"] },
 	source: "accident",
 	group_key: ACCIDENT_GROUP_KEY,
 	group_title: "تصادف",
@@ -161,7 +182,99 @@ const branchMatches = (filters: OversightRowFilters) => {
 		}
 	}
 
+	// Accident type and collision live only on the accident collection, so the
+	// report branch is closed rather than left matching every report.
+	const accidentOnlyClauses: Document[] = [];
+	if (filters.accidentTypes?.length) {
+		accidentOnlyClauses.push({
+			$in: [
+				{
+					$trim: {
+						input: {
+							$replaceAll: {
+								input: { $ifNull: ["$type.name", ""] },
+								find: " در صحنه",
+								replacement: "",
+							},
+						},
+					},
+				},
+				filters.accidentTypes,
+			],
+		});
+	}
+	if (filters.collisionTypes?.length) {
+		accidentOnlyClauses.push({
+			$in: [
+				{
+					$trim: {
+						input: { $ifNull: ["$collision_type.name", ""] },
+					},
+				},
+				filters.collisionTypes,
+			],
+		});
+	}
+	if (accidentOnlyClauses.length) {
+		reportMatch["form_definition_id"] = { $in: [] as ObjectId[] };
+		accidentMatch.$expr = accidentOnlyClauses.length === 1
+			? accidentOnlyClauses[0]
+			: { $and: accidentOnlyClauses };
+	}
+
 	return { reportMatch, accidentMatch };
+};
+
+const tolerantDirection = (value: string): string =>
+	value.split(/\s+/).filter(Boolean).map((word) =>
+		escapeRegex(word)
+			.replace(/[یي]/g, "[یي]")
+			.replace(/[کك]/g, "[کك]")
+	).join("\\s*");
+
+/**
+ * Regex for a canonical freeway direction. Stored values are free text:
+ * mobile writes `origin - destination`, QA snapshots write `A به B`.
+ * The pair is fixed to the two ends of the patrol freeway; the separator
+ * accepts the spellings already present in stored rows.
+ */
+export const directionPattern = (direction: "WEST" | "EAST"): string => {
+	const [from, to] = direction === "WEST"
+		? ["اهواز", "بندر امام"]
+		: ["بندر امام", "اهواز"];
+	return `${tolerantDirection(from)}\\s*(?:به|تا|-|–|—)\\s*${
+		tolerantDirection(to)
+	}`;
+};
+
+const PERSIAN_DIGITS = "۰۱۲۳۴۵۶۷۸۹";
+const ARABIC_DIGITS = "٠١٢٣٤٥٦٧٨٩";
+
+const normalizeNumberExpression = (): Document => {
+	let value: Document = {
+		$toString: { $ifNull: ["$report_id", { $ifNull: ["$serial", ""] }] },
+	};
+	for (let digit = 0; digit < 10; digit++) {
+		for (const alphabet of [PERSIAN_DIGITS, ARABIC_DIGITS]) {
+			value = {
+				$replaceAll: {
+					input: value,
+					find: alphabet[digit],
+					replacement: String(digit),
+				},
+			};
+		}
+	}
+	for (const [find, replacement] of [["ي", "ی"], ["ك", "ک"], ["\u200c", " "]]) {
+		value = { $replaceAll: { input: value, find, replacement } };
+	}
+	return { $trim: { input: { $toLower: value } } };
+};
+
+const normalizeNumberStage: Document = {
+	$addFields: {
+		report_number_norm: normalizeNumberExpression(),
+	},
 };
 
 /**
@@ -197,12 +310,17 @@ const unionPrelude = (
  * `{}` when neither bound is given, so a caller can test for emptiness instead
  * of merging an empty object into its query.
  */
-const sortAtRange = (dateFrom?: string, dateTo?: string): Document => {
+const localDayRange = (from?: string, to?: string): Document => {
 	const range: Document = {};
-	if (dateFrom) range.$gte = moment(dateFrom).startOf("day").toDate();
+	if (from) range.$gte = moment(from).startOf("day").toDate();
 	// A bare `new Date(dateTo)` is midnight, which would silently exclude every
 	// report later that same day.
-	if (dateTo) range.$lte = moment(dateTo).endOf("day").toDate();
+	if (to) range.$lte = moment(to).endOf("day").toDate();
+	return range;
+};
+
+const sortAtRange = (dateFrom?: string, dateTo?: string): Document => {
+	const range = localDayRange(dateFrom, dateTo);
 	return Object.keys(range).length ? { sort_at: range } : {};
 };
 
@@ -213,9 +331,6 @@ const sharedMatch = (filters: OversightRowFilters): Document => {
 	if (filters.syncStatus?.length) {
 		match["sync_status"] = { $in: filters.syncStatus };
 	}
-	if (filters.reviewStatus?.length) {
-		match["review_status"] = { $in: filters.reviewStatus };
-	}
 	if (filters.officerIds?.length) {
 		match["officer._id"] = { $in: ids(filters.officerIds) };
 	}
@@ -225,6 +340,24 @@ const sharedMatch = (filters: OversightRowFilters): Document => {
 
 	if (filters.dateFrom || filters.dateTo) {
 		Object.assign(match, sortAtRange(filters.dateFrom, filters.dateTo));
+	}
+	if (filters.sendFrom || filters.sendTo) {
+		match["reported_at"] = localDayRange(filters.sendFrom, filters.sendTo);
+	}
+	if (filters.geometry) {
+		match["location"] = { $geoWithin: { $geometry: filters.geometry } };
+	}
+	if (filters.numberTokens?.length) {
+		const expressions = filters.numberTokens.map((token) => ({
+			$regexMatch: {
+				input: "$report_number_norm",
+				regex: escapeRegex(token),
+				options: "i",
+			},
+		}));
+		match.$expr = expressions.length === 1
+			? expressions[0]
+			: { $and: expressions };
 	}
 
 	// Both of these want a `$or`, and one object cannot hold two keys of the same
@@ -253,6 +386,40 @@ const sharedMatch = (filters: OversightRowFilters): Document => {
 		]);
 	}
 
+	if (filters.travelDirection) {
+		const pattern = directionPattern(filters.travelDirection);
+		orGroups.push([
+			{
+				travel_direction: { $regex: pattern, $options: "i" },
+			},
+			{
+				dynamic_answers: {
+					$elemMatch: {
+						question_key: { $regex: "(^|\\.)direction$" },
+						$or: [
+							{ value: { $regex: pattern, $options: "i" } },
+							{ answer_name: { $regex: pattern, $options: "i" } },
+						],
+					},
+				},
+			},
+		]);
+	}
+
+	if (filters.reviewStatus?.length) {
+		if (filters.reviewStatus.includes("submitted")) {
+			// Legacy rows written before review_status existed are submitted rows
+			// too — the console already labels a missing status as «ثبت‌شده».
+			orGroups.push([
+				{ review_status: { $in: filters.reviewStatus } },
+				{ review_status: { $exists: false } },
+				{ review_status: null },
+			]);
+		} else {
+			match["review_status"] = { $in: filters.reviewStatus };
+		}
+	}
+
 	if (orGroups.length === 1) match.$or = orGroups[0];
 	else if (orGroups.length > 1) {
 		match.$and = orGroups.map((group) => ({ $or: group }));
@@ -279,6 +446,7 @@ export const oversightMatchStages = (
 
 	return [
 		...unionPrelude(reportMatch, accidentMatch),
+		...(filters.numberTokens?.length ? [normalizeNumberStage] : []),
 		// `$and`, never a merge: both the scope and `sharedMatch` may carry their
 		// own `$or`, and one object cannot hold two keys of the same name.
 		{ $match: { $and: [scope, sharedMatch(filters)] } },
@@ -302,18 +470,145 @@ export const buildOversightPipeline = ({
 	// Floored here as well as in the act: `$skip` takes an integer, and a
 	// fractional one is a server error rather than a page.
 	const skip = Math.max(0, Math.floor((filters.page - 1) * filters.limit));
+	const queueSort = filters.sort === "queue";
 
 	return [
 		...oversightMatchStages(scope, filters),
 		{
 			$facet: {
 				rows: [
-					{ $sort: { sort_at: -1, _id: -1 } },
+					...(queueSort ? [queueOrderStage] : []),
+					{
+						$sort: queueSort
+							? { queue_order: 1, _id: -1 }
+							: { sort_at: -1, _id: -1 },
+					},
 					{ $skip: skip },
 					{ $limit: filters.limit },
 					{ $project: ROW_PROJECTION },
 				],
 				total: [{ $count: "n" }],
+			},
+		},
+	];
+};
+
+const QUEUE_WAITING_STATUSES = ["submitted", "under_review", "returned"];
+
+/**
+ * Queue order: rows still waiting on the reviewer come first, oldest submission
+ * first so the longest-waiting case is worked next; finished rows follow, newest
+ * first. Rows without a status are waiting — they are submitted legacy rows.
+ *
+ * The key stays a scalar so ascending `$sort` can order both bands: waiting
+ * rows use the epoch itself (oldest first), finished rows use a base above any
+ * submission date minus the epoch (newest first), which places every finished
+ * row after every waiting row.
+ */
+const QUEUE_DONE_BASE = 9_000_000_000_000_000;
+
+const queueOrderStage: Document = {
+	$addFields: {
+		queue_order: {
+			$cond: [
+				{
+					$in: [
+						{ $ifNull: ["$review_status", "submitted"] },
+						QUEUE_WAITING_STATUSES,
+					],
+				},
+				{ $toLong: { $ifNull: ["$reported_at", "$createdAt"] } },
+				{
+					$subtract: [
+						QUEUE_DONE_BASE,
+						{
+							$toLong: {
+								$ifNull: ["$reported_at", "$createdAt"],
+							},
+						},
+					],
+				},
+			],
+		},
+	},
+};
+
+/** What a map point needs: enough to draw, select and tone it without a join. */
+export const MAP_POINT_PROJECTION: Document = {
+	_id: 1,
+	source: 1,
+	report_id: 1,
+	serial: 1,
+	group_key: 1,
+	group_title: 1,
+	group_icon: 1,
+	location: 1,
+	review_status: 1,
+	sync_status: 1,
+	"type._id": 1,
+	"type.name": 1,
+	has_facility_damage: {
+		$cond: [
+			{ $eq: ["$source", "accident"] },
+			{
+				$gt: [
+					{
+						$size: {
+							$ifNull: ["$facility_damage_dtos", []],
+						},
+					},
+					0,
+				],
+			},
+			false,
+		],
+	},
+};
+
+/**
+ * Located, non-sync-rejected points for the same population the list is
+ * filtering. Reuses `oversightMatchStages` so geometry, dates and status can
+ * never disagree between the table and the map.
+ */
+export const mapPointsPipeline = (
+	scope: Document,
+	filters: OversightRowFilters,
+): Document[] => [
+	...oversightMatchStages(scope, filters),
+	{
+		$match: {
+			sync_status: { $ne: "rejected" },
+			"location.coordinates.0": { $exists: true },
+		},
+	},
+	{ $sort: { sort_at: -1, _id: -1 } },
+	{ $project: MAP_POINT_PROJECTION },
+];
+
+/** Count of the unfiltered mode scope behind «کل گزارش‌ها». */
+export const scopeCountPipeline = (
+	scope: Document,
+	filters: OversightRowFilters,
+): Document[] => [...oversightMatchStages(scope, filters), { $count: "n" }];
+
+/**
+ * Counts per review status for the same population the list is filtering, but
+ * ignoring the selected status — a tab must keep showing how many rows sit in
+ * the other tabs while one is selected.
+ */
+export const statusCountsPipeline = (
+	scope: Document,
+	filters: OversightRowFilters,
+): Document[] => {
+	const withoutStatus: OversightRowFilters = { ...filters };
+	delete withoutStatus.reviewStatus;
+
+	return [
+		...oversightMatchStages(scope, withoutStatus),
+		{
+			$group: {
+				_id: { $ifNull: ["$review_status", "submitted"] },
+				n: { $sum: 1 },
 			},
 		},
 	];

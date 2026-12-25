@@ -2,6 +2,8 @@ import { type ActFn, ObjectId } from "@deps";
 import { accident, coreApp } from "../../../mod.ts";
 import { getOrgReportBase } from "../reportScope.ts";
 import type { MyContext } from "@lib";
+import { isAdminLevel } from "../../shared/reviewAdminPolicy.ts";
+import { isReportArchived } from "../../incident_report/oversight/admin/store.ts";
 
 /**
  * Read one accident, scoped to what the caller may see.
@@ -26,6 +28,16 @@ export const getFn: ActFn = async (body) => {
 		get,
 	} = body.details;
 	const { user } = coreApp.contextFns.getContextModel() as MyContext;
+
+	// An archived report stays retrievable for the superadmin (archive tab
+	// «مشاهده»), and is invisible to every other viewer exactly like an
+	// out-of-scope row.
+	if (
+		!isAdminLevel(user.level) &&
+		await isReportArchived("accident", String(_id))
+	) {
+		return [];
+	}
 
 	return await accident
 		.aggregation({

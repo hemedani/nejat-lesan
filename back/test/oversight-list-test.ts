@@ -14,11 +14,82 @@ import {
 } from "https://deno.land/std@0.208.0/testing/asserts.ts";
 import { type Document, ObjectId } from "@deps";
 import moment from "npm:jalali-moment";
-import { buildOversightPipeline } from "../src/incident_report/oversight/pipeline.ts";
+import {
+	buildOversightPipeline,
+	directionPattern,
+	MAP_POINT_PROJECTION,
+	mapPointsPipeline,
+	ROW_PROJECTION,
+	scopeCountPipeline,
+	statusCountsPipeline,
+} from "../src/incident_report/oversight/pipeline.ts";
+import {
+	assertValidGeometryFilter,
+	normalizeAccidentType,
+	normalizeNumberTokens,
+	normalizeReportNumber,
+	prepareOversightFilters,
+} from "../src/incident_report/oversight/filterValues.ts";
 
 const RUN = `${Date.now()}_${Math.floor(Math.random() * 1_000_000)}`;
 const SCOPE = { "officer.level": "Patrol" };
 const NO_FILTERS = { page: 1, limit: 25 };
+
+Deno.test("filter value normalisers and geometry validation", () => {
+	assertEquals(normalizeReportNumber("۱۲٣ ي ك\u200cABC"), "123 ی ک abc");
+	assertEquals(normalizeNumberTokens("  REP-۱۲  ي "), ["rep-12", "ی"]);
+	assertEquals(normalizeAccidentType(" فوتی در صحنه "), "فوتی");
+	assertEquals(normalizeAccidentType("فوتی"), "فوتی");
+
+	const square = {
+		type: "Polygon",
+		coordinates: [[[51, 35], [52, 35], [52, 36], [51, 36], [51, 35]]],
+	};
+	assertValidGeometryFilter(square);
+	for (
+		const bad of [
+			{ type: "Polygon", coordinates: [[[51, 35], [52, 35], [52, 36]]] },
+			{
+				type: "Polygon",
+				coordinates: [[[51, 35], [52, 35], [52, 36], [51, 36]]],
+			},
+			{
+				type: "Polygon",
+				coordinates: [[[181, 35], [52, 35], [52, 36], [181, 35]]],
+			},
+			{
+				type: "Polygon",
+				coordinates: [[[51, 91], [52, 35], [52, 36], [51, 91]]],
+			},
+		]
+	) {
+		let message = "";
+		try {
+			assertValidGeometryFilter(bad);
+		} catch (error) {
+			message = (error as Error).message;
+		}
+		assertEquals(message, "محدوده انتخابی معتبر نیست.");
+	}
+
+	const prepared = prepareOversightFilters({
+		number: "۱۲-ي",
+		accidentTypes: ["فوتی در صحنه"],
+		collisionTypes: [" رگباری "],
+		travelDirection: "WEST",
+		sendFrom: "2026-10-01",
+		sendTo: "2026-10-02",
+		geometry: square,
+		includeMap: true,
+		scopeReviewStatus: ["approved"],
+	});
+	assertEquals(prepared.numberTokens, ["12-ی"]);
+	assertEquals(prepared.accidentTypes, ["فوتی"]);
+	assertEquals(prepared.collisionTypes, ["رگباری"]);
+	assertEquals(prepared.travelDirection, "WEST");
+	assertEquals(prepared.geometry, square);
+	assert(!("includeMap" in prepared), "list-only keys never enter row filters");
+});
 
 const findStage = (pipeline: Document[], operator: string) =>
 	pipeline.find((stage) => operator in stage) as
@@ -457,6 +528,368 @@ Deno.test("rows are projected down, so a full officer document is not returned",
 	);
 	assert(!("officer" in project.$project), "not the whole officer relation");
 });
+
+const rowsFacet = (pipeline: Document[]) => {
+	const facet = findStage(pipeline, "$facet") as {
+		$facet: { rows: Document[]; total: Document[] };
+	};
+	return facet.$facet.rows;
+};
+
+const queueOrderStage = (pipeline: Document[]) =>
+	rowsFacet(pipeline).find(
+		(stage) =>
+			"$addFields" in stage &&
+			"queue_order" in (stage.$addFields as Document),
+	) as { $addFields: { queue_order: Document } } | undefined;
+
+Deno.test("queue sort orders waiting rows oldest-first and non-waiting newest-first", () => {
+	const pipeline = buildOversightPipeline({
+		scope: SCOPE,
+		filters: { ...NO_FILTERS, sort: "queue" },
+	});
+	const stage = queueOrderStage(pipeline);
+	assertExists(stage, "queue sort computes queue_order before sorting");
+
+	const [condition, waitingBranch, doneBranch] =
+		stage!.$addFields.queue_order.$cond as Document[];
+	assertEquals(
+		condition,
+		{
+			$in: [
+				{ $ifNull: ["$review_status", "submitted"] },
+				["submitted", "under_review", "returned"],
+			],
+		},
+		"missing review_status counts as submitted and the waiting set is exact",
+	);
+	const epoch = { $toLong: { $ifNull: ["$reported_at", "$createdAt"] } };
+	assertEquals(
+		waitingBranch,
+		epoch,
+		"waiting rows lead and sort on ascending submission time",
+	);
+	assertEquals(
+		doneBranch,
+		{ $subtract: [9_000_000_000_000_000, epoch] },
+		"non-waiting rows follow and sort on descending submission time",
+	);
+	const sortStage = rowsFacet(pipeline).find((s) => "$sort" in s) as {
+		$sort: Document;
+	};
+	assertEquals(sortStage.$sort, { queue_order: 1, _id: -1 });
+});
+
+Deno.test("default and newest sort keep the existing sort_at order", () => {
+	for (const sort of [undefined, "newest"] as const) {
+		const pipeline = buildOversightPipeline({
+			scope: SCOPE,
+			filters: { ...NO_FILTERS, ...(sort ? { sort } : {}) },
+		});
+		const sortStage = rowsFacet(pipeline).find((s) => "$sort" in s) as {
+			$sort: Document;
+		};
+		assertEquals(sortStage.$sort, { sort_at: -1, _id: -1 });
+		assertEquals(queueOrderStage(pipeline), undefined);
+	}
+});
+
+Deno.test("row shapes normalize occurrence and submission timestamps", () => {
+	const pipeline = buildOversightPipeline({
+		scope: SCOPE,
+		filters: NO_FILTERS,
+	});
+	const outer = pipeline.find((stage) => "$addFields" in stage) as {
+		$addFields: Document;
+	};
+	const accidentStage = findUnionWith(pipeline).pipeline.find((stage) =>
+		"$addFields" in stage
+	) as { $addFields: Document };
+	const submission = { $ifNull: ["$reported_at", "$createdAt"] };
+
+	assertEquals(outer.$addFields.occurred_at, "$occurred_at");
+	assertEquals(
+		accidentStage.$addFields.occurred_at,
+		"$date_of_accident",
+		"an accident's occurrence is its accident date",
+	);
+	assertEquals(outer.$addFields.reported_at, submission);
+	assertEquals(accidentStage.$addFields.reported_at, submission);
+	assertEquals(ROW_PROJECTION.occurred_at, 1);
+	assertEquals(ROW_PROJECTION.reported_at, 1);
+});
+
+Deno.test("submitted filter includes rows whose review_status is missing or null", () => {
+	const submitted = buildOversightPipeline({
+		scope: SCOPE,
+		filters: { ...NO_FILTERS, reviewStatus: ["submitted"] },
+	});
+	const sharedSubmitted = findCombinedMatch(submitted)!.$match.$and[1] as Document;
+	const clauses = (sharedSubmitted.$or ?? []) as Document[];
+	assert(
+		clauses.some((clause) =>
+			JSON.stringify(clause.review_status) ===
+				JSON.stringify({ $in: ["submitted"] })
+		),
+		"submitted rows are matched",
+	);
+	assert(
+		clauses.some((clause) =>
+			clause.review_status !== null &&
+			typeof clause.review_status === "object" &&
+			(clause.review_status as Document).$exists === false
+		),
+		"missing review_status is included",
+	);
+	assert(
+		clauses.some((clause) => clause.review_status === null),
+		"null review_status is included",
+	);
+
+	const returned = buildOversightPipeline({
+		scope: SCOPE,
+		filters: { ...NO_FILTERS, reviewStatus: ["returned"] },
+	});
+	const sharedReturned = findCombinedMatch(returned)!.$match.$and[1] as Document;
+	assertEquals(sharedReturned.review_status, { $in: ["returned"] });
+	assertEquals(sharedReturned.$or, undefined);
+});
+
+Deno.test("status counts use the list match minus the selected status", () => {
+	const filters = {
+		...NO_FILTERS,
+		reviewStatus: ["returned"],
+		search: "x",
+		dateFrom: "2026-09-01",
+	};
+	const list = buildOversightPipeline({ scope: SCOPE, filters });
+	const counts = statusCountsPipeline(SCOPE, filters);
+	const listMatch = findCombinedMatch(list)!;
+	const countsMatch = findCombinedMatch(counts)!;
+	const listShared = listMatch.$match.$and[1] as Document;
+	const countsShared = countsMatch.$match.$and[1] as Document;
+
+	assertEquals(listShared.review_status, { $in: ["returned"] });
+	assert(!("review_status" in countsShared), "selected status is removed");
+	const listWithoutStatus = { ...listShared };
+	delete listWithoutStatus.review_status;
+	assertEquals(
+		countsShared,
+		listWithoutStatus,
+		"every other list filter survives in the count query",
+	);
+	assertEquals(countsMatch.$match.$and[0], listMatch.$match.$and[0]);
+
+	const group = findStage(counts, "$group") as { $group: Document };
+	assertEquals(group.$group, {
+		_id: { $ifNull: ["$review_status", "submitted"] },
+		n: { $sum: 1 },
+	});
+});
+const sharedMatchFor = (pipeline: Document[]): Document => {
+	const combined = pipeline.find(
+		(stage) =>
+			"$match" in stage &&
+			Boolean((stage as { $match: Document }).$match?.$and),
+	) as { $match: { $and: Document[] } };
+	return combined.$match.$and[1];
+};
+
+Deno.test("direction pattern and shared match cover both road pair and QA answer", () => {
+	const west = new RegExp(directionPattern("WEST"), "i");
+	assert(west.test("اهواز - بندر امام"), "mobile road pair");
+	assert(west.test("اهواز به بندر امام"), "QA answer");
+	assert(!west.test("بندر امام به اهواز"), "reverse pair rejected");
+	const east = new RegExp(directionPattern("EAST"), "i");
+	assert(east.test("بندر امام به اهواز"));
+	assert(!east.test("اهواز - بندر امام"));
+
+	const shared = sharedMatchFor(
+		buildOversightPipeline({
+			scope: SCOPE,
+			filters: { ...NO_FILTERS, travelDirection: "WEST" },
+		}),
+	);
+	const or = shared.$or as Document[];
+	const travel = or.find((clause) => clause.travel_direction) as Document;
+	assert(travel, "travel_direction clause");
+	assert(typeof (travel.travel_direction as Document).$regex === "string");
+	const dynamic = or.find((clause) => clause.dynamic_answers) as Document;
+	const elem = (dynamic.dynamic_answers as Document).$elemMatch as Document;
+	assertEquals(
+		(elem.question_key as Document).$regex,
+		"(^|\\.)direction$",
+	);
+	assert(Array.isArray(elem.$or), "value and answer_name alternatives");
+});
+
+Deno.test("accident type and collision filters close the report branch", () => {
+	const typePipeline = buildOversightPipeline({
+		scope: SCOPE,
+		filters: { ...NO_FILTERS, accidentTypes: ["فوتی"] },
+	});
+	const reportStage = typePipeline[0] as { $match: Document };
+	assertEquals(
+		(reportStage.$match as { form_definition_id: Document })
+			.form_definition_id,
+		{ $in: [] },
+	);
+	const accidentMatch = findUnionWith(typePipeline).pipeline[0] as {
+		$match: Document;
+	};
+	const typeExpr = JSON.stringify(accidentMatch.$match.$expr);
+	assert(typeExpr.includes(" در صحنه"), "stored suffix normalised");
+	assert(typeExpr.includes("$type.name"), "type name field matched");
+
+	const collisionPipeline = buildOversightPipeline({
+		scope: SCOPE,
+		filters: { ...NO_FILTERS, collisionTypes: ["رگباری"] },
+	});
+	const collisionReport = collisionPipeline[0] as { $match: Document };
+	assertEquals(
+		(collisionReport.$match as { form_definition_id: Document })
+			.form_definition_id,
+		{ $in: [] },
+	);
+	const collisionMatch = findUnionWith(collisionPipeline)
+		.pipeline[0] as { $match: Document };
+	const collisionExpr = JSON.stringify(collisionMatch.$match.$expr);
+	assert(collisionExpr.includes("collision_type.name"));
+	assert(collisionExpr.includes("$trim"));
+});
+
+Deno.test("number tokens normalise on the row and AND each token", () => {
+	const pipeline = buildOversightPipeline({
+		scope: SCOPE,
+		filters: { ...NO_FILTERS, numberTokens: ["12", "ی"] },
+	});
+	const addIndex = pipeline.findIndex(
+		(stage) =>
+			"$addFields" in stage &&
+			Boolean(
+				(stage as { $addFields: Document }).$addFields
+					.report_number_norm,
+			),
+	);
+	const combinedIndex = pipeline.findIndex(
+		(stage) =>
+			"$match" in stage &&
+			Boolean((stage as { $match: Document }).$match?.$and),
+	);
+	assert(addIndex >= 0, "normalisation stage exists");
+	assert(addIndex < combinedIndex, "runs before the shared match");
+	const normalisation = JSON.stringify(
+		(pipeline[addIndex] as { $addFields: Document }).$addFields,
+	);
+	assert(normalisation.includes("$replaceAll"));
+	for (const digit of "۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩") {
+		assert(normalisation.includes(digit), `digit ${digit} is translated`);
+	}
+	assert(normalisation.includes("$trim"));
+	const shared = sharedMatchFor(pipeline);
+	const expr = JSON.stringify(shared.$expr);
+	assertEquals(expr.match(/\$regexMatch/g)?.length, 2, "one per token");
+	assert(expr.includes("$report_number_norm"));
+});
+
+Deno.test("number token regex input is escaped literally", () => {
+	const pipeline = buildOversightPipeline({
+		scope: SCOPE,
+		filters: { ...NO_FILTERS, numberTokens: ["a.b"] },
+	});
+	const expr = sharedMatchFor(pipeline).$expr as {
+		$regexMatch: { regex: string };
+	};
+	assertEquals(expr.$regexMatch.regex, "a\\.b");
+});
+
+Deno.test("send dates filter reported_at alongside occurrence dates", () => {
+	const pipeline = buildOversightPipeline({
+		scope: SCOPE,
+		filters: {
+			...NO_FILTERS,
+			dateFrom: "2026-09-01",
+			dateTo: "2026-09-02",
+			sendFrom: "2026-10-05",
+			sendTo: "2026-10-06",
+		},
+	});
+	const shared = sharedMatchFor(pipeline);
+	const occurrence = shared.sort_at as { $gte: Date; $lte: Date };
+	const sent = shared.reported_at as { $gte: Date; $lte: Date };
+	assertEquals(
+		sent.$gte.getTime(),
+		moment("2026-10-05").startOf("day").toDate().getTime(),
+	);
+	assertEquals(
+		sent.$lte.getTime(),
+		moment("2026-10-06").endOf("day").toDate().getTime(),
+	);
+	assert(occurrence.$gte instanceof Date && occurrence.$lte instanceof Date);
+});
+
+Deno.test("geometry filter and map points pipeline shape", () => {
+	const geometry = {
+		type: "Polygon" as const,
+		coordinates: [[[51, 35], [52, 35], [52, 36], [51, 36], [51, 35]]],
+	};
+	const pipeline = buildOversightPipeline({
+		scope: SCOPE,
+		filters: { ...NO_FILTERS, geometry },
+	});
+	const shared = sharedMatchFor(pipeline);
+	assertEquals(
+		(shared.location as { $geoWithin: { $geometry: unknown } }).$geoWithin
+			.$geometry,
+		geometry,
+	);
+
+	const points = mapPointsPipeline(SCOPE, { ...NO_FILTERS, geometry });
+	const firstMatch = points.find(
+		(stage) =>
+			"$match" in stage &&
+			Boolean((stage as { $match: Document }).$match?.$and),
+	) as { $match: Document };
+	const postMatch = points.find(
+		(stage) =>
+			"$match" in stage &&
+			Boolean(
+				(stage as { $match: Document }).$match?.["sync_status"] !==
+					undefined,
+			),
+	) as { $match: Document };
+	assert(firstMatch, "map points reuse the shared match");
+	assertEquals(postMatch.$match["sync_status"], { $ne: "rejected" });
+	assertEquals(postMatch.$match["location.coordinates.0"], {
+		$exists: true,
+	});
+	const sort = points.find((stage) => "$sort" in stage) as {
+		$sort: Document;
+	};
+	assertEquals(sort.$sort, { sort_at: -1, _id: -1 });
+	const projection = points[points.length - 1] as { $project: Document };
+	const projected = JSON.stringify(projection.$project);
+	assert(projected.includes("facility_damage_dtos"));
+	assert(
+		projected.includes("$cond"),
+		"has_facility_damage computed for accident rows",
+	);
+	assert(projected.includes("source"));
+	assert(
+		Object.keys(MAP_POINT_PROJECTION).includes("has_facility_damage"),
+	);
+});
+
+Deno.test("scope count pipeline counts the unfiltered scope", () => {
+	const pipeline = scopeCountPipeline(SCOPE, {
+		reviewStatus: ["approved"],
+		groupKeys: ["accident"],
+	});
+	const shared = sharedMatchFor(pipeline);
+	assertEquals(shared.review_status, { $in: ["approved"] });
+	assert(pipeline.some((stage) => "$count" in stage), "ends with $count");
+});
+
 // ---------------------------------------------------------------------------
 // Act behaviour, against real documents
 // ---------------------------------------------------------------------------
@@ -480,6 +913,7 @@ import {
 } from "../mod.ts";
 import { jwtTokenKey } from "@lib";
 import { getOversightListValidator as oversightValidator } from "../src/incident_report/oversight/getOversightList/getOversightList.val.ts";
+import { getOversightStatsValidator as statsValidator } from "../src/incident_report/oversight/getOversightStats/getOversightStats.val.ts";
 
 const makeToken = async (userId: string) =>
 	await jwt.create(
@@ -505,7 +939,37 @@ const listReports = async (set: Document, userId?: ObjectId) => {
 		model: "incident_report",
 		act: "getOversightList",
 		details: validated,
-	} as never) as { rows: Array<Record<string, unknown>>; total: number };
+	} as never) as {
+		rows: Array<Record<string, unknown>>;
+		total: number;
+		statusCounts: Record<string, number>;
+		map?: {
+			scopeTotal: number;
+			points: Array<Record<string, unknown>>;
+		};
+	};
+};
+
+const statsReport = async (set: Document, userId?: ObjectId) => {
+	const headers = new Headers();
+	if (userId) headers.set("token", await makeToken(userId.toString()));
+	coreApp.contextFns.addContexts({ Headers: headers } as never);
+	const act =
+		getAtcsWithServices().main["incident_report"]["getOversightStats"];
+	assertExists(act, "incident_report.getOversightStats is registered");
+	for (const pre of act.preAct ?? []) await pre();
+	const details = { set, get: {} };
+	const validated = act.validationRunType === "create"
+		? structCreate(details as Document, act.validator as never)
+		: (structAssert(details as Document, act.validator as never), details);
+	return await act.fn({
+		service: "main",
+		model: "incident_report",
+		act: "getOversightStats",
+		details: validated,
+	} as never) as {
+		byOfficer: Array<{ total: number }>;
+	};
 };
 
 let ghostId: ObjectId;
@@ -674,6 +1138,7 @@ const seedLinkedAccident = async (
 	syncStatus: "draft" | "queued" | "syncing" | "synced" | "rejected" =
 		"synced",
 	appVersion = "1.4.2",
+	extra: Record<string, unknown> = {},
 ) => {
 	seq++;
 	const created = (await accident.insertOne({
@@ -693,6 +1158,7 @@ const seedLinkedAccident = async (
 			submitted_from: { app_version: appVersion, platform: "ios" },
 			createdAt: new Date(),
 			updatedAt: new Date(),
+			...extra,
 		},
 		relations: {
 			organization: { _ids: targetOrg },
@@ -759,6 +1225,7 @@ const seedReport = async (
 	label: string,
 	targetOrg: ObjectId,
 	targetRoad: ObjectId,
+	extra: Record<string, unknown> = {},
 ) => {
 	seq++;
 	const created = (await incident_report.insertOne({
@@ -775,6 +1242,7 @@ const seedReport = async (
 			submitted_from: { app_version: "1.4.2", platform: "android" },
 			createdAt: new Date(),
 			updatedAt: new Date(),
+			...extra,
 		},
 		relations: {
 			organization: { _ids: targetOrg },
@@ -787,6 +1255,52 @@ const seedReport = async (
 		string,
 		unknown
 	>;
+};
+
+const seedSortingAccident = async (
+	targetOrg: ObjectId,
+	targetRoad: ObjectId,
+	options: {
+		reportedAt: Date;
+		dateOfAccident: Date;
+		reviewStatus?:
+			| "submitted"
+			| "under_review"
+			| "returned"
+			| "approved"
+			| "completed";
+	},
+) => {
+	seq++;
+	const created = (await accident.insertOne({
+		doc: {
+			seri: seq,
+			serial: seq,
+			location: { type: "Point", coordinates: [51.4, 35.7] },
+			date_of_accident: options.dateOfAccident,
+			reported_at: options.reportedAt,
+			dead_count: 0,
+			has_witness: false,
+			news_number: 0,
+			officer: `نام${seq}`,
+			injured_count: 0,
+			completion_date: options.dateOfAccident,
+			sync_status: "synced",
+			...(options.reviewStatus
+				? { review_status: options.reviewStatus }
+				: {}),
+			submitted_from: { app_version: "1.4.2", platform: "ios" },
+			createdAt: new Date("2020-01-01T00:00:00Z"),
+			updatedAt: new Date(),
+		},
+		relations: {
+			organization: { _ids: targetOrg },
+			officer: { _ids: officerA },
+			road: { _ids: targetRoad },
+		},
+		projection: { _id: 1 },
+	}))!._id as ObjectId;
+	return created;
 };
 
 // A status typo must be a validation error, not a silently empty list. `array(string())`
@@ -1212,6 +1726,513 @@ Deno.test("a Ghost sees exactly what a Manager sees, narrowed or not", async () 
 		!ghostIds.includes(String(linkedB._id)),
 		"while still excluding org B",
 	);
+});
+
+Deno.test("queue sort and status counts behave against real documents", async () => {
+	const sortOrg = await insertOrg(`سازمان صف ${RUN}`, true);
+	const sortRoad = sortOrg.roadId as ObjectId;
+	const sortHead = await insertUser("OrgHead", [
+		orgRole(sortOrg.orgId, "OrgHead"),
+	]);
+
+	const base = Date.UTC(2026, 0, 1, 10, 0, 0);
+	const at = (minutes: number) => new Date(base + minutes * 60_000);
+	const accidental = await seedSortingAccident(sortOrg.orgId, sortRoad, {
+		reportedAt: at(0),
+		dateOfAccident: at(50),
+	});
+	const submitted = await seedSortingAccident(sortOrg.orgId, sortRoad, {
+		reportedAt: at(1),
+		dateOfAccident: at(49),
+		reviewStatus: "submitted",
+	});
+	const underReview = await seedSortingAccident(sortOrg.orgId, sortRoad, {
+		reportedAt: at(2),
+		dateOfAccident: at(48),
+		reviewStatus: "under_review",
+	});
+	const returned = await seedSortingAccident(sortOrg.orgId, sortRoad, {
+		reportedAt: at(3),
+		dateOfAccident: at(47),
+		reviewStatus: "returned",
+	});
+	const approved = await seedSortingAccident(sortOrg.orgId, sortRoad, {
+		reportedAt: at(4),
+		dateOfAccident: at(46),
+		reviewStatus: "approved",
+	});
+	const completed = await seedSortingAccident(sortOrg.orgId, sortRoad, {
+		reportedAt: at(5),
+		dateOfAccident: at(45),
+		reviewStatus: "completed",
+	});
+
+	const ordered = await listReports(
+		{ page: 1, limit: 50, sort: "queue" },
+		sortHead,
+	);
+	assertEquals(
+		ordered.rows.map((row) => String(row["_id"])),
+		[accidental, submitted, underReview, returned, completed, approved].map(
+			String,
+		),
+		"waiting rows oldest-first, non-waiting newest-first, missing status as submitted",
+	);
+	assertEquals(ordered.statusCounts, {
+		submitted: 2,
+		under_review: 1,
+		returned: 1,
+		approved: 1,
+		completed: 1,
+	});
+
+	const legacyRow = ordered.rows.find((row) =>
+		String(row["_id"]) === String(accidental)
+	);
+	assertExists(legacyRow);
+	assertEquals(
+		(legacyRow!["reported_at"] as Date).getTime(),
+		at(0).getTime(),
+		"normalized submission timestamp is returned",
+	);
+	assertEquals(
+		(legacyRow!["occurred_at"] as Date).getTime(),
+		at(50).getTime(),
+		"normalized occurrence timestamp is returned",
+	);
+
+	const filtered = await listReports(
+		{ page: 1, limit: 50, sort: "queue", reviewStatus: ["under_review"] },
+		sortHead,
+	);
+	assertEquals(
+		filtered.rows.map((row) => String(row["_id"])),
+		[String(underReview)],
+	);
+	assertEquals(filtered.total, 1);
+	assertEquals(
+		filtered.statusCounts,
+		ordered.statusCounts,
+		"counts ignore the selected status",
+	);
+
+	const submittedOnly = await listReports(
+		{ page: 1, limit: 50, sort: "queue", reviewStatus: ["submitted"] },
+		sortHead,
+	);
+	assertEquals(
+		submittedOnly.rows.map((row) => String(row["_id"])).sort(),
+		[accidental, submitted].map(String).sort(),
+		"submitted includes legacy rows with no review_status",
+	);
+});
+
+const freshOrgScope = async (label: string) => {
+	const created = await insertOrg(`سازمان ${label} ${RUN}`, true);
+	const head = await insertUser("OrgHead", [
+		orgRole(created.orgId, "OrgHead"),
+	]);
+	return {
+		orgId: created.orgId,
+		roadId: created.roadId as ObjectId,
+		head,
+	};
+};
+
+const sortedIds = (rows: Array<Record<string, unknown>>) =>
+	rows.map((row) => String(row["_id"])).sort();
+
+const ID_RECT = [[[51.3, 35.6], [51.5, 35.6], [51.5, 35.8], [51.3, 35.8], [
+	51.3,
+	35.6,
+]]];
+
+Deno.test("geometry filter applies to rows, map points and stats with parity", async () => {
+	const scope = await freshOrgScope("هندسه");
+	const insideAccident = await seedLinkedAccident(
+		"هندسه-داخل",
+		scope.orgId,
+		scope.roadId,
+		"synced",
+		"1.4.2",
+		{ location: { type: "Point", coordinates: [51.4, 35.7] } },
+	);
+	const outsideAccident = await seedLinkedAccident(
+		"هندسه-بیرون",
+		scope.orgId,
+		scope.roadId,
+		"synced",
+		"1.4.2",
+		{ location: { type: "Point", coordinates: [52.4, 36.7] } },
+	);
+	const unlocatedAccident = await seedLinkedAccident(
+		"هندسه-بی‌موقعیت",
+		scope.orgId,
+		scope.roadId,
+		"synced",
+		"1.4.2",
+		{ location: undefined },
+	);
+	const insideReport = await seedReport(
+		"هندسه-گزارش",
+		scope.orgId,
+		scope.roadId,
+		{ location: { type: "Point", coordinates: [51.42, 35.72] } },
+	);
+	const geometry = { type: "Polygon" as const, coordinates: ID_RECT };
+
+	const listed = await listReports(
+		{ page: 1, limit: 50, geometry, includeMap: true },
+		scope.head,
+	);
+	const expected = [String(insideAccident._id), String(insideReport._id)]
+		.sort();
+	assertEquals(sortedIds(listed.rows), expected);
+	assertEquals(listed.total, 2);
+	assertEquals(listed.statusCounts, { submitted: 2 });
+	assertEquals(sortedIds(listed.map?.points ?? []), expected);
+	assert(
+		!sortedIds(listed.rows).includes(String(outsideAccident._id)) &&
+			!sortedIds(listed.rows).includes(String(unlocatedAccident._id)),
+	);
+
+	const stats = await statsReport({ geometry }, scope.head);
+	const officerTotal = stats.byOfficer.reduce(
+		(sum, row) => sum + (row.total ?? 0),
+		0,
+	);
+	assertEquals(officerTotal, 2, "stats count the same two matching rows");
+
+	let message = "";
+	try {
+		await listReports({
+			page: 1,
+			limit: 50,
+			geometry: {
+				type: "Polygon",
+				coordinates: [[[51.3, 35.6], [51.5, 35.6], [51.5, 35.8]]],
+			},
+		}, scope.head);
+	} catch (cause) {
+		message = (cause as Error).message ?? String(cause);
+	}
+	assert(
+		message.includes("محدوده انتخابی معتبر نیست."),
+		`invalid polygon rejected with the Persian message, got: ${message}`,
+	);
+});
+
+Deno.test("direction filter matches both freeway directions and QA snapshots", async () => {
+	const scope = await freshOrgScope("جهت");
+	const west = await seedLinkedAccident(
+		"غرب",
+		scope.orgId,
+		scope.roadId,
+		"synced",
+		"1.4.2",
+		{ travel_direction: "اهواز - بندر امام" },
+	);
+	const east = await seedLinkedAccident(
+		"شرق",
+		scope.orgId,
+		scope.roadId,
+		"synced",
+		"1.4.2",
+		{ travel_direction: "بندر امام به اهواز" },
+	);
+	const qaWest = await seedLinkedAccident(
+		"پرسشنامه-غرب",
+		scope.orgId,
+		scope.roadId,
+		"synced",
+		"1.4.2",
+		{
+			dynamic_answers: [{
+				question_key: "direction",
+				model_name: "wizard",
+				value: "اهواز به بندر امام",
+			}],
+		},
+	);
+	const qaEast = await seedLinkedAccident(
+		"پرسشنامه-شرق",
+		scope.orgId,
+		scope.roadId,
+		"synced",
+		"1.4.2",
+		{
+			dynamic_answers: [{
+				question_key: "vehicles[0].direction",
+				model_name: "wizard",
+				value: "بندر امام - اهواز",
+			}],
+		},
+	);
+	const other = await seedLinkedAccident(
+		"سایر",
+		scope.orgId,
+		scope.roadId,
+		"synced",
+		"1.4.2",
+		{ travel_direction: "محور شرق" },
+	);
+
+	const westRows = await listReports(
+		{ page: 1, limit: 50, travelDirection: "WEST" },
+		scope.head,
+	);
+	assertEquals(
+		sortedIds(westRows.rows),
+		[String(west._id), String(qaWest._id)].sort(),
+	);
+	const eastRows = await listReports(
+		{ page: 1, limit: 50, travelDirection: "EAST" },
+		scope.head,
+	);
+	assertEquals(
+		sortedIds(eastRows.rows),
+		[String(east._id), String(qaEast._id)].sort(),
+	);
+});
+
+Deno.test("accident type and collision filters apply to accidents only", async () => {
+	const scope = await freshOrgScope("نوع");
+	const fatal = await seedLinkedAccident(
+		"فوتی",
+		scope.orgId,
+		scope.roadId,
+		"synced",
+		"1.4.2",
+		{
+			type: { _id: new ObjectId(), name: "فوتی در صحنه" },
+			collision_type: { _id: new ObjectId(), name: " رگباری " },
+		},
+	);
+	const damage = await seedLinkedAccident(
+		"خسارتی",
+		scope.orgId,
+		scope.roadId,
+		"synced",
+		"1.4.2",
+		{ type: { _id: new ObjectId(), name: "خسارتی" } },
+	);
+	const report = await seedReport("گزارش-نوع", scope.orgId, scope.roadId);
+
+	const fatalRows = await listReports(
+		{ page: 1, limit: 50, accidentTypes: ["فوتی"] },
+		scope.head,
+	);
+	assertEquals(sortedIds(fatalRows.rows), [String(fatal._id)]);
+	assert(!sortedIds(fatalRows.rows).includes(String(report._id)));
+
+	const collisionRows = await listReports(
+		{ page: 1, limit: 50, collisionTypes: ["رگباری"] },
+		scope.head,
+	);
+	assertEquals(sortedIds(collisionRows.rows), [String(fatal._id)]);
+	assert(!sortedIds(collisionRows.rows).includes(String(damage._id)));
+});
+
+Deno.test("report number tokens normalise digits, Arabic letters and ZWNJ", async () => {
+	const scope = await freshOrgScope("شماره");
+	const accidentRow = await seedLinkedAccident(
+		"شماره-تصادف",
+		scope.orgId,
+		scope.roadId,
+		"synced",
+		"1.4.2",
+		{ report_id: "REP-۱۴۰۵ ي ك\u200cالف" },
+	);
+	const reportRow = await seedReport(
+		"شماره-گزارش",
+		scope.orgId,
+		scope.roadId,
+		{ report_id: "INC-1405-ي" },
+	);
+	const both = [String(accidentRow._id), String(reportRow._id)].sort();
+
+	const ascii = await listReports({ page: 1, limit: 50, number: "1405" }, scope.head);
+	assertEquals(sortedIds(ascii.rows), both);
+	const persian = await listReports(
+		{ page: 1, limit: 50, number: "۱۴۰۵ ي" },
+		scope.head,
+	);
+	assertEquals(sortedIds(persian.rows), both);
+	const arabic = await listReports({ page: 1, limit: 50, number: "١٤٠٥" }, scope.head);
+	assertEquals(sortedIds(arabic.rows), both);
+	const onlyAccident = await listReports(
+		{ page: 1, limit: 50, number: "۱۴۰۵ ك" },
+		scope.head,
+	);
+	assertEquals(
+		sortedIds(onlyAccident.rows),
+		[String(accidentRow._id)],
+		"normalised ك matches only the row carrying it",
+	);
+	const blank = await listReports(
+		{ page: 1, limit: 50, number: "   " },
+		scope.head,
+	);
+	assertEquals(sortedIds(blank.rows), both, "whitespace adds no filter");
+});
+
+Deno.test("send date filter applies to reported_at independently of occurrence", async () => {
+	const scope = await freshOrgScope("ارسال");
+	const occurred = moment("2026-09-01T10:00:00").toDate();
+	const sent = moment("2026-10-05T10:00:00").toDate();
+	const row = await seedLinkedAccident(
+		"تاریخ",
+		scope.orgId,
+		scope.roadId,
+		"synced",
+		"1.4.2",
+		{ date_of_accident: occurred, reported_at: sent },
+	);
+	const id = String(row._id);
+
+	const occurrence = await listReports(
+		{ page: 1, limit: 50, dateFrom: "2026-09-01", dateTo: "2026-09-01" },
+		scope.head,
+	);
+	assertEquals(sortedIds(occurrence.rows), [id]);
+
+	const sentDay = await listReports(
+		{ page: 1, limit: 50, sendFrom: "2026-10-05", sendTo: "2026-10-05" },
+		scope.head,
+	);
+	assertEquals(sortedIds(sentDay.rows), [id]);
+
+	const nextDay = await listReports(
+		{ page: 1, limit: 50, sendFrom: "2026-10-06", sendTo: "2026-10-06" },
+		scope.head,
+	);
+	assertEquals(sortedIds(nextDay.rows), []);
+	const occurrenceStill = await listReports(
+		{
+			page: 1,
+			limit: 50,
+			dateFrom: "2026-09-01",
+			dateTo: "2026-09-01",
+			sendFrom: "2026-10-06",
+			sendTo: "2026-10-06",
+		},
+		scope.head,
+	);
+	assertEquals(sortedIds(occurrenceStill.rows), []);
+
+	const both = await listReports(
+		{
+			page: 1,
+			limit: 50,
+			dateFrom: "2026-09-01",
+			dateTo: "2026-09-01",
+			sendFrom: "2026-10-05",
+			sendTo: "2026-10-05",
+		},
+		scope.head,
+	);
+	assertEquals(sortedIds(both.rows), [id]);
+});
+
+Deno.test("includeMap returns scope total and only located non-rejected points", async () => {
+	const scope = await freshOrgScope("نقشه");
+	const approvedLocated = await seedLinkedAccident(
+		"confirmed",
+		scope.orgId,
+		scope.roadId,
+		"synced",
+		"1.4.2",
+		{ review_status: "approved", location: { type: "Point", coordinates: [51.4, 35.7] } },
+	);
+	await seedLinkedAccident("queue", scope.orgId, scope.roadId);
+	await seedLinkedAccident(
+		"rejected",
+		scope.orgId,
+		scope.roadId,
+		"rejected",
+		"1.4.2",
+		{ location: { type: "Point", coordinates: [51.4, 35.7] } },
+	);
+	await seedLinkedAccident(
+		"unlocated",
+		scope.orgId,
+		scope.roadId,
+		"synced",
+		"1.4.2",
+		{ review_status: "approved", location: undefined },
+	);
+	await seedReport(
+		"report",
+		scope.orgId,
+		scope.roadId,
+		{ review_status: "approved", location: { type: "Point", coordinates: [51.4, 35.7] } },
+	);
+
+	const mapped = await listReports(
+		{
+			page: 1,
+			limit: 50,
+			includeMap: true,
+			reviewStatus: ["approved"],
+			groupKeys: ["accident"],
+			scopeReviewStatus: ["approved"],
+			scopeGroupKeys: ["accident"],
+		},
+		scope.head,
+	);
+	assertEquals(
+		sortedIds(mapped.map?.points ?? []),
+		[String(approvedLocated._id)],
+	);
+	assertEquals(
+		mapped.map?.scopeTotal,
+		2,
+		"scope counts approved accidents whether or not they are located",
+	);
+
+	const withoutMap = await listReports(
+		{ page: 1, limit: 50, reviewStatus: ["approved"], groupKeys: ["accident"] },
+		scope.head,
+	);
+	assert(!("map" in withoutMap), "includeMap omitted returns no map property");
+});
+
+Deno.test("stats honour accident type and direction filters", async () => {
+	const scope = await freshOrgScope("آمار");
+	const fatalWest = await seedLinkedAccident(
+		"آمار-فوتی",
+		scope.orgId,
+		scope.roadId,
+		"synced",
+		"1.4.2",
+		{
+			type: { _id: new ObjectId(), name: "فوتی در صحنه" },
+			travel_direction: "اهواز - بندر امام",
+		},
+	);
+	await seedLinkedAccident(
+		"آمار-خسارتی",
+		scope.orgId,
+		scope.roadId,
+		"synced",
+		"1.4.2",
+		{
+			type: { _id: new ObjectId(), name: "خسارتی" },
+			travel_direction: "بندر امام به اهواز",
+		},
+	);
+	await seedReport("آمار-گزارش", scope.orgId, scope.roadId);
+
+	const stats = await statsReport(
+		{ accidentTypes: ["فوتی"], travelDirection: "WEST" },
+		scope.head,
+	);
+	const total = stats.byOfficer.reduce(
+		(sum, row) => sum + (row.total ?? 0),
+		0,
+	);
+	assertEquals(total, 1);
+	assert(fatalWest._id);
 });
 
 Deno.test("cleanup oversight database", async () => {

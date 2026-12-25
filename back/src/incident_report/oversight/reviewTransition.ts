@@ -6,6 +6,7 @@ import {
 	isManagerViewer,
 	isOrgLeaderLevel,
 } from "../../accident/reportScope.ts";
+import { isReportArchived } from "./admin/store.ts";
 
 /**
  * The one review state machine, shared by `incident_report.reviewReport` (one
@@ -166,25 +167,33 @@ export const applyReviewTransition = async ({
 	};
 
 	let target: ReviewModel | null = null;
+	let targetSource: "accident" | "incident_report" | null = null;
 	let report: StoredReviewRow | null = null;
-	for (
-		const candidate of (model ? [model] : [
-			incident_report,
-			accident as unknown as ReviewModel,
-		]) as ReviewModel[]
-	) {
+	const candidates: Array<[ReviewModel, "accident" | "incident_report"]> =
+		model
+			? [[model, model === incident_report ? "incident_report" : "accident"]]
+			: [
+				[incident_report as unknown as ReviewModel, "incident_report"],
+				[accident as unknown as ReviewModel, "accident"],
+			];
+	for (const [candidate, source] of candidates) {
 		const found = (await candidate.findOne({
 			filters,
 			projection: readProjection,
 		})) as StoredReviewRow | null;
 		if (found) {
 			target = candidate;
+			targetSource = source;
 			report = found;
 			break;
 		}
 	}
-	if (!target || !report) {
+	if (!target || !report || !targetSource) {
 		return { ok: false, error: "گزارش یافت نشد یا دسترسی ندارید" };
+	}
+
+	if (await isReportArchived(targetSource, report._id)) {
+		return { ok: false, error: "این گزارش بایگانی‌شده است" };
 	}
 
 	const storedStatus = report.review_status;

@@ -1,3 +1,5 @@
+import { adminSetup } from "./admin/mod.ts";
+import { getOversightAnalysisSetup } from "./getOversightAnalysis/mod.ts";
 import { getOversightListSetup } from "./getOversightList/mod.ts";
 import { getOversightStatsSetup } from "./getOversightStats/mod.ts";
 import { reviewReportsSetup } from "./reviewReports/mod.ts";
@@ -10,6 +12,8 @@ import { reviewReportsSetup } from "./reviewReports/mod.ts";
  * the `incident_report.*` wildcard in `INCIDENT_SCHEMAS`.
  */
 export const oversightSetup = () => {
+	adminSetup();
+	getOversightAnalysisSetup();
 	getOversightListSetup();
 	getOversightStatsSetup();
 	reviewReportsSetup();
