@@ -18,6 +18,7 @@ export const updateValidator = () => {
 			area: optional(roadAreaStruct),
 			...road_writeableSet,
 			provinceId: optional(objectIdValidation),
+			cityId: optional(objectIdValidation),
 		}),
 		get: selectStruct("road", 1),
 	});

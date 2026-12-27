@@ -1,4 +1,4 @@
-import { object, objectIdValidation, string } from "@deps";
+import { object, objectIdValidation, optional, string } from "@deps";
 import { selectStruct } from "../../../mod.ts";
 import { road_writeableSet, roadAreaStruct } from "../roadSetStruct.ts";
 
@@ -17,6 +17,7 @@ export const addValidator = () => {
 			area: roadAreaStruct,
 			...road_writeableSet,
 			provinceId: objectIdValidation,
+			cityId: optional(objectIdValidation),
 		}),
 		get: selectStruct("road", 1),
 	});

@@ -2,6 +2,8 @@ import { type ActFn, type Infer, object, ObjectId } from "@deps";
 import { road } from "../../../mod.ts";
 import { road_pure } from "@model";
 import { assertLanesExist, deriveTotalLength } from "../roadSetStruct.ts";
+import { assertCityInProvince } from "../../shared/reportGeography.ts";
+import { throwError } from "@lib";
 
 /**
  * `road.update` — همه‌ی فیلدهای pure، و رابطه‌ی `province` جدا.
@@ -19,7 +21,7 @@ import { assertLanesExist, deriveTotalLength } from "../roadSetStruct.ts";
  */
 export const updateFn: ActFn = async (body) => {
 	const {
-		set: { _id, provinceId, lanes, ...rest },
+		set: { _id, provinceId, cityId, lanes, ...rest },
 		get,
 	} = body.details;
 
@@ -27,6 +29,34 @@ export const updateFn: ActFn = async (body) => {
 		await assertLanesExist(
 			lanes as unknown as { _id: string; name: string }[],
 		);
+	}
+
+	const existing = await road.findOne({
+		filters: { _id: new ObjectId(_id as string) },
+		projection: { _id: 1, "province._id": 1, "city._id": 1 },
+	}) as {
+		province?: { _id?: ObjectId };
+		city?: { _id?: ObjectId };
+	} | null;
+	const existingProvince = existing?.province?._id?.toString() ?? null;
+	const existingCity = existing?.city?._id?.toString() ?? null;
+
+	if (cityId !== undefined) {
+		if (cityId) {
+			const targetProvince = (provinceId as string | undefined) ?? existingProvince;
+			if (!targetProvince) {
+				return throwError("ابتدا استان راه را انتخاب کنید");
+			}
+			await assertCityInProvince(cityId as string, targetProvince);
+		}
+	} else if (provinceId !== undefined && existingCity) {
+		if (provinceId) {
+			const cityRecord = await assertCityInProvince(
+				existingCity,
+				provinceId as string,
+			);
+			void cityRecord;
+		}
 	}
 
 	const pureStruct = object(road_pure);
@@ -77,6 +107,17 @@ export const updateFn: ActFn = async (body) => {
 				}
 				: {},
 			// رابطه‌ی تکیِ پرشده بدون `replace` خطا می‌دهد.
+			replace: true,
+			projection: { _id: 1 },
+		});
+	}
+
+	if (cityId !== undefined) {
+		await road.addRelation({
+			filters: { _id: new ObjectId(_id as string) },
+			relations: cityId
+				? { city: { _ids: new ObjectId(cityId as string) } }
+				: {},
 			replace: true,
 			projection: { _id: 1 },
 		});

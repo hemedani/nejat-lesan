@@ -20,6 +20,8 @@ export const updateValidator = () => {
 			is_active: optional(boolean()),
 			location: optional(geoJSONStruct("Point")),
 			location_zoom: optional(number()),
+			provinceId: optional(objectIdValidation),
+			cityId: optional(objectIdValidation),
 			headId: optional(objectIdValidation),
 			logoId: optional(objectIdValidation),
 		}),

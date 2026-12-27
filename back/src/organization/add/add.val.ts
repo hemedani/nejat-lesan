@@ -7,6 +7,8 @@ export const addValidator = () => {
 		set: object({
 			...organization_pure,
 			roadId: optional(objectIdValidation),
+			provinceId: optional(objectIdValidation),
+			cityId: optional(objectIdValidation),
 			headId: optional(objectIdValidation),
 			logoId: optional(objectIdValidation),
 		}),
