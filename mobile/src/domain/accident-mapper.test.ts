@@ -251,6 +251,44 @@ describe('buildAccidentAddSet', () => {
     }
   });
 
+  it('forwards real form provenance and the answer tree', () => {
+    const result = buildAccidentAddSet(
+      makeDraft({
+        data: {
+          form_definition_id: '6b278aec885d840388ab6514',
+          form_version: 2,
+          form_answers: { type: '6b099b4f63b0b6afe50a60d2' },
+        },
+      }),
+    );
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.set['form_definition_id']).toBe('6b278aec885d840388ab6514');
+      expect(result.set['form_version']).toBe(2);
+      expect(result.set['form_answers']).toEqual({
+        type: '6b099b4f63b0b6afe50a60d2',
+      });
+    }
+  });
+
+  it('omits the bundled form synthetic id and version but still forwards answers', () => {
+    const result = buildAccidentAddSet(
+      makeDraft({
+        data: {
+          form_definition_id: '000000000000000000000000',
+          form_version: 3,
+          form_answers: { damage: 'yes' },
+        },
+      }),
+    );
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.set).not.toHaveProperty('form_definition_id');
+      expect(result.set).not.toHaveProperty('form_version');
+      expect(result.set['form_answers']).toEqual({ damage: 'yes' });
+    }
+  });
+
   it('forwards process_version and dynamic_answers while ignoring local process_state', () => {
     const result = buildAccidentAddSet(
       makeDraft({

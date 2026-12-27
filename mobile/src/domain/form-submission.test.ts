@@ -55,7 +55,7 @@ describe('formAnswersToDraftData', () => {
     ]);
   });
 
-  it('keeps the answer tree and provenance local to the device', () => {
+  it('keeps the answer tree and provenance in the draft data for submission', () => {
     const definition = def([f({ key: 'note' })]);
     const answers: AnswerTree = { note: 'یادداشت' };
 

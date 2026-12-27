@@ -1,3 +1,4 @@
+import { isDefaultAccidentForm } from './default-accident-form';
 import { ACCIDENT_ONLY_DATA_KEYS, isIncidentType } from './incident-type';
 import type { AccidentDraft, Coordinates, IncidentType } from './types';
 
@@ -198,6 +199,28 @@ export function buildAccidentAddSet(draft: AccidentDraft): MapperResult {
     if (isIncidentPayload(payload)) {
       set['incident_payload'] = payload;
     }
+  }
+
+  // Form provenance and the answer tree are forwarded so the backend can
+  // snapshot the definition and store the full answers. The bundled accident
+  // form has no backend document, so its synthetic id is never sent.
+  const rawFormDefinitionId = data['form_definition_id'];
+  const formDefinitionId =
+    typeof rawFormDefinitionId === 'string' &&
+    rawFormDefinitionId.length > 0 &&
+    !isDefaultAccidentForm(rawFormDefinitionId)
+      ? rawFormDefinitionId
+      : undefined;
+  if (formDefinitionId) {
+    set['form_definition_id'] = formDefinitionId;
+    const formVersion = data['form_version'];
+    if (typeof formVersion === 'number' && Number.isFinite(formVersion)) {
+      set['form_version'] = formVersion;
+    }
+  }
+  const formAnswers = data['form_answers'];
+  if (isPlainObject(formAnswers)) {
+    set['form_answers'] = formAnswers;
   }
 
   // Org-process submissions snapshot `process_version` and carry `dynamic_answers`.

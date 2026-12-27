@@ -9,7 +9,7 @@ import type {
 	OptionItem,
 } from "@forms";
 import { isNodeVisible, validateForm, visiblePages } from "@forms";
-import { findNodeIn, literalOptions } from "./form-types";
+import { findNodeIn } from "./form-types";
 
 export type ReferenceOptionMap = Record<
 	string,

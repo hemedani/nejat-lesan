@@ -11,11 +11,11 @@ import { buildBindings, buildDynamicAnswers, type AnswerTree, type FormDefinitio
  *    Without this a form-filed report would be invisible to charts.
  * 2. **`dynamic_answers`** — a snapshot of every unbound leaf, so nothing the
  *    officer typed is lost even when it has no typed home.
- * 3. **Local provenance** — the definition id/version plus the answer tree
- *    itself, which stays on the device so a returned report reopens in the same
- *    form at the same page. These keys are deliberately NOT sent upstream: the
- *    backend `accident` model does not declare them, and `accident-mapper` only
- *    forwards keys the model accepts.
+ * 3. **Form provenance** — the definition id/version plus the answer tree
+ *    itself. They stay on the device so a returned report reopens in the same
+ *    form at the same page, and `accident-mapper` now forwards the real
+ *    `form_definition_id`, `form_version` and `form_answers` upstream when the
+ *    form has a backend document.
  *
  * Mirrors `process-form.ts:processStateToData` for the org process wizard, so
  * both authoring paths produce the same draft shape.
@@ -27,8 +27,8 @@ export function formAnswersToDraftData(
 ): Record<string, unknown> {
   const data: Record<string, unknown> = {
     ...buildBindings(definition, answers),
-    // The generic tree: resumable offline, and the only lossless copy of the
-    // answers. `accident-mapper` ignores unknown keys, so this stays local.
+    // The generic tree: resumable offline, the only lossless copy of the
+    // answers, and forwarded upstream by `accident-mapper`.
     form_answers: answers,
   };
 
