@@ -110,17 +110,35 @@ export const reviewFormAnswersEditable = (status?: string): boolean =>
 
 export const toAsciiDigits = (value: string): string =>
 	value
-		.replace(/[۰-۹]/g, (char) =>
-			String("۰۱۲۳۴۵۶۷۸۹".indexOf(char))
-		)
-		.replace(/[٠-٩]/g, (char) =>
-			String("٠١٢٣٤٥٦٧٨٩".indexOf(char))
-		);
+		.replace(/[۰-۹]/g, (char) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(char)))
+		.replace(/[٠-٩]/g, (char) => String("٠١٢٣٤٥٦٧٨٩".indexOf(char)));
 
-const FIELD_LOCK_MESSAGE =
+export const REVIEW_FIELD_LOCK_MESSAGE =
 	"ویرایش فیلدهای گزارش فقط در وضعیت «در حال بررسی» امکان‌پذیر است";
-const OFFICE_LOCK_MESSAGE =
-	"ویرایش مستندات گزارش پس از تکمیل امکان‌پذیر نیست";
+const FIELD_LOCK_MESSAGE = REVIEW_FIELD_LOCK_MESSAGE;
+const OFFICE_LOCK_MESSAGE = "ویرایش مستندات گزارش پس از تکمیل امکان‌پذیر نیست";
+
+/** Normalize sketch fields before storing: Persian/Arabic digits → ASCII, empty → null. */
+export const normalizeReviewSketchPatch = (
+	source: ReviewEditSource,
+	patch: Record<string, unknown>,
+): Record<string, unknown> => {
+	if (source !== "accident") return patch;
+	const next = { ...patch };
+	for (const key of ["sketch_series", "sketch_serial"]) {
+		if (!(key in next)) continue;
+		const value = next[key];
+		if (value === null || value === undefined || value === "") {
+			next[key] = null;
+			continue;
+		}
+		if (typeof value === "string") {
+			const normalized = toAsciiDigits(value.trim());
+			next[key] = normalized === "" ? null : normalized;
+		}
+	}
+	return next;
+};
 
 export const reviewEditRefusal = (input: {
 	source: ReviewEditSource;
@@ -139,11 +157,15 @@ export const reviewEditRefusal = (input: {
 			touchesOffice = true;
 			continue;
 		}
-		if (!fieldKeys.has(key)) return "این فیلد در ویرایش بررسی قابل تغییر نیست";
+		if (!fieldKeys.has(key)) {
+			return "این فیلد در ویرایش بررسی قابل تغییر نیست";
+		}
 		touchesField = true;
 	}
 	if (touchesField && !reviewFieldEditable(status)) return FIELD_LOCK_MESSAGE;
-	if (touchesOffice && !reviewOfficeEditable(status)) return OFFICE_LOCK_MESSAGE;
+	if (touchesOffice && !reviewOfficeEditable(status)) {
+		return OFFICE_LOCK_MESSAGE;
+	}
 	return null;
 };
 
@@ -153,7 +175,9 @@ const isFiniteNumber = (value: unknown): value is number =>
 const isPoint = (value: unknown): boolean => {
 	if (!value || typeof value !== "object") return false;
 	const point = value as { type?: unknown; coordinates?: unknown };
-	if (point.type !== "Point" || !Array.isArray(point.coordinates)) return false;
+	if (point.type !== "Point" || !Array.isArray(point.coordinates)) {
+		return false;
+	}
 	if (point.coordinates.length !== 2) return false;
 	const [lng, lat] = point.coordinates;
 	if (!isFiniteNumber(lng) || !isFiniteNumber(lat)) return false;
@@ -176,7 +200,10 @@ export const reviewPatchValueError = (
 	}
 	if ("meter" in patch && patch.meter !== null) {
 		const meter = patch.meter;
-		if (!isFiniteNumber(meter) || !Number.isInteger(meter) || meter < 0 || meter > 999) {
+		if (
+			!isFiniteNumber(meter) || !Number.isInteger(meter) || meter < 0 ||
+			meter > 999
+		) {
 			return "متر باید بین ۰ تا ۹۹۹ باشد";
 		}
 	}
@@ -184,6 +211,13 @@ export const reviewPatchValueError = (
 		if (!isFiniteNumber(patch.gps_accuracy) || patch.gps_accuracy < 0) {
 			return "دقت مکانی نامعتبر است";
 		}
+	}
+	if (
+		"office_notes" in patch && patch.office_notes !== null &&
+		patch.office_notes !== undefined &&
+		typeof patch.office_notes !== "string"
+	) {
+		return "توضیحات دفتر نامعتبر است";
 	}
 	if (source === "accident") {
 		for (const key of ["sketch_series", "sketch_serial"]) {
@@ -201,7 +235,9 @@ export const reviewPatchValueError = (
 		for (const key of ["dead_count", "injured_count"]) {
 			if (!(key in patch) || patch[key] === null) continue;
 			const count = patch[key];
-			if (!isFiniteNumber(count) || !Number.isInteger(count) || count < 0) {
+			if (
+				!isFiniteNumber(count) || !Number.isInteger(count) || count < 0
+			) {
 				return "تعداد فوتی و مجروح نمی‌تواند منفی باشد";
 			}
 		}

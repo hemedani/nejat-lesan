@@ -4,10 +4,12 @@ import { type MyContext, throwError } from "@lib";
 import { assertReviewAttachments } from "../../shared/reviewEditAttachments.ts";
 import {
 	isReviewEditorLevel,
+	normalizeReviewSketchPatch,
 	reviewEditRefusal,
 	reviewPatchValueError,
 } from "../../shared/reviewEditPolicy.ts";
 import { splitReviewRelations } from "../../shared/reviewRelations.ts";
+import { applyReviewRelations } from "../../shared/reviewRelationsApply.ts";
 import { reviewScopeFor } from "../../incident_report/oversight/reviewTransition.ts";
 import { ADMIN_MESSAGES } from "../../shared/reviewAdminPolicy.ts";
 import { isReportArchived } from "../../incident_report/oversight/admin/store.ts";
@@ -17,61 +19,6 @@ const STALE =
 	"گزارش هم‌زمان تغییر کرده است. صفحه را تازه‌سازی کنید و دوباره تلاش کنید.";
 const SAVE_FAILED = "ویرایش گزارش انجام نشد. دوباره تلاش کنید.";
 const FORBIDDEN = "شما اجازه ویرایش گزارش‌های بررسی را ندارید";
-
-type RelationPayload = { _ids: ObjectId | ObjectId[] };
-
-const applyRelation = async (
-	id: ObjectId,
-	relation: string,
-	payload: RelationPayload,
-) => {
-	const raw = payload._ids;
-	const isSinglePayload = !Array.isArray(raw);
-	if (isSinglePayload) {
-		await accident.addRelation({
-			filters: { _id: id },
-			relations: { [relation]: { _ids: raw } } as never,
-			replace: true,
-			projection: { _id: 1 },
-		});
-		return;
-	}
-
-	const nextIds = raw;
-	const currentDoc = await accident.findOne({
-		filters: { _id: id },
-		projection: { [relation]: { _id: 1 } },
-	}) as Record<string, unknown> | null;
-	const currentValue = currentDoc?.[relation];
-	const currentIsArray = Array.isArray(currentValue);
-	const currentIds: ObjectId[] = currentIsArray
-		? (currentValue as Array<{ _id?: ObjectId }>)
-			.map((row) => row?._id)
-			.filter((value): value is ObjectId => Boolean(value))
-		: (currentValue as { _id?: ObjectId } | undefined)?._id
-		? [(currentValue as { _id: ObjectId })._id]
-		: [];
-
-	if (currentIds.length > 0) {
-		await accident.removeRelation({
-			filters: { _id: id },
-			relations: {
-				[relation]: {
-					_ids: currentIsArray ? currentIds : currentIds[0],
-				},
-			} as never,
-			projection: { _id: 1 },
-		});
-	}
-	if (nextIds.length > 0) {
-		await accident.addRelation({
-			filters: { _id: id },
-			relations: { [relation]: { _ids: nextIds } } as never,
-			replace: true,
-			projection: { _id: 1 },
-		});
-	}
-};
 
 export const reviewUpdateFn: ActFn = async (body) => {
 	const { set, get } = body.details;
@@ -116,6 +63,7 @@ export const reviewUpdateFn: ActFn = async (body) => {
 	if (refusal) return throwError(refusal);
 	const valueError = reviewPatchValueError("accident", patch ?? {});
 	if (valueError) return throwError(valueError);
+	const normalizedPatch = normalizeReviewSketchPatch("accident", patch ?? {});
 
 	const expectedDate = expectedUpdatedAt instanceof Date
 		? expectedUpdatedAt
@@ -131,20 +79,23 @@ export const reviewUpdateFn: ActFn = async (body) => {
 		return throwError(STALE);
 	}
 
-	if (Array.isArray(patch.attachmentsIds)) {
+	if (Array.isArray(normalizedPatch.attachmentsIds)) {
 		await assertReviewAttachments({
 			source: "accident",
 			currentIds: (existing.attachments ?? [])
 				.map((row) => String(row._id ?? ""))
 				.filter(Boolean),
-			nextIds: (patch.attachmentsIds as unknown[]).map((id) =>
+			nextIds: (normalizedPatch.attachmentsIds as unknown[]).map((id) =>
 				String(id)
 			),
 			actorId: String(user._id),
 		});
 	}
 
-	const { doc, relations } = splitReviewRelations("accident", patch);
+	const { doc, relations } = splitReviewRelations(
+		"accident",
+		normalizedPatch,
+	);
 	const updateSet: Record<string, unknown> = { updatedAt: new Date() };
 	const updateUnset: Record<string, unknown> = {};
 	for (const [key, value] of Object.entries(doc)) {
@@ -191,9 +142,11 @@ export const reviewUpdateFn: ActFn = async (body) => {
 		return throwError(SAVE_FAILED);
 	}
 
-	for (const [relation, payload] of Object.entries(relations)) {
-		await applyRelation(id, relation, payload as RelationPayload);
-	}
+	await applyReviewRelations(
+		accident as never,
+		id,
+		relations as never,
+	);
 
 	return await accident.findOne({
 		filters: { _id: id, ...scope },

@@ -15,6 +15,7 @@ import { dashboardSetup } from "./dashboard/mod.ts";
 import { reviewHistorySetup } from "./reviewHistory/mod.ts";
 import { resubmitReportSetup } from "./resubmitReport/mod.ts";
 import { reviewUpdateSetup } from "./reviewUpdate/mod.ts";
+import { reviewUpdateFormAnswersSetup } from "./reviewUpdateFormAnswers/mod.ts";
 
 export const accidentSetup = () => {
 	addSetup();
@@ -32,6 +33,7 @@ export const accidentSetup = () => {
 	reviewHistorySetup();
 	resubmitReportSetup();
 	reviewUpdateSetup();
+	reviewUpdateFormAnswersSetup();
 
 	//chart functions
 	chartSetup();

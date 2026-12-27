@@ -12,6 +12,7 @@ import { resubmitReportSetup } from "./resubmitReport/mod.ts";
 import { reviewHistorySetup } from "./reviewHistory/mod.ts";
 import { reviewReportSetup } from "./reviewReport/mod.ts";
 import { reviewUpdateSetup } from "./reviewUpdate/mod.ts";
+import { reviewUpdateFormAnswersSetup } from "./reviewUpdateFormAnswers/mod.ts";
 import { updateSetup } from "./update/mod.ts";
 
 export { dashboardValidator };
@@ -27,6 +28,7 @@ export const incidentReportSetup = () => {
 	getSyncStatusSetup();
 	reviewReportSetup();
 	reviewUpdateSetup();
+	reviewUpdateFormAnswersSetup();
 	reviewHistorySetup();
 	resubmitReportSetup();
 	incidentReportDashboardSetup();

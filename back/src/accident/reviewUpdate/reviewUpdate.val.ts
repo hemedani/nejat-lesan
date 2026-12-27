@@ -75,6 +75,9 @@ for (const key of SINGLE_RELATION_KEYS) {
 for (const key of MULTI_RELATION_KEYS) {
 	allowed[key] = optional(array(objectIdValidation));
 }
+for (const key of ["office_notes", "sketch_series", "sketch_serial"]) {
+	allowed[key] = optional(nullable(string()));
+}
 
 export const reviewUpdateValidator = () => {
 	return object({
