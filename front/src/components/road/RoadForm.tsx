@@ -7,6 +7,7 @@ import toast from "react-hot-toast";
 
 import { add as addRoad, update as updateRoad } from "@/app/actions/road/add";
 import { gets as getProvincesAction } from "@/app/actions/province/gets";
+import { gets as getCitiesAction } from "@/app/actions/city/gets";
 import { gets as getPositionsAction } from "@/app/actions/position/gets";
 import { unwrapApiResponse, getPatrolErrorMessage } from "@/utils/api-response";
 import type { RoadDetail } from "@/services/road-projections";
@@ -17,6 +18,7 @@ import MyInput from "@/components/atoms/MyInput";
 import RefSelect, { type RefOption } from "@/components/atoms/RefSelect";
 
 type ProvinceOption = { _id: string; name: string };
+type CityOption = { _id: string; name: string };
 type PositionOption = { _id: string; name: string };
 
 export type RoadFormProps = {
@@ -55,9 +57,15 @@ export function RoadForm({ road }: RoadFormProps) {
   const [name, setName] = useState(road?.name ?? "");
   const [origin, setOrigin] = useState(road?.origin ?? "");
   const [destination, setDestination] = useState(road?.destination ?? "");
+  const initialProvinceId = road?.province?._id ?? null;
   const [province, setProvince] = useState<RefOption | null>(
     road?.province?._id && road.province.name
       ? { value: road.province._id, label: road.province.name }
+      : null,
+  );
+  const [city, setCity] = useState<RefOption | null>(
+    road?.city?._id && road.city.name
+      ? { value: road.city._id, label: road.city.name }
       : null,
   );
   const [area, setArea] = useState<GeoLineString | null>(
@@ -68,6 +76,7 @@ export function RoadForm({ road }: RoadFormProps) {
   );
 
   const [provinces, setProvinces] = useState<ProvinceOption[]>([]);
+  const [cities, setCities] = useState<CityOption[]>([]);
   const [positions, setPositions] = useState<PositionOption[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -92,7 +101,34 @@ export function RoadForm({ road }: RoadFormProps) {
     };
   }, []);
 
+  // شهرها از روی استان انتخاب‌شده بارگذاری می‌شوند؛ با تغییر استان فهرست
+  // قبلی باید کنار گذاشته شود تا شهری از استان دیگر قابل انتخاب نباشد.
+  useEffect(() => {
+    if (!province) {
+      setCities([]);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const response = await getCitiesAction({
+          set: { page: 1, limit: 200, provinceIds: [province.value] },
+          get: { _id: 1, name: 1 },
+        });
+        if (!cancelled) {
+          setCities(unwrapApiResponse<CityOption[]>(response) ?? []);
+        }
+      } catch {
+        if (!cancelled) setCities([]);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [province]);
+
   const provinceOptions = useMemo(() => provinces.map(toOption), [provinces]);
+  const cityOptions = useMemo(() => cities.map(toOption), [cities]);
   const positionOptions = useMemo(() => positions.map(toOption), [positions]);
 
   // `RefSelect` فقط شناسه می‌دهد؛ `lanes` به `name` هم نیاز دارد، پس از
@@ -109,6 +145,7 @@ export function RoadForm({ road }: RoadFormProps) {
 
   const [nameError, setNameError] = useState<string | undefined>();
   const [provinceError, setProvinceError] = useState<string | undefined>();
+  const [cityError, setCityError] = useState<string | undefined>();
   const [areaError, setAreaError] = useState<string | undefined>();
 
   async function handleSubmit(event: React.FormEvent) {
@@ -116,6 +153,7 @@ export function RoadForm({ road }: RoadFormProps) {
 
     setNameError(undefined);
     setProvinceError(undefined);
+    setCityError(undefined);
     setAreaError(undefined);
 
     if (!name.trim()) {
@@ -124,6 +162,10 @@ export function RoadForm({ road }: RoadFormProps) {
     }
     if (!province) {
       setProvinceError("انتخاب استان الزامی است.");
+      return;
+    }
+    if (isEdit && province.value !== initialProvinceId && !city) {
+      setCityError("شهر راه را انتخاب کنید");
       return;
     }
     if (!area) {
@@ -143,6 +185,7 @@ export function RoadForm({ road }: RoadFormProps) {
               area,
               lanes: lanesPayload,
               provinceId: province.value,
+              ...(city ? { cityId: city.value } : {}),
             },
           })
         : await addRoad({
@@ -153,6 +196,7 @@ export function RoadForm({ road }: RoadFormProps) {
               area,
               lanes: lanesPayload.length ? lanesPayload : undefined,
               provinceId: province.value,
+              ...(city ? { cityId: city.value } : {}),
             },
           });
 
@@ -192,13 +236,30 @@ export function RoadForm({ road }: RoadFormProps) {
             errorMessage={provinceError}
             instanceId="road-province"
             label="استان"
-            onChange={setProvince}
+            onChange={(next) => {
+              setProvince(next);
+              setCity(null);
+              setCityError(undefined);
+            }}
             onFilter={(input) =>
               provinceOptions.filter((o) => o.label.includes(input)).slice(0, 30)
             }
             options={provinceOptions}
             placeholder="انتخاب استان"
             value={province}
+          />
+          <RefSelect
+            disabled={!province}
+            errorMessage={cityError}
+            instanceId="road-city"
+            label="شهر"
+            onChange={setCity}
+            onFilter={(input) =>
+              cityOptions.filter((o) => o.label.includes(input)).slice(0, 30)
+            }
+            options={cityOptions}
+            placeholder={province ? "انتخاب شهر" : "ابتدا استان را انتخاب کنید"}
+            value={city}
           />
           <MyInput
             label="مبدأ (اختیاری)"

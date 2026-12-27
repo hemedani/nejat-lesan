@@ -47,6 +47,7 @@ export const REVIEW_QUEUE_STATUSES: ReviewStatus[] = [
   "submitted",
   "under_review",
   "returned",
+  "rejected",
 ];
 
 export const REVIEW_ARCHIVE_STATUSES: ReviewStatus[] = ["approved", "completed"];

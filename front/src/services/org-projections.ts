@@ -16,6 +16,14 @@ export const organizationListItemProjection = {
   module_flags: 1,
   location: 1,
   location_zoom: 1,
+  province: {
+    _id: 1,
+    name: 1,
+  },
+  city: {
+    _id: 1,
+    name: 1,
+  },
   road: {
     _id: 1,
     name: 1,
@@ -134,6 +142,8 @@ export type OrganizationListItem = {
   /** GeoJSON Point — ترتیب سیم [longitude, latitude] است. */
   location?: { type: string; coordinates: number[] };
   location_zoom?: number;
+  province?: { _id?: string; name?: string };
+  city?: { _id?: string; name?: string };
   road?: {
     _id?: string;
     name: string;

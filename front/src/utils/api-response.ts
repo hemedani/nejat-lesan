@@ -60,6 +60,9 @@ export function getPatrolErrorMessage(error: unknown): string {
     "متر باید",
     "تعداد فوتی",
     "ویرایش گزارش انجام نشد",
+    "پاسخ‌های فرم",
+    "فرم این گزارش",
+    "به فرمی متصل نیست",
   ];
   if (reviewEditPassThrough.some((fragment) => message.includes(fragment))) {
     return message;

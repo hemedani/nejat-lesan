@@ -11,9 +11,13 @@ import {
   suggestReportNumber,
   type AdminNumberSuggestion,
 } from "@/app/actions/incident_report/admin";
+import { reviewReport } from "@/app/actions/accident/reviewReport";
+import { reviewIncidentReport } from "@/app/actions/incident_report/reviewReport";
+import { reviewProjection } from "@/services/patrol-projections";
+import { unwrapApiResponse } from "@/utils/api-response";
 import { Button } from "@/components/atoms/Button";
 import { DarkModal } from "@/components/patrol/DarkModal";
-import { Notice, UnavailableNote } from "@/components/patrol/ui";
+import { Notice } from "@/components/patrol/ui";
 import { getPatrolErrorMessage } from "@/utils/api-response";
 import { patrolManagerRoutes } from "@/utils/patrol-manager-routes";
 import { reviewStatusMeta } from "@/utils/patrol-status";
@@ -31,7 +35,7 @@ import {
   AdminField,
 } from "./shared";
 
-type Busy = "renumber" | "archive" | "restore" | null;
+type Busy = "renumber" | "archive" | "restore" | "reviewRestore" | null;
 
 /**
  * FR-019 «مدیریت پرونده» modal on the case page.
@@ -73,6 +77,9 @@ export function CaseAdminModal({
   const [renumberFormError, setRenumberFormError] = useState<string | null>(null);
   const [archiveError, setArchiveError] = useState<string | null>(null);
   const [restoreError, setRestoreError] = useState<string | null>(null);
+  const [reviewRestoreError, setReviewRestoreError] = useState<string | null>(
+    null,
+  );
   const [loadError, setLoadError] = useState<string | null>(null);
   const [busy, setBusy] = useState<Busy>(null);
 
@@ -87,6 +94,7 @@ export function CaseAdminModal({
     setRenumberFormError(null);
     setArchiveError(null);
     setRestoreError(null);
+    setReviewRestoreError(null);
     setLoadError(null);
     setBusy(null);
     setCurrentNumber(reportNumber ?? "");
@@ -193,6 +201,29 @@ export function CaseAdminModal({
       onClose();
     } catch (cause) {
       setRestoreError(getPatrolErrorMessage(cause));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const submitReviewRestore = async () => {
+    if (busy) return;
+    setBusy("reviewRestore");
+    setReviewRestoreError(null);
+    try {
+      const request = {
+        set: { reportId, action: "restore" },
+        get: reviewProjection as never,
+      } as never;
+      const response = source === "incident_report"
+        ? await reviewIncidentReport(request)
+        : await reviewReport(request);
+      unwrapApiResponse(response);
+      toast.success("گزارش ردشده به بررسی بازگردانده شد.");
+      await onChanged();
+      onClose();
+    } catch (cause) {
+      setReviewRestoreError(getPatrolErrorMessage(cause));
     } finally {
       setBusy(null);
     }
@@ -349,10 +380,27 @@ export function CaseAdminModal({
           </>
         )}
 
-        <UnavailableNote>
-          بازگردانی پرونده ردشده پشتیبانی نمی‌شود؛ وضعیت «ردشده» در چرخه بررسی
-          گزارش‌ها وجود ندارد.
-        </UnavailableNote>
+        {reviewStatus === "rejected" && (
+          <div className="space-y-2 rounded-xl border border-line bg-surface-sunken p-3">
+            <h4 className="text-xs font-semibold text-fg">بازگردانی پرونده ردشده</h4>
+            <p className="text-[11px] leading-6 text-fg-faint">
+              گزارش ردشده به وضعیت «در حال بررسی» بازمی‌گردد و دلیل رد پاک می‌شود.
+            </p>
+            {reviewRestoreError && (
+              <Notice tone="rose">{reviewRestoreError}</Notice>
+            )}
+            <div className="flex justify-end">
+              <Button
+                size="sm"
+                loading={busy === "reviewRestore"}
+                disabled={Boolean(busy) && busy !== "reviewRestore"}
+                onClick={() => void submitReviewRestore()}
+              >
+                بازگردانی به بررسی
+              </Button>
+            </div>
+          </div>
+        )}
 
         <Link
           href={patrolManagerRoutes.adminHistory({ reportId, source })}

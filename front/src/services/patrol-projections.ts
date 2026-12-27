@@ -31,6 +31,9 @@ export const reportDetailProjection = {
   attachments: { _id: 1, name: 1, type: 1, size: 1, category: 1, sequence: 1 },
   lane: { _id: 1, name: 1 }, area_usages: { _id: 1, name: 1 },
   light_status: { _id: 1, name: 1 }, air_statuses: { _id: 1, name: 1 },
+  form_definition_id: 1, form_title: 1, form_icon: 1, form_version: 1,
+  form_answers: 1, dynamic_answers: 1, office_notes: 1, sketch_series: 1,
+  sketch_serial: 1, review_reject_reason: 1, review_duplicate_report_id: 1,
 } as const;
 
 /**
@@ -45,7 +48,8 @@ export const reportDetailProjection = {
  * schemas and cannot share one.
  */
 export const reviewProjection = {
-  _id: 1, report_id: 1, review_status: 1, review_reason: 1, reviewed_at: 1,
+  _id: 1, report_id: 1, review_status: 1, review_reason: 1,
+  review_reject_reason: 1, review_duplicate_report_id: 1, reviewed_at: 1,
   completed_at: 1, reviewer: { _id: 1, first_name: 1, last_name: 1, personnel_code: 1 },
 } as const;
 

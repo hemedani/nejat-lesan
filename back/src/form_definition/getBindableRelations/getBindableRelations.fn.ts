@@ -1,6 +1,9 @@
 import { type ActFn } from "@deps";
 import { throwError } from "@lib";
-import { bindableRelationsFor } from "../helpers.ts";
+import {
+	bindablePureFieldsFor,
+	bindableRelationsFor,
+} from "../helpers.ts";
 
 /**
  * The relations a form question may bind to, read from the target model itself.
@@ -15,5 +18,9 @@ export const getBindableRelationsFn: ActFn = async (body) => {
 		return throwError("نوع فرم معتبر نیست");
 	}
 
-	return { formKind: resolved, relations: bindableRelationsFor(resolved) };
+	return {
+		formKind: resolved,
+		relations: bindableRelationsFor(resolved),
+		pure: bindablePureFieldsFor(resolved),
+	};
 };

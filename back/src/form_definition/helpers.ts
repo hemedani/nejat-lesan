@@ -432,6 +432,8 @@ export const checkReferenceModels = async (
 export interface BindableRelation {
 	/** The relation name as written in a `binding.path`, e.g. `road_defects`. */
 	path: string;
+	/** Persian label for the model the relation points at, e.g. `نوع برخورد`. */
+	label: string;
 	/** The model the relation points at, e.g. `road_defect`. */
 	schemaName: string;
 	/** True for a `multiple` relation, whose bound key ends in `Ids`. */
@@ -439,6 +441,93 @@ export interface BindableRelation {
 	/** True when the relation must be supplied. */
 	required: boolean;
 }
+
+/** A top-level pure field a `pure` binding may target. */
+export interface BindablePureField {
+	/** The pure key as written in a `binding.path`, e.g. `date_of_accident`. */
+	path: string;
+	/** Persian label for the field, falling back to the path itself. */
+	label: string;
+}
+
+/**
+ * Persian labels for relation target models and reference sources.
+ *
+ * Shared with the builder through `getBindableRelations`, so the dropdown shows
+ * «نوع برخورد — collision_type» rather than a bare snake_case relation name.
+ * Mirrors `REFERENCE_MODEL_LABELS` in the frontend; unknown models fall back to
+ * the raw schema name rather than rendering empty.
+ */
+export const MODEL_LABELS: Record<string, string> = {
+	accident_process: "فرآیند تصادف",
+	air_pollution_zone: "منطقه آلودگی هوا",
+	air_status: "وضعیت هوا",
+	area_usage: "کاربری منطقه",
+	body_insurance_co: "شرکت بیمه بدنه",
+	city: "شهر",
+	city_zone: "محدوده شهری",
+	collision_type: "نوع برخورد",
+	croquis_type: "نوع کروکی",
+	damage_severity: "شدت خسارت",
+	driver_status: "وضعیت راننده",
+	equipment_damage: "تجهیزات آسیب‌دیده",
+	fault_status: "وضعیت تقصیر",
+	human_reason: "دلیل انسانی",
+	incident_severity: "شدت رخداد",
+	injury_status: "وضعیت مصدومیت",
+	light_status: "وضعیت روشنایی",
+	max_damage_section: "بیشترین بخش آسیب‌دیده",
+	motion_direction: "جهت حرکت",
+	organization: "سازمان",
+	patrol_unit: "یگان گشت",
+	plaque_type: "نوع پلاک",
+	plaque_usage: "کاربری پلاک",
+	police_station: "کلانتری",
+	position: "موقعیت / خط عبور",
+	province: "استان",
+	road: "جاده",
+	road_defect: "عیب راه",
+	road_repair_type: "نوع تعمیر راه",
+	road_situation: "نوع راه",
+	road_surface_condition: "سطح راه",
+	ruling_type: "وضعیت خط‌کشی",
+	shoulder_status: "وضعیت شانه",
+	township: "بخش",
+	traffic_zone: "محدوده تردد",
+	type: "شدت تصادف",
+	vehicle: "وسیله نقلیه",
+	vehicle_final_status: "وضعیت نهایی خودرو",
+	vehicle_reason: "دلیل خودرو",
+	vehicle_type: "نوع وسیله",
+};
+
+/** Persian labels for pure fields a form question can write into. */
+export const PURE_FIELD_LABELS: Record<string, string> = {
+	date_of_accident: "تاریخ تصادف",
+	occurred_at: "زمان وقوع",
+	location: "موقعیت مکانی",
+	gps_coords: "مختصات GPS",
+	gps_accuracy: "دقت مکانی",
+	travel_direction: "مسیر عبور",
+	kilometer: "کیلومتر",
+	meter: "متر",
+	description: "شرح",
+	officer_cause_description: "شرح علت توسط مأمور",
+	is_hazard: "خطرناک",
+	needs_repair: "نیاز به تعمیر",
+	follow_up_required: "نیاز به پیگیری",
+	temporary_action: "اقدام موقت",
+	dead_count: "تعداد فوتی",
+	injured_count: "تعداد مجروح",
+	has_witness: "دارای شاهد",
+	news_number: "شماره خبر",
+	police_present: "حضور پلیس",
+	police_expert_name: "نام کارشناس پلیس",
+	police_arrival_time: "زمان حضور پلیس",
+	reported_at: "زمان ثبت گزارش",
+	incident_payload: "جزئیات حادثه",
+	incident_type: "نوع رخداد",
+};
 
 /**
  * Relations the backend fills in itself, so an author must not bind a question
@@ -470,6 +559,7 @@ export const bindableRelationsFor = (
 		if (SERVER_OWNED_TARGETS.has(schemaName)) continue;
 		result.push({
 			path,
+			label: MODEL_LABELS[schemaName] ?? schemaName,
 			schemaName,
 			multi: relation.type !== "single",
 			required: relation.optional !== true,
@@ -478,6 +568,22 @@ export const bindableRelationsFor = (
 	// Stable order so the builder's dropdown does not reshuffle between calls.
 	result.sort((a, b) => a.path.localeCompare(b.path));
 	return result;
+};
+
+/**
+ * Every pure field a `pure` binding may target on a form kind's target model.
+ *
+ * The builder used to offer only relation paths, so the `date_of_accident`-style
+ * bindings that exist in seed forms could not be authored in the UI at all.
+ */
+export const bindablePureFieldsFor = (
+	formKind: string,
+): BindablePureField[] => {
+	const targetName = targetModelFor(formKind);
+	const pures = schemasFor()[targetName]?.pure ?? {};
+	return Object.keys(pures)
+		.map((path) => ({ path, label: PURE_FIELD_LABELS[path] ?? path }))
+		.sort((a, b) => a.path.localeCompare(b.path));
 };
 
 /** The target model a form kind's answers are stored in. */
@@ -668,13 +774,14 @@ export const checkIcons = (
  */
 export const referenceModelsFor = async (
 	models: Record<string, unknown>,
-): Promise<Array<{ model: string; hasRecords: boolean }>> => {
-	const result: Array<{ model: string; hasRecords: boolean }> = [];
+): Promise<Array<{ model: string; hasRecords: boolean; count: number }>> => {
+	const result: Array<{ model: string; hasRecords: boolean; count: number }> =
+		[];
 	for (const model of REFERENCE_MODEL_NAMES) {
 		const target = getReferenceModel(models, model);
 		if (!target) continue;
 		const count = await target.countDocument({ filter: {} });
-		result.push({ model, hasRecords: count > 0 });
+		result.push({ model, hasRecords: count > 0, count });
 	}
 	return result;
 };

@@ -1,7 +1,7 @@
 import type { ReviewHistoryItem } from "@/types/patrol";
 import { formatDate, fullName } from "@/components/patrol/ReportList";
 
-const labels: Record<ReviewHistoryItem["action"], string> = { submitted: "ارسال گزارش", started_review: "شروع بررسی", returned: "برگشت برای اصلاح", resubmitted: "ارسال مجدد", approved: "تأیید گزارش", completed: "تکمیل گزارش", reopened: "بازگشایی گزارش" };
+const labels: Record<ReviewHistoryItem["action"], string> = { submitted: "ارسال گزارش", started_review: "شروع بررسی", returned: "برگشت برای اصلاح", resubmitted: "ارسال مجدد", approved: "تأیید گزارش", completed: "تکمیل گزارش", reopened: "بازگشایی گزارش", rejected: "رد گزارش", restored: "بازگردانی به بررسی" };
 
 export function ReviewHistory({ items }: { items: ReviewHistoryItem[] }) {
   if (!items.length) return <p className="text-sm text-fg-faint">سابقه‌ای برای این گزارش ثبت نشده است.</p>;

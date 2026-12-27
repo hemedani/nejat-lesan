@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import MyInput from "@/components/atoms/MyInput";
 import { Field, FieldGrid, joinNames } from "@/components/report/kit";
-import { Notice, UnavailableNote } from "@/components/patrol/ui";
+import { Notice } from "@/components/patrol/ui";
 import {
   BoolField,
   DecimalField,
@@ -98,16 +98,6 @@ export function BasicFieldsEditor({
           <ReadOnlyFields source={source} draft={draft} />
         )}
       </section>
-
-      <UnavailableNote>
-        تغییر نوع گزارش و ویرایش پاسخ‌های فرم در این نسخه پشتیبانی نمی‌شود؛ فقط
-        فیلدهای ذخیره‌شده قابل ویرایش‌اند.
-      </UnavailableNote>
-      {source === "accident" && (
-        <UnavailableNote>
-          توضیحات دفتر جدا از فیلدهای موجود مدل داده ذخیره نمی‌شود.
-        </UnavailableNote>
-      )}
     </div>
   );
 }

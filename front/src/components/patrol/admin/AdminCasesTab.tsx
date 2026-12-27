@@ -3,14 +3,17 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 
+import toast from "react-hot-toast";
+import { reviewReport } from "@/app/actions/accident/reviewReport";
+import { reviewIncidentReport } from "@/app/actions/incident_report/reviewReport";
 import { fetchOversightList } from "@/app/actions/incident_report/getOversightList";
+import { reviewProjection } from "@/services/patrol-projections";
 import {
   EmptyState,
   PageSkeleton,
   RetryErrorBox,
-  UnavailableNote,
 } from "@/components/patrol/ui";
-import { getPatrolErrorMessage } from "@/utils/api-response";
+import { getPatrolErrorMessage, unwrapApiResponse } from "@/utils/api-response";
 import { patrolManagerRoutes } from "@/utils/patrol-manager-routes";
 import { reportDetailHref } from "@/utils/report-routes";
 import {
@@ -38,6 +41,7 @@ export function AdminCasesTab() {
   const [rows, setRows] = useState<OversightRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [restoringKey, setRestoringKey] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -59,6 +63,28 @@ export function AdminCasesTab() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  const restoreRejected = async (row: OversightRow) => {
+    const key = `${row.source}:${row._id}`;
+    setRestoringKey(key);
+    setError(null);
+    try {
+      const request = {
+        set: { reportId: row._id, action: "restore" },
+        get: reviewProjection as never,
+      } as never;
+      const response = row.source === "incident_report"
+        ? await reviewIncidentReport(request)
+        : await reviewReport(request);
+      unwrapApiResponse(response);
+      toast.success("گزارش ردشده به بررسی بازگردانده شد.");
+      await load();
+    } catch (cause) {
+      setError(getPatrolErrorMessage(cause));
+    } finally {
+      setRestoringKey(null);
+    }
+  };
 
   if (loading) return <PageSkeleton blocks={[96, 280]} />;
   if (error) return <RetryErrorBox message={error} onRetry={() => void load()} />;
@@ -105,16 +131,30 @@ export function AdminCasesTab() {
                         </span>
                       </td>
                       <td className={ADMIN_TD_CLASS}>
-                        <Link
-                          href={reportDetailHref(
-                            patrolManagerRoutes.root(),
-                            row._id,
-                            row.source,
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Link
+                            href={reportDetailHref(
+                              patrolManagerRoutes.root(),
+                              row._id,
+                              row.source,
+                            )}
+                            className={CASE_LINK_CLASS}
+                          >
+                            مدیریت پرونده
+                          </Link>
+                          {row.review_status === "rejected" && (
+                            <button
+                              type="button"
+                              disabled={restoringKey === `${row.source}:${row._id}`}
+                              onClick={() => void restoreRejected(row)}
+                              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-tint-border bg-tint-soft px-3 py-2 text-xs font-semibold text-tint-fg transition-colors hover:bg-surface-hover disabled:opacity-50"
+                            >
+                              {restoringKey === `${row.source}:${row._id}`
+                                ? "در حال بازگردانی..."
+                                : "بازگردانی"}
+                            </button>
                           )}
-                          className={CASE_LINK_CLASS}
-                        >
-                          مدیریت پرونده
-                        </Link>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -126,12 +166,6 @@ export function AdminCasesTab() {
           <EmptyState message="پرونده فعالی وجود ندارد." />
         )}
       </section>
-
-      <UnavailableNote>
-        بازگردانی پرونده‌های ردشده در چرخه بررسی فعلی پشتیبانی نمی‌شود؛ وضعیت
-        «ردشده» در مدل داده گزارش‌ها وجود ندارد و فقط پرونده‌های بایگانی‌شده از
-        این بخش قابل بازیابی‌اند.
-      </UnavailableNote>
     </div>
   );
 }

@@ -11,6 +11,8 @@ const ACTION_LABELS: Record<ReviewHistoryItem["action"], string> = {
   approved: "تأیید",
   completed: "تکمیل",
   reopened: "بازگشایی",
+  rejected: "رد گزارش",
+  restored: "بازگردانی به بررسی",
 };
 
 const ACTION_TONES: Record<ReviewHistoryItem["action"], string> = {
@@ -21,6 +23,8 @@ const ACTION_TONES: Record<ReviewHistoryItem["action"], string> = {
   approved: "text-success-fg",
   completed: "text-success-fg",
   reopened: "text-warning-fg",
+  rejected: "text-danger-fg",
+  restored: "text-info-fg",
 };
 
 /**

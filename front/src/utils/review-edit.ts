@@ -94,12 +94,16 @@ const FIELD_LABELS: Record<string, string> = {
 	equipmentDamagesIds: "خسارات تجهیزات",
 	roadSurfaceConditionsIds: "وضعیت سطح راه",
 	attachmentsIds: "مستندات",
+	office_notes: "توضیحات دفتر",
+	sketch_series: "شماره سری کروکی",
+	sketch_serial: "شماره سریال کروکی",
 };
 
-const scalarSpec = (key: string): KeySpec => ({
+const scalarSpec = (key: string, office = false): KeySpec => ({
 	key,
 	label: FIELD_LABELS[key] ?? key,
 	kind: "scalar",
+	office,
 });
 
 const singleSpec = (
@@ -430,7 +434,7 @@ export function decisionBlockedByDirty(
 	return !!dirty && (action === "approve" || action === "complete");
 }
 
-const normalizeNumberText = (value: string): string => {
+export const normalizeNumberText = (value: string): string => {
 	let result = "";
 	for (const char of value ?? "") {
 		const code = char.codePointAt(0) ?? 0;
@@ -668,7 +672,26 @@ export function reviewDraftError(
 			return "دقت مکانی نامعتبر است";
 		}
 	}
+	if (
+		"office_notes" in patch && patch.office_notes !== null &&
+		patch.office_notes !== undefined &&
+		typeof patch.office_notes !== "string"
+	) {
+		return "توضیحات دفتر نامعتبر است";
+	}
 	if (source === "accident") {
+		for (const key of ["sketch_series", "sketch_serial"]) {
+			if (!(key in patch)) continue;
+			const value = patch[key];
+			if (value === null || value === undefined || value === "") continue;
+			if (typeof value !== "string") {
+				return "شماره سری و سریال کروکی باید فقط شامل ارقام باشد";
+			}
+			const normalized = normalizeNumberText(value.trim());
+			if (!/^\d{1,30}$/.test(normalized)) {
+				return "شماره سری و سریال کروکی باید فقط شامل ارقام باشد";
+			}
+		}
 		for (const key of ["dead_count", "injured_count"]) {
 			if (!(key in patch) || patch[key] === null) continue;
 			const count = patch[key];

@@ -6,6 +6,7 @@ import type { Binding, FieldNode, FormDefinition } from "@forms";
 
 import {
 	getBindableRelations,
+	type BindablePureField,
 	type BindableRelation,
 } from "@/app/actions/form_definition/getBindableRelations";
 import { FORM_KIND_LABELS, type FormKind } from "./form-types";
@@ -36,6 +37,7 @@ export function BindingEditor({
 	onPatch: (patch: Partial<FieldNode>) => void;
 }) {
 	const [relations, setRelations] = useState<BindableRelation[]>([]);
+	const [pureFields, setPureFields] = useState<BindablePureField[]>([]);
 	const [loading, setLoading] = useState(true);
 
 	useEffect(() => {
@@ -43,10 +45,18 @@ export function BindingEditor({
 		setLoading(true);
 		void (async () => {
 			try {
-				const { relations } = await getBindableRelations({ set: { formKind } });
-				if (alive) setRelations(relations);
+				const { relations, pure } = await getBindableRelations({
+					set: { formKind },
+				});
+				if (alive) {
+					setRelations(relations);
+					setPureFields(pure);
+				}
 			} catch {
-				if (alive) setRelations([]);
+				if (alive) {
+					setRelations([]);
+					setPureFields([]);
+				}
 			} finally {
 				if (alive) setLoading(false);
 			}
@@ -74,6 +84,20 @@ export function BindingEditor({
 		: binding.kind === "dto"
 		? binding.dto
 		: binding.path;
+	const selectedKind = !binding || binding.kind === "dynamic"
+		? ""
+		: binding.kind;
+	const selectedValue = selectedPath && selectedKind
+		? `${selectedKind}:${selectedPath}`
+		: "";
+	const knownOptions = inRepeatable
+		? relations.map((relation) => `dto:${relation.path}`)
+		: [
+			...relations.map((relation) => `relation:${relation.path}`),
+			...pureFields.map((field) => `pure:${field.path}`),
+		];
+	const selectedIsStale = Boolean(selectedValue) &&
+		!knownOptions.includes(selectedValue);
 
 	return (
 		<div className="rounded-lg border border-line bg-surface-sunken p-3">
@@ -86,30 +110,39 @@ export function BindingEditor({
 
 			<select
 				className="w-full rounded-lg border border-line bg-surface-sunken p-2 text-sm"
-				value={selectedPath ?? ""}
+				value={selectedValue}
 				disabled={loading}
 				onChange={(event) => {
-					const value = event.target.value;
-					if (!value) {
+					const raw = event.target.value;
+					if (!raw) {
 						onPatch({ binding: undefined });
 						return;
 					}
-					const relation = relations.find((row) => row.path === value);
-					if (inRepeatable) {
+					const colon = raw.indexOf(":");
+					const kind = raw.slice(0, colon);
+					const path = raw.slice(colon + 1);
+					if (kind === "dto") {
 						onPatch({
 							binding: {
 								kind: "dto",
-								dto: value,
+								dto: path,
 								field: node.key,
 								from: node.key,
 							} satisfies Binding,
 						});
 						return;
 					}
+					if (kind === "pure") {
+						onPatch({
+							binding: { kind: "pure", path } satisfies Binding,
+						});
+						return;
+					}
+					const relation = relations.find((row) => row.path === path);
 					onPatch({
 						binding: {
 							kind: "relation",
-							path: value,
+							path,
 							multi: relation?.multi,
 						} satisfies Binding,
 					});
@@ -118,20 +151,68 @@ export function BindingEditor({
 				<option value="">
 					{loading ? "در حال دریافت…" : "ذخیره آزاد (بدون اتصال)"}
 				</option>
-				{relations.map((relation) => (
-					<option key={relation.path} value={relation.path}>
-						{relation.path}
-						{relation.multi ? " (چند انتخابی)" : ""}
-						{relation.required ? " — الزامی" : ""}
+				{selectedIsStale && (
+					<option value={selectedValue}>
+						{selectedPath} — این اتصال در مدل فعلی معتبر نیست
 					</option>
-				))}
+				)}
+				{inRepeatable ? (
+					<optgroup label="ستون‌های ردیف تکراری (DTO)">
+						{relations.map((relation) => (
+							<option key={`dto:${relation.path}`} value={`dto:${relation.path}`}>
+								{relation.label} — {relation.path} (ردیف «{node.label}»)
+							</option>
+						))}
+					</optgroup>
+				) : (
+					<>
+						<optgroup label="روابط مدل">
+							{relations.map((relation) => (
+								<option
+									key={`relation:${relation.path}`}
+									value={`relation:${relation.path}`}
+								>
+									{relation.label} — {relation.path}
+									{relation.multi ? " (چند انتخابی)" : ""}
+									{relation.required ? " — الزامی" : ""}
+								</option>
+							))}
+						</optgroup>
+						{pureFields.length > 0 && (
+							<optgroup label="فیلدهای ساده">
+								{pureFields.map((field) => (
+									<option
+										key={`pure:${field.path}`}
+										value={`pure:${field.path}`}
+									>
+										{field.label} — {field.path}
+									</option>
+								))}
+							</optgroup>
+						)}
+					</>
+				)}
 			</select>
+
+			{selectedIsStale && (
+				<p className="mt-2 text-xs text-warning-fg">
+					این اتصال در مدل فعلی معتبر نیست.
+				</p>
+			)}
 
 			{binding?.kind === "relation" && (
 				<p className="mt-2 text-[11px] text-fg-muted">
 					کلید ارسالی:{" "}
 					<code className="rounded bg-surface-hover px-1">
 						{relationSetKeyFor(binding.path, binding.multi)}
+					</code>
+				</p>
+			)}
+			{binding?.kind === "pure" && (
+				<p className="mt-2 text-[11px] text-fg-muted">
+					کلید ارسالی:{" "}
+					<code className="rounded bg-surface-hover px-1">
+						{binding.path}
 					</code>
 				</p>
 			)}

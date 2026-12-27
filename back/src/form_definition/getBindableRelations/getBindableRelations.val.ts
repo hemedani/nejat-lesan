@@ -15,5 +15,6 @@ export const getBindableRelationsValidator = () =>
 		get: object({
 			formKind: optional(enums([0, 1])),
 			relations: optional(enums([0, 1])),
+			pure: optional(enums([0, 1])),
 		}),
 	});

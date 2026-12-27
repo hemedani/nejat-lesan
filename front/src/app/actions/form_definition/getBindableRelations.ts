@@ -7,11 +7,20 @@ import { AppApi } from "@/services/api";
 export interface BindableRelation {
   /** Relation name as written in a binding's `path`, e.g. `road_defects`. */
   path: string;
+  /** Persian label for the target model, e.g. `نوع برخورد`. */
+  label: string;
   /** The model it points at, e.g. `road_defect`. */
   schemaName: string;
   /** True for a multiple relation, whose bound key ends in `Ids`. */
   multi: boolean;
   required: boolean;
+}
+
+export interface BindablePureField {
+  /** Pure-field key as written in a binding's `path`. */
+  path: string;
+  /** Persian label, falling back to the path. */
+  label: string;
 }
 
 /**
@@ -32,17 +41,18 @@ export async function getBindableRelations(request: {
       act: "getBindableRelations",
       details: {
         set: request.set,
-        get: { formKind: 1, relations: 1 },
+        get: { formKind: 1, relations: 1, pure: 1 },
       },
     },
     { token: token?.value },
   );
   const value = response as {
     success?: boolean;
-    body?: { relations?: BindableRelation[] };
+    body?: { relations?: BindableRelation[]; pure?: BindablePureField[] };
   };
   return {
     success: value?.success ?? false,
     relations: value?.body?.relations ?? [],
+    pure: value?.body?.pure ?? [],
   };
 }

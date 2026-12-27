@@ -159,7 +159,47 @@ export function FieldEditor({
 					<span className="mt-1 block text-xs text-fg-muted">
 						گزینه‌ها از همین مدل در سرور خوانده می‌شوند و نباید دستی وارد شوند.
 					</span>
+					<span className="mt-2 block rounded-lg border border-line bg-surface-sunken px-2 py-1.5 text-xs text-fg-muted">
+						<strong className="text-fg">منبع گزینه‌ها:</strong> از مدل «
+						{currentModel
+							? REFERENCE_MODEL_LABELS[currentModel] ?? currentModel
+							: "—"}»{" "}
+						{currentModel && (
+							<code className="rounded bg-surface-hover px-1">
+								{currentModel}
+							</code>
+						)}
+						{selectedModel && (
+							<>
+								{" "}— {selectedModel.count.toLocaleString("fa-IR")} رکورد
+							</>
+						)}
+					</span>
 				</label>
+			)}
+
+			{node.binding && node.binding.kind !== "dynamic" && (
+				<div className="rounded-lg border border-line bg-surface-sunken px-3 py-2 text-xs text-fg-muted">
+					<strong className="text-fg">پاسخ در فیلد</strong>{" "}
+					<code className="rounded bg-surface-hover px-1">
+						{node.binding.kind === "relation"
+							? node.binding.path
+							: node.binding.kind === "pure"
+							? node.binding.path
+							: node.binding.dto}
+					</code>{" "}
+					ذخیره می‌شود.
+				</div>
+			)}
+
+			{hasOptions && (
+				<div className="rounded-lg border border-line bg-surface-sunken px-3 py-2 text-xs text-fg-muted">
+					<strong className="text-fg">منبع گزینه‌ها:</strong> فهرست دستی (
+					{(node.options?.kind === "literal"
+						? node.options.items?.length ?? 0
+						: 0).toLocaleString("fa-IR")}{" "}
+					گزینه)
+				</div>
 			)}
 
 			<BindingEditor

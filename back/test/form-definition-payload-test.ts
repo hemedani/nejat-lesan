@@ -129,7 +129,7 @@ const CLIENT_CALLS: ClientCall[] = [
 		client: "front",
 		where: "front/src/app/actions/form_definition/getBindableRelations.ts",
 		act: "getBindableRelations",
-		details: { set: {}, get: { formKind: 1, relations: 1 } },
+		details: { set: {}, get: { formKind: 1, relations: 1, pure: 1 } },
 	},
 	{
 		client: "front",
@@ -164,7 +164,7 @@ Deno.test("contract: `get` is a want-marker, so every field accepts 0 and 1", ()
 		{ act: "activate", fields: ["success", "version", "status", "message"] },
 		{ act: "getReferenceModels", fields: ["models"] },
 		{ act: "getReferenceOptions", fields: ["model", "items"] },
-		{ act: "getBindableRelations", fields: ["formKind", "relations"] },
+		{ act: "getBindableRelations", fields: ["formKind", "relations", "pure"] },
 		{ act: "validate", fields: ["errors", "warnings", "blockedPages", "canSubmit"] },
 	];
 

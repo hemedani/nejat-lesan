@@ -4,16 +4,21 @@ import dynamic from "next/dynamic";
 import { useSelectStyles } from "@/utils/select-styles";
 
 /**
- * `react-select/async` پشت `dynamic(..., { ssr: false })` تایپش را از دست
- * می‌دهد و هر فرمی که از آن استفاده کند ناچار `as any` می‌نویسد — همان چیزی
- * که `FormCreateCity` و هم‌خانواده‌هایش را وادار کرده کل فایل را با
+ * `react-select` پشت `dynamic(..., { ssr: false })` تایپش را از دست می‌دهد و
+ * هر فرمی که از آن استفاده کند ناچار `as any` می‌نویسد — همان چیزی که
+ * `FormCreateCity` و هم‌خانواده‌هایش را وادار کرده کل فایل را با
  * `eslint-disable` بگذرانند.
  *
- * این پوشش تایپ را نگه می‌دارد: ژنریک‌ها تا `AsyncSelect` می‌رسند و مصرف‌کننده
+ * این پوشش تایپ را نگه می‌دارد: ژنریک‌ها تا `Select` می‌رسند و مصرف‌کننده
  * بدون cast تایپ می‌شود. کنترل‌شده است (نه RHF) تا بشود در فرم‌های
  * `useState` هم استفاده‌اش کرد.
+ *
+ * از `react-select/async` استفاده نمی‌کنیم: `cacheOptions` نخستین فهرست خالی
+ * را برای همیشه نگه می‌داشت و منو خالی می‌ماند. همه‌ی مصرف‌کننده‌ها از قبل
+ * `options` را بارگذاری می‌کنند و فیلتر را سمت کلاینت با `onFilter` انجام
+ * می‌دهند، پس `Select` ساده کافی است.
  */
-const AsyncSelect = dynamic(() => import("react-select/async"), { ssr: false });
+const Select = dynamic(() => import("react-select"), { ssr: false });
 
 export type RefOption = { value: string; label: string };
 
@@ -61,20 +66,31 @@ export function RefSelect(props: RefSelectProps) {
 
   const styles = useSelectStyles(errorMessage);
 
-  const loadOptions = (input: string) =>
-    onFilter ? onFilter(input) : options;
+  const filterOption = (
+    option: unknown,
+    inputValue: string,
+  ): boolean => {
+    const input = inputValue.trim().toLowerCase();
+    if (!input) return true;
+    const rows = onFilter
+      ? onFilter(inputValue)
+      : options.filter((row) =>
+        row.label.toLowerCase().includes(input) ||
+        row.value.toLowerCase().includes(input)
+      );
+    const value = (option as RefOption | undefined)?.value;
+    return rows.some((row) => row.value === value);
+  };
 
   return (
     <div className="space-y-1">
       <label className="block text-sm font-medium text-fg-muted">{label}</label>
-      <AsyncSelect
-        cacheOptions
-        defaultOptions
+      <Select
         instanceId={instanceId}
         isClearable={!multiple && !disabled}
         isDisabled={disabled}
         isMulti={multiple}
-        loadOptions={async (input: string) => loadOptions(input)}
+        filterOption={filterOption}
         onChange={(opt) => {
           if (multiple) {
             onChange((opt as RefOption[] | null) ?? []);

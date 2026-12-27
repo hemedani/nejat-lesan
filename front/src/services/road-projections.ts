@@ -20,6 +20,7 @@ export const roadListProjection = {
   destination: 1,
   total_length_meters: 1,
   province: { _id: 1, name: 1 },
+  city: { _id: 1, name: 1 },
 } as const satisfies RoadGetsGet;
 
 export const roadDetailProjection = {
@@ -29,6 +30,7 @@ export const roadDetailProjection = {
   createdAt: 1,
   updatedAt: 1,
   province: { _id: 1, name: 1, english_name: 1 },
+  city: { _id: 1, name: 1 },
   registrer: { _id: 1, first_name: 1, last_name: 1 },
 } as const satisfies RoadGetGet;
 
@@ -39,6 +41,7 @@ export type RoadListItem = {
   destination?: string;
   total_length_meters?: number;
   province?: { _id?: string; name?: string; english_name?: string };
+  city?: { _id?: string; name?: string };
 };
 
 export type RoadDetail = RoadListItem & {

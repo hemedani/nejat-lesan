@@ -1,4 +1,9 @@
-import type { GeoPoint, ReviewStatus, SyncStatus } from "./patrol";
+import type {
+  GeoPoint,
+  ReviewRejectCode,
+  ReviewStatus,
+  SyncStatus,
+} from "./patrol";
 
 /**
  * Which collection a report row came from.
@@ -155,7 +160,9 @@ export type ReviewHistoryItem = {
     | "resubmitted"
     | "approved"
     | "completed"
-    | "reopened";
+    | "reopened"
+    | "rejected"
+    | "restored";
   reason?: string;
   action_at?: string;
   reviewer?: { _id?: string; first_name?: string; last_name?: string };
@@ -189,6 +196,9 @@ export type ReportDetailDoc = {
   rejection_reason?: string;
   review_status?: ReviewStatus;
   review_reason?: string;
+  review_reject_reason?: ReviewRejectCode;
+  review_duplicate_report_id?: string;
+  office_notes?: string;
   reviewed_at?: string;
   completed_at?: string;
   reported_at?: string;
@@ -229,6 +239,8 @@ export type ReportDetailDoc = {
   // --- accident only --------------------------------------------------------
   date_of_accident?: string;
   seri?: number;
+  sketch_series?: string;
+  sketch_serial?: string;
   dead_count?: number;
   injured_count?: number;
   has_witness?: boolean;

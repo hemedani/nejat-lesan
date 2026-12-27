@@ -24,6 +24,8 @@ import { labelForQuestion, labelForStep } from "@/services/process-labels";
 import { Field } from "@/components/report/kit";
 import { Notice } from "@/components/patrol/ui";
 import { BasicFieldsEditor } from "@/components/patrol/editor/BasicFieldsEditor";
+import { OfficeEditor } from "@/components/patrol/editor/OfficeEditor";
+import { FormAnswersEditor } from "@/components/patrol/editor/FormAnswersEditor";
 import { ReviewLocationCard } from "@/components/patrol/editor/ReviewLocationCard";
 import { AttachmentEditor } from "@/components/patrol/editor/AttachmentEditor";
 import { VehicleEditor } from "@/components/patrol/editor/VehicleEditor";
@@ -128,7 +130,8 @@ export function ReportDetail({
                 report={report}
                 source={source}
                 dirty={editor
-                  ? isReviewDirty(source, editor.baseline, editor.draft)
+                  ? (editor.answersDirty ??
+                    isReviewDirty(source, editor.baseline, editor.draft))
                   : undefined}
                 onSaveFirst={editor?.saveFirst}
                 onComplete={onRefresh}
@@ -173,6 +176,20 @@ export function ReportDetail({
                   lookups={editor.lookups}
                   onChange={editor.update}
                 />
+                <OfficeEditor
+                  source={source}
+                  draft={editor.draft}
+                  canEdit={editor.canEditOffice}
+                  onChange={editor.update}
+                />
+                <FormAnswersEditor
+                  ref={editor.formAnswersRef}
+                  report={editor.baseline}
+                  source={source}
+                  organizationId={organizationId}
+                  canEdit={editor.canEditFields}
+                  onDirtyChange={editor.onAnswersDirtyChange}
+                />
                 <VehicleEditor
                   vehicles={editor.draft.vehicle_dtos ?? []}
                   lookups={editor.lookups}
@@ -210,24 +227,55 @@ export function ReportDetail({
                 <FacilityDamageSection
                   damages={report.facility_damage_dtos}
                 />
+                <OfficeEditor
+                  source={source}
+                  draft={report}
+                  canEdit={false}
+                  onChange={() => {}}
+                />
               </>
             )
           ) : (
             <>
               <ReportContext report={report} />
-              {editor && (
-                <BasicFieldsEditor
-                  source={source}
-                  draft={editor.draft}
-                  canEdit={editor.canEditFields}
-                  lookups={editor.lookups}
-                  onChange={editor.update}
-                />
+              {editor ? (
+                <>
+                  <BasicFieldsEditor
+                    source={source}
+                    draft={editor.draft}
+                    canEdit={editor.canEditFields}
+                    lookups={editor.lookups}
+                    onChange={editor.update}
+                  />
+                  <OfficeEditor
+                    source={source}
+                    draft={editor.draft}
+                    canEdit={editor.canEditOffice}
+                    onChange={editor.update}
+                  />
+                  <FormAnswersEditor
+                    ref={editor.formAnswersRef}
+                    report={editor.baseline}
+                    source={source}
+                    organizationId={organizationId}
+                    canEdit={editor.canEditFields}
+                    onDirtyChange={editor.onAnswersDirtyChange}
+                  />
+                </>
+              ) : (
+                <>
+                  <OfficeEditor
+                    source={source}
+                    draft={report}
+                    canEdit={false}
+                    onChange={() => {}}
+                  />
+                  <FormAnswersSection
+                    report={report}
+                    organizationId={organizationId}
+                  />
+                </>
               )}
-              <FormAnswersSection
-                report={report}
-                organizationId={organizationId}
-              />
             </>
           )}
 

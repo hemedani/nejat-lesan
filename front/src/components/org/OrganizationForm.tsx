@@ -8,6 +8,8 @@ import toast from "react-hot-toast";
 import { addOrganization } from "@/app/actions/organization/addOrganization";
 import { updateOrganization } from "@/app/actions/organization/updateOrganization";
 import { gets as getRoadsAction } from "@/app/actions/road/gets";
+import { gets as getProvincesAction } from "@/app/actions/province/gets";
+import { gets as getCitiesAction } from "@/app/actions/city/gets";
 import { getUsers } from "@/app/actions/user/getUsers";
 import { unwrapApiResponse, getPatrolErrorMessage } from "@/utils/api-response";
 import type { OrganizationListItem } from "@/services/org-projections";
@@ -18,7 +20,14 @@ import MyInput from "@/components/atoms/MyInput";
 import RefSelect, { type RefOption } from "@/components/atoms/RefSelect";
 import ToggleSwitch from "@/components/atoms/ToggleSwitch";
 
-type RoadOption = { _id: string; name: string };
+type RoadOption = {
+  _id: string;
+  name: string;
+  province?: { _id?: string; name?: string };
+  city?: { _id?: string; name?: string };
+};
+type ProvinceOption = { _id: string; name: string };
+type CityOption = { _id: string; name: string };
 type ManagerUser = { _id: string; first_name?: string; last_name?: string; personnel_code?: string };
 
 export type OrganizationFormProps = {
@@ -71,6 +80,16 @@ export function OrganizationForm({ organization }: OrganizationFormProps) {
       ? { value: organization.road._id, label: organization.road.name }
       : null,
   );
+  const [province, setProvince] = useState<RefOption | null>(
+    organization?.province?._id && organization.province.name
+      ? { value: organization.province._id, label: organization.province.name }
+      : null,
+  );
+  const [city, setCity] = useState<RefOption | null>(
+    organization?.city?._id && organization.city.name
+      ? { value: organization.city._id, label: organization.city.name }
+      : null,
+  );
   const [head, setHead] = useState<RefOption | null>(
     organization?.head?._id
       ? userOption(organization.head as ManagerUser)
@@ -84,6 +103,8 @@ export function OrganizationForm({ organization }: OrganizationFormProps) {
   );
 
   const [roads, setRoads] = useState<RoadOption[]>([]);
+  const [provinces, setProvinces] = useState<ProvinceOption[]>([]);
+  const [cities, setCities] = useState<CityOption[]>([]);
   const [managers, setManagers] = useState<ManagerUser[]>([]);
   const [saving, setSaving] = useState(false);
 
@@ -101,12 +122,31 @@ export function OrganizationForm({ organization }: OrganizationFormProps) {
         const roads = unwrapApiResponse<RoadOption[]>(
           await getRoadsAction({
             set: { page: 1, limit: 200 },
-            get: { _id: 1, name: 1, origin: 1, destination: 1 },
+            get: {
+              _id: 1,
+              name: 1,
+              origin: 1,
+              destination: 1,
+              province: { _id: 1, name: 1 },
+              city: { _id: 1, name: 1 },
+            },
           }),
         );
         if (alive && Array.isArray(roads)) setRoads(roads);
       } catch {
         if (alive) setRoads([]);
+      }
+
+      try {
+        const provinceRows = unwrapApiResponse<ProvinceOption[]>(
+          await getProvincesAction({
+            set: { page: 1, limit: 200 },
+            get: { _id: 1, name: 1 },
+          }),
+        );
+        if (alive && Array.isArray(provinceRows)) setProvinces(provinceRows);
+      } catch {
+        if (alive) setProvinces([]);
       }
 
       try {
@@ -133,11 +173,44 @@ export function OrganizationForm({ organization }: OrganizationFormProps) {
     };
   }, []);
 
+  useEffect(() => {
+    if (!province) {
+      setCities([]);
+      return;
+    }
+    let alive = true;
+    (async () => {
+      try {
+        const rows = unwrapApiResponse<CityOption[]>(
+          await getCitiesAction({
+            set: { page: 1, limit: 200, provinceIds: [province.value] },
+            get: { _id: 1, name: 1 },
+          }),
+        );
+        if (alive) setCities(Array.isArray(rows) ? rows : []);
+      } catch {
+        if (alive) setCities([]);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [province]);
+
   const roadOptions = useMemo(() => roads.map(roadOption), [roads]);
+  const provinceOptions = useMemo(
+    () => provinces.map((row) => ({ value: row._id, label: row.name })),
+    [provinces],
+  );
+  const cityOptions = useMemo(
+    () => cities.map((row) => ({ value: row._id, label: row.name })),
+    [cities],
+  );
   const managerOptions = useMemo(() => managers.map(userOption), [managers]);
 
   const [codeError, setCodeError] = useState<string | undefined>();
   const [nameError, setNameError] = useState<string | undefined>();
+  const [cityError, setCityError] = useState<string | undefined>();
   const [zoomError, setZoomError] = useState<string | undefined>();
 
   async function handleSubmit(event: React.FormEvent) {
@@ -145,6 +218,7 @@ export function OrganizationForm({ organization }: OrganizationFormProps) {
 
     setCodeError(undefined);
     setNameError(undefined);
+    setCityError(undefined);
     setZoomError(undefined);
 
     if (!code.trim()) {
@@ -153,6 +227,10 @@ export function OrganizationForm({ organization }: OrganizationFormProps) {
     }
     if (!name.trim()) {
       setNameError("نام سازمان الزامی است.");
+      return;
+    }
+    if (province && !city) {
+      setCityError("شهر سازمان را انتخاب کنید");
       return;
     }
 
@@ -179,6 +257,8 @@ export function OrganizationForm({ organization }: OrganizationFormProps) {
               // یعنی «پاک کن» — حذفِ کلید یعنی «نگه دار».
               location: location ?? undefined,
               location_zoom: location ? parsedZoom : undefined,
+              ...(province ? { provinceId: province.value } : {}),
+              ...(city ? { cityId: city.value } : {}),
               ...(head ? { headId: head.value } : {}),
             },
           })
@@ -191,6 +271,8 @@ export function OrganizationForm({ organization }: OrganizationFormProps) {
               is_active: isActive,
               location: location ?? undefined,
               location_zoom: location ? parsedZoom : undefined,
+              ...(province ? { provinceId: province.value } : {}),
+              ...(city ? { cityId: city.value } : {}),
               ...(road ? { roadId: road.value } : {}),
               ...(head ? { headId: head.value } : {}),
             },
@@ -247,7 +329,23 @@ export function OrganizationForm({ organization }: OrganizationFormProps) {
             disabled={isEdit}
             instanceId="org-road"
             label="جاده/آزادراه"
-            onChange={setRoad}
+            onChange={(next) => {
+              setRoad(next);
+              // استان/شهر راه انتخاب‌شده به‌عنوان پیش‌فرض پر می‌شوند و تا
+              // ذخیره قابل ویرایش‌اند؛ اگر راه استان/شهر نداشت دست نمی‌خورند.
+              const picked = next
+                ? roads.find((row) => row._id === next.value)
+                : undefined;
+              if (picked?.province?._id && picked.province.name) {
+                setProvince({
+                  value: picked.province._id,
+                  label: picked.province.name,
+                });
+              }
+              if (picked?.city?._id && picked.city.name) {
+                setCity({ value: picked.city._id, label: picked.city.name });
+              }
+            }}
             onFilter={(input) =>
               roadOptions.filter((o) => o.label.includes(input)).slice(0, 30)
             }
@@ -258,6 +356,34 @@ export function OrganizationForm({ organization }: OrganizationFormProps) {
                 : "اختیاری — برای شهرداری‌ها خالی بگذارید"
             }
             value={road}
+          />
+          <RefSelect
+            instanceId="org-province"
+            label="استان"
+            onChange={(next) => {
+              setProvince(next);
+              setCity(null);
+              setCityError(undefined);
+            }}
+            onFilter={(input) =>
+              provinceOptions.filter((o) => o.label.includes(input)).slice(0, 30)
+            }
+            options={provinceOptions}
+            placeholder="انتخاب استان"
+            value={province}
+          />
+          <RefSelect
+            disabled={!province}
+            errorMessage={cityError}
+            instanceId="org-city"
+            label="شهر"
+            onChange={setCity}
+            onFilter={(input) =>
+              cityOptions.filter((o) => o.label.includes(input)).slice(0, 30)
+            }
+            options={cityOptions}
+            placeholder={province ? "انتخاب شهر" : "ابتدا استان را انتخاب کنید"}
+            value={city}
           />
           <RefSelect
             instanceId="org-head"

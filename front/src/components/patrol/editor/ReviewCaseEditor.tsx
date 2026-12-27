@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { RefObject } from "react";
 import Link from "next/link";
 import toast from "react-hot-toast";
 import { reviewUpdate } from "@/app/actions/accident/reviewUpdate";
@@ -8,6 +9,7 @@ import { reviewUpdateIncidentReport } from "@/app/actions/incident_report/review
 import { Button } from "@/components/atoms/Button";
 import { Notice } from "@/components/patrol/ui";
 import { ReportDetail } from "@/components/patrol/ReportDetail";
+import type { FormAnswersEditorHandle } from "@/components/patrol/editor/FormAnswersEditor";
 import { ReviewExportBar } from "@/components/patrol/editor/ReviewExportBar";
 import { CaseAdminModal } from "@/components/patrol/admin/CaseAdminModal";
 import { useAuth } from "@/context/AuthContext";
@@ -56,6 +58,9 @@ export type ReviewEditorController = {
   locationEditing: boolean;
   setLocationEditing: (editing: boolean) => void;
   locationError: string | null;
+  answersDirty: boolean;
+  formAnswersRef: RefObject<FormAnswersEditorHandle | null>;
+  onAnswersDirtyChange: (dirty: boolean) => void;
 };
 
 export function ReviewCaseEditor({
@@ -89,6 +94,11 @@ export function ReviewCaseEditor({
   const [formError, setFormError] = useState<string | null>(null);
   const [locationEditing, setLocationEditingState] = useState(false);
   const [locationError, setLocationError] = useState<string | null>(null);
+  const [answersDirty, setAnswersDirty] = useState(false);
+  const formAnswersRef = useRef<FormAnswersEditorHandle | null>(null);
+  const onAnswersDirtyChange = useCallback((dirty: boolean) => {
+    setAnswersDirty(dirty);
+  }, []);
   const savingRef = useRef(false);
   const lookups = useEditorLookups();
 
@@ -96,7 +106,7 @@ export function ReviewCaseEditor({
     () => buildReviewPatch(source, report, draft),
     [source, report, draft],
   );
-  const dirty = Object.keys(patch).length > 0;
+  const dirty = Object.keys(patch).length > 0 || answersDirty;
   const diff = useMemo(
     () => reviewDiff(source, report, draft),
     [source, report, draft],
@@ -153,24 +163,40 @@ export function ReviewCaseEditor({
       setError(ADMIN_MESSAGES.archiveLocked);
       return false;
     }
-    if (!Object.keys(patch).length) {
+    const answersDirtyNow = formAnswersRef.current?.isDirty() ?? answersDirty;
+    const hasPatch = Object.keys(patch).length > 0;
+    if (!hasPatch && !answersDirtyNow) {
       setFormError("هیچ تغییری برای ذخیره وجود ندارد");
       return false;
     }
-    const validationError = reviewDraftError(source, report, draft);
-    if (validationError) {
-      setFormError(validationError);
-      return false;
+    if (hasPatch) {
+      const validationError = reviewDraftError(source, report, draft);
+      if (validationError) {
+        setFormError(validationError);
+        return false;
+      }
     }
     setFormError(null);
     setError(null);
     savingRef.current = true;
     setSaving(true);
+    let expectedUpdatedAt = report.updatedAt ?? "";
+    let answersSaved = false;
     try {
+      if (answersDirtyNow) {
+        const saved = await formAnswersRef.current?.save(expectedUpdatedAt);
+        if (!saved) return false;
+        expectedUpdatedAt = saved.updatedAt ?? expectedUpdatedAt;
+        answersSaved = true;
+        if (!hasPatch) {
+          await onRefresh();
+          return true;
+        }
+      }
       const payload = {
         set: {
           _id: report._id,
-          expectedUpdatedAt: report.updatedAt ?? "",
+          expectedUpdatedAt,
           patch,
         },
         get: {},
@@ -183,12 +209,13 @@ export function ReviewCaseEditor({
       return true;
     } catch (cause) {
       setError(getPatrolErrorMessage(cause));
+      if (answersSaved) await onRefresh();
       return false;
     } finally {
       savingRef.current = false;
       setSaving(false);
     }
-  }, [draft, locked, onRefresh, patch, report, source]);
+  }, [answersDirty, draft, locked, onRefresh, patch, report, source]);
 
   const saveFirst = useCallback(() => sendPatch(), [sendPatch]);
 
@@ -251,14 +278,17 @@ export function ReviewCaseEditor({
   }, [report, source]);
 
   const openConfirm = () => {
-    if (!Object.keys(patch).length) {
+    const answersDirtyNow = formAnswersRef.current?.isDirty() ?? answersDirty;
+    if (!Object.keys(patch).length && !answersDirtyNow) {
       setFormError("هیچ تغییری برای ذخیره وجود ندارد");
       return;
     }
-    const validationError = reviewDraftError(source, report, draft);
-    if (validationError) {
-      setFormError(validationError);
-      return;
+    if (Object.keys(patch).length) {
+      const validationError = reviewDraftError(source, report, draft);
+      if (validationError) {
+        setFormError(validationError);
+        return;
+      }
     }
     setFormError(null);
     setError(null);
@@ -292,6 +322,9 @@ export function ReviewCaseEditor({
     locationEditing,
     setLocationEditing,
     locationError,
+    answersDirty,
+    formAnswersRef,
+    onAnswersDirtyChange,
   };
 
   return (
@@ -404,6 +437,13 @@ export function ReviewCaseEditor({
             <h3 className="mb-4 text-lg font-bold text-fg">
               تأیید ذخیره تغییرات
             </h3>
+            {answersDirty && (
+              <div className="mb-3">
+                <Notice tone="amber">
+                  پاسخ‌های فرم نیز همراه با تغییرات ذخیره می‌شوند.
+                </Notice>
+              </div>
+            )}
             <DiffTable rows={diff} />
             <div className="mt-4 flex justify-end gap-2">
               <Button

@@ -32,7 +32,10 @@ import {
 	user,
 } from "../mod.ts";
 import { jwtTokenKey } from "@lib";
-import { bindableRelationsFor } from "../src/form_definition/helpers.ts";
+import {
+	bindablePureFieldsFor,
+	bindableRelationsFor,
+} from "../src/form_definition/helpers.ts";
 import type { FormDefinition } from "@forms";
 
 const RUN = `${Date.now()}_${Math.floor(Math.random() * 1_000_000)}`;
@@ -542,6 +545,24 @@ Deno.test("bindings — the registry is derived per kind from the target model",
 		),
 		"the accident model exposes its own relations",
 	);
+	assertEquals(
+		accidentRelations.find((r) => r.path === "collision_type")?.label,
+		"نوع برخورد",
+		"relation items carry a human label from the model mapping",
+	);
+	const accidentPure = bindablePureFieldsFor("accident");
+	assert(
+		accidentPure.some((f) =>
+			f.path === "date_of_accident" && f.label === "تاریخ تصادف"
+		),
+		"pure fields are bindable and labelled",
+	);
+	assert(
+		!bindablePureFieldsFor("incident_report").some((f) =>
+			f.path === "date_of_accident"
+		),
+		"pure fields are derived per form kind",
+	);
 	assert(
 		reportRelations.some((r) => r.path === "road_defects" && r.multi),
 		"the report model exposes road_defects as multiple",
@@ -568,16 +589,25 @@ Deno.test("bindings — the registry never offers server-owned relations", async
 Deno.test("bindings — the act returns the same list the validator uses", async () => {
 	const payload = await runAct("form_definition", "getBindableRelations", {
 		set: { formKind: "incident_report" },
-		get: { formKind: 1, relations: 1 },
+		get: { formKind: 1, relations: 1, pure: 1 },
 	}, managerId) as {
 		formKind: string;
-		relations: Array<{ path: string; multi: boolean }>;
+		relations: Array<{ path: string; multi: boolean; label: string }>;
+		pure: Array<{ path: string; label: string }>;
 	};
 
 	assertEquals(payload.formKind, "incident_report");
 	assert(
-		payload.relations.some((r) => r.path === "road_defects"),
-		"the act exposes the derived list",
+		payload.relations.some((r) =>
+			r.path === "road_defects" && r.label === "عیب راه"
+		),
+		"the act exposes the derived list with labels",
+	);
+	assert(
+		payload.pure.some((f) =>
+			f.path === "occurred_at" && f.label === "زمان وقوع"
+		),
+		"the act exposes bindable pure fields",
 	);
 });
 

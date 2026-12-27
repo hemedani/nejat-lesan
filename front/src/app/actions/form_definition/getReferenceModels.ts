@@ -8,6 +8,8 @@ export interface ReferenceModelInfo {
   model: string;
   /** False means a question pointing at it would render an empty dropdown. */
   hasRecords: boolean;
+  /** Number of records available as options. */
+  count: number;
 }
 
 /**
