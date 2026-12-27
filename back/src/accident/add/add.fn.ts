@@ -8,11 +8,13 @@
  * to create the document and handle all relational links automatically.
  */
 import { type ActFn, ObjectId, TInsertRelations } from "@deps";
-import { accident, coreApp } from "../../../mod.ts";
+import { accident, coreApp, form_definition } from "../../../mod.ts";
 import type { MyContext } from "@lib";
 import { accident_relations } from "@model";
 import { throwError } from "@lib";
 import { resolveFilingOrgId } from "../reportScope.ts";
+import { resolveUserOrgId } from "../../form_definition/helpers.ts";
+import { resolveReportGeography } from "../../shared/reportGeography.ts";
 import {
 	findCityZoneForPoint,
 	type PointGeometry,
@@ -97,6 +99,9 @@ export const addFn: ActFn = async (body) => {
 		roadSurfaceConditionsIds,
 		attachmentsIds,
 		client_report_uuid,
+		form_definition_id,
+		form_version,
+		form_answers,
 		...restOfDoc
 	} = set;
 
@@ -133,6 +138,46 @@ export const addFn: ActFn = async (body) => {
 	// Deduplicate
 	const uniqueAttachmentIds = [...new Set(attachmentIds)];
 
+	// --- 1a. Form provenance snapshot (only when filed through a form) ---
+	let formSnapshot: Record<string, unknown> = {};
+	if (form_definition_id) {
+		const actorOrgId = user.level === "Patrol"
+			? await resolveUserOrgId(user._id)
+			: null;
+		const form = await form_definition.findOne({
+			filters: {
+				_id: new ObjectId(form_definition_id as string),
+				status: "active",
+				...(actorOrgId
+					? { "organization._id": new ObjectId(actorOrgId) }
+					: {}),
+			},
+			projection: {
+				_id: 1,
+				name: 1,
+				icon: 1,
+				form_kind: 1,
+				version: 1,
+			},
+		}) as {
+			_id?: ObjectId;
+			name?: string;
+			icon?: string;
+			form_kind?: string;
+			version?: number;
+		} | null;
+		if (!form) return throwError("فرم فعال یافت نشد");
+		if ((form.form_kind ?? "accident") !== "accident") {
+			return throwError("این فرم برای گزارش تصادف نیست");
+		}
+		formSnapshot = {
+			form_definition_id: new ObjectId(form_definition_id as string),
+			form_title: form.name,
+			...(form.icon ? { form_icon: form.icon } : {}),
+			form_version: form_version ?? form.version,
+		};
+	}
+
 	// --- 1b. Idempotency by client_report_uuid ---
 	// If the app already synced this report, return the existing record
 	// instead of inserting a duplicate. Also avoids the dangling reverse
@@ -146,7 +191,11 @@ export const addFn: ActFn = async (body) => {
 	}
 
 	// --- 1c. Auto-generate serial + report_id when not provided ---
-	const doc = { ...restOfDoc };
+	const doc: Record<string, any> = {
+		...restOfDoc,
+		...(form_answers !== undefined ? { form_answers } : {}),
+		...formSnapshot,
+	};
 	// insertOne does not apply `defaulted` defaults — set incident_type explicitly.
 	doc.incident_type = incidentType;
 	if (client_report_uuid) doc.client_report_uuid = client_report_uuid;
@@ -379,13 +428,56 @@ export const addFn: ActFn = async (body) => {
 		};
 	}
 
+	// --- 3. Provenance and geography -------------------------------------------
+	const roadRelation = relations.road as { _ids?: ObjectId } | undefined;
+	const provinceRelation = relations.province as
+		| { _ids?: ObjectId }
+		| undefined;
+	const cityRelation = relations.city as { _ids?: ObjectId } | undefined;
+	const filingOrgId = doc.submitted_from
+		? await resolveFilingOrgId(
+			user as unknown as Parameters<typeof resolveFilingOrgId>[0],
+			roadRelation?._ids?.toString() ?? null,
+		)
+		: null;
+	const geo = await resolveReportGeography({
+		roadId: roadRelation?._ids?.toString() ?? null,
+		organizationId: filingOrgId?.toString() ?? null,
+		provinceId: provinceRelation?._ids?.toString() ?? null,
+		cityId: cityRelation?._ids?.toString() ?? null,
+	});
+	const targetOrgId = filingOrgId?.toString() ??
+		(user.level === "Patrol" ? null : geo.organizationId);
+	if (targetOrgId && !relations.organization) {
+		relations.organization = {
+			_ids: new ObjectId(targetOrgId),
+			relatedRelations: {},
+		};
+	}
+	if (geo.roadId && !relations.road) {
+		relations.road = {
+			_ids: new ObjectId(geo.roadId),
+			relatedRelations: { accidents: true },
+		};
+	}
+	if (geo.provinceId && !relations.province) {
+		relations.province = {
+			_ids: new ObjectId(geo.provinceId),
+			relatedRelations: { accidents: true },
+		};
+	}
+	if (geo.cityId && !relations.city) {
+		relations.city = {
+			_ids: new ObjectId(geo.cityId),
+			relatedRelations: { accidents: true },
+		};
+	}
+
 	// --- 3a. Resolve the city zone from the location when not supplied ---------
-	// A client-sent `cityZoneId` always wins; this only fills the gap so a new
-	// accident is never left out of every zone-scoped chart and filter.
-	if (!cityZoneId && doc.location) {
+	if (!relations.city_zone && doc.location) {
 		const resolvedZoneId = await findCityZoneForPoint(
 			doc.location as PointGeometry,
-			cityId as string | undefined,
+			geo.cityId ?? cityId as string | undefined,
 		);
 		if (resolvedZoneId) {
 			relations.city_zone = {
@@ -393,29 +485,6 @@ export const addFn: ActFn = async (body) => {
 				relatedRelations: { accidents: true },
 			};
 		}
-	}
-
-	// --- 3. Provenance: link the filing organization, for app submissions ------
-	// `submitted_from` is the app declaring which build filed the report, so its
-	// presence is the signal that this is an app submission. The organization is
-	// then resolved from the session — never from the request — mirroring
-	// `incident_report/add/add.fn.ts` so both models attribute identically.
-	if (doc.submitted_from) {
-		const roadRelation = relations.road as
-			| { _ids?: ObjectId }
-			| undefined;
-		const filingOrgId = await resolveFilingOrgId(
-			user as unknown as Parameters<typeof resolveFilingOrgId>[0],
-			roadRelation?._ids?.toString() ?? null,
-		);
-		if (filingOrgId) {
-			relations.organization = {
-				_ids: filingOrgId,
-				relatedRelations: {},
-			};
-		}
-		// Unresolvable organization is not an error: the report is still filed and
-		// the console groups it under "unlinked".
 	}
 
 	// --- 4. Insert the Document with its Relations ---

@@ -62,7 +62,7 @@ export const incident_report_pure_set = {
 	temporary_action: optional(string()),
 
 	// Form answers
-	form_answers: optional(object({})),
+	form_answers: optional(object()),
 	dynamic_answers: optional(array(incident_report_dynamic_answer_struct)),
 	form_version: optional(number()),
 

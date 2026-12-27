@@ -6,7 +6,7 @@
  * Defines the validation schema for creating a new accident. It separates the
  * pure accident data from the ObjectIDs of its relations.
  */
-import { array, object, objectIdValidation, optional } from "@deps";
+import { array, number, object, objectIdValidation, optional } from "@deps";
 import { selectStruct } from "../../../mod.ts";
 import { accidentSetSchema } from "../accidentSetSchema.ts";
 import { accident_submitted_from_struct } from "@model";
@@ -26,6 +26,9 @@ export const addValidator = () => {
 			// returned report must not restamp the build that originally filed it.
 			// `organization` is resolved server-side and is deliberately not an input.
 			submitted_from: optional(accident_submitted_from_struct),
+			form_definition_id: optional(objectIdValidation),
+			form_version: optional(number()),
+			form_answers: optional(object()),
 
 			// --- IDs for Relational Fields ---
 			// Single Relations

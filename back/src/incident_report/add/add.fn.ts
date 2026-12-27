@@ -8,6 +8,7 @@ import {
 	findCityZoneForPoint,
 	type PointGeometry,
 } from "../../shared/cityZoneLookup.ts";
+import { resolveReportGeography } from "../../shared/reportGeography.ts";
 
 /**
  * Create a report from one of the organization's active forms.
@@ -73,6 +74,7 @@ export const addFn: ActFn = async (body) => {
 			name: 1,
 			icon: 1,
 			form_kind: 1,
+			version: 1,
 			"organization._id": 1,
 		},
 	});
@@ -82,6 +84,7 @@ export const addFn: ActFn = async (body) => {
 		name: string;
 		icon?: string;
 		form_kind?: string;
+		version?: number;
 		organization?: { _id?: ObjectId };
 	};
 	if ((definition.form_kind ?? "accident") !== "incident_report") {
@@ -100,6 +103,7 @@ export const addFn: ActFn = async (body) => {
 		form_definition_id: new ObjectId(formDefinitionId),
 		form_title: definition.name,
 		...(definition.icon && { form_icon: definition.icon }),
+		form_version: body_.form_version ?? definition.version,
 		createdAt: new Date(),
 		updatedAt: new Date(),
 	};
@@ -137,14 +141,56 @@ export const addFn: ActFn = async (body) => {
 		doc.review_status = "submitted";
 	}
 
-	// --- 4c. Resolve the city zone from the location when not supplied ---------
-	// Mirrors `accident.add`: a client-sent `cityZoneId` wins, and the lookup
-	// only fills a gap so zone-scoped analytics do not silently miss the report.
+	// --- 4c. Provenance and geography -------------------------------------------
+	const roadRelation = relations.road as { _ids?: ObjectId } | undefined;
+	const provinceRelation = relations.province as
+		| { _ids?: ObjectId }
+		| undefined;
+	const cityRelation = relations.city as { _ids?: ObjectId } | undefined;
+	const filingOrgId = doc.submitted_from
+		? await resolveFilingOrgId(
+			user as unknown as Parameters<typeof resolveFilingOrgId>[0],
+			roadRelation?._ids?.toString() ?? null,
+		)
+		: null;
+	const geo = await resolveReportGeography({
+		roadId: roadRelation?._ids?.toString() ?? null,
+		organizationId: filingOrgId?.toString() ?? null,
+		provinceId: provinceRelation?._ids?.toString() ?? null,
+		cityId: cityRelation?._ids?.toString() ?? null,
+	});
+	const targetOrgId = filingOrgId?.toString() ??
+		(user.level === "Patrol" ? null : geo.organizationId);
+	if (targetOrgId && !relations.organization) {
+		relations.organization = {
+			_ids: new ObjectId(targetOrgId),
+			relatedRelations: {},
+		};
+	}
+	if (geo.roadId && !relations.road) {
+		relations.road = {
+			_ids: new ObjectId(geo.roadId),
+			relatedRelations: { incident_reports: true },
+		};
+	}
+	if (geo.provinceId && !relations.province) {
+		relations.province = {
+			_ids: new ObjectId(geo.provinceId),
+			relatedRelations: { incident_reports: true },
+		};
+	}
+	if (geo.cityId && !relations.city) {
+		relations.city = {
+			_ids: new ObjectId(geo.cityId),
+			relatedRelations: { incident_reports: true },
+		};
+	}
+
+	// --- 4d. Resolve the city zone from the location when not supplied ---------
 	if (!("city_zone" in relations) && doc.location) {
-		const cityRelation = relations.city as { _ids?: ObjectId } | undefined;
 		const resolvedZoneId = await findCityZoneForPoint(
 			doc.location as PointGeometry,
-			cityRelation?._ids ?? null,
+			geo.cityId ? new ObjectId(geo.cityId) : null,
 		);
 		if (resolvedZoneId) {
 			relations.city_zone = {
@@ -152,28 +198,6 @@ export const addFn: ActFn = async (body) => {
 				relatedRelations: { incident_reports: true },
 			};
 		}
-	}
-
-	// --- 5. Provenance: link the filing organization, for app submissions ------
-	// `submitted_from` is the app declaring which build filed the report, so its
-	// presence is the signal that this is an app submission. The organization is
-	// then resolved from the session — never from the request.
-	if (doc.submitted_from) {
-		const roadRelation = relations.road as
-			| { _ids?: ObjectId }
-			| undefined;
-		const filingOrgId = await resolveFilingOrgId(
-			user as unknown as Parameters<typeof resolveFilingOrgId>[0],
-			roadRelation?._ids?.toString() ?? null,
-		);
-		if (filingOrgId) {
-			relations.organization = {
-				_ids: filingOrgId,
-				relatedRelations: {},
-			};
-		}
-		// Unresolvable organization is not an error: the report is still filed and
-		// the console groups it under "unlinked".
 	}
 
 	return await incident_report.insertOne({
