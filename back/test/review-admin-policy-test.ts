@@ -1,4 +1,7 @@
-import { assert, assertEquals } from "https://deno.land/std@0.208.0/testing/asserts.ts";
+import {
+	assert,
+	assertEquals,
+} from "https://deno.land/std@0.208.0/testing/asserts.ts";
 import {
 	ADMIN_MESSAGES,
 	applyNumberingChanges,
@@ -38,7 +41,9 @@ Deno.test("label normalisation unifies yeh/kaf, ZWNJ and spacing", () => {
 Deno.test("admin level helpers", () => {
 	assert(isAdminLevel("Manager"));
 	assert(isAdminLevel("Ghost"));
-	for (const level of ["Patrol", "OrgHead", "UnitHead", "Editor", "Enterprise"]) {
+	for (
+		const level of ["Patrol", "OrgHead", "UnitHead", "Editor", "Enterprise"]
+	) {
 		assert(!isAdminLevel(level), `${level} is not admin`);
 	}
 	assert(!isAdminLevel(undefined));
@@ -57,7 +62,10 @@ Deno.test("report type key picks the numbering prefix family", () => {
 		reportTypeKey("accident", { incident_type: "road_obstacle" }),
 		"defect",
 	);
-	assertEquals(reportTypeKey("accident", { incident_type: "other" }), "defect");
+	assertEquals(
+		reportTypeKey("accident", { incident_type: "other" }),
+		"defect",
+	);
 	assertEquals(
 		reportTypeKey("accident", {
 			incident_type: "accident",
@@ -72,7 +80,10 @@ Deno.test("report type key picks the numbering prefix family", () => {
 		}),
 		"damage",
 	);
-	assertEquals(reportTypeKey("accident", { incident_type: "accident" }), "crash");
+	assertEquals(
+		reportTypeKey("accident", { incident_type: "accident" }),
+		"crash",
+	);
 	assertEquals(reportTypeKey("accident", {}), "crash");
 });
 
@@ -92,17 +103,32 @@ Deno.test("numbering input validation", () => {
 	});
 
 	assertEquals(
-		normalizeNumberingInput({ damage: "2", crash: "21", defect: "32", next: 1 })
+		normalizeNumberingInput({
+			damage: "2",
+			crash: "21",
+			defect: "32",
+			next: 1,
+		})
 			.error,
 		ADMIN_MESSAGES.numberingPrefix,
 	);
 	assertEquals(
-		normalizeNumberingInput({ damage: "22", crash: "22", defect: "32", next: 1 })
+		normalizeNumberingInput({
+			damage: "22",
+			crash: "22",
+			defect: "32",
+			next: 1,
+		})
 			.error,
 		ADMIN_MESSAGES.numberingDistinct,
 	);
 	assertEquals(
-		normalizeNumberingInput({ damage: "22", crash: "21", defect: "32", next: 0 })
+		normalizeNumberingInput({
+			damage: "22",
+			crash: "21",
+			defect: "32",
+			next: 0,
+		})
 			.error,
 		ADMIN_MESSAGES.numberingNext,
 	);
@@ -338,6 +364,8 @@ Deno.test("review history action labels", () => {
 	assertEquals(reviewHistoryActionLabel("approved"), "تأیید");
 	assertEquals(reviewHistoryActionLabel("completed"), "تکمیل");
 	assertEquals(reviewHistoryActionLabel("reopened"), "بازگشایی");
+	assertEquals(reviewHistoryActionLabel("rejected"), "رد گزارش");
+	assertEquals(reviewHistoryActionLabel("restored"), "بازگردانی گزارش");
 	assertEquals(reviewHistoryActionLabel(""), "رویداد بررسی");
 });
 
@@ -349,7 +377,9 @@ Deno.test("audit change parser accepts arrays and JSON strings", () => {
 		{ path: "hidden", before: "فعال", after: "بایگانی‌شده" },
 	]);
 	assertEquals(
-		parseAuditChanges(JSON.stringify([{ path: "x", before: "a", after: "b" }])),
+		parseAuditChanges(
+			JSON.stringify([{ path: "x", before: "a", after: "b" }]),
+		),
 		[{ path: "x", before: "a", after: "b" }],
 	);
 	assertEquals(parseAuditChanges("not-json"), []);

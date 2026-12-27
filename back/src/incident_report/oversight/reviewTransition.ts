@@ -7,6 +7,7 @@ import {
 	isOrgLeaderLevel,
 } from "../../accident/reportScope.ts";
 import { isReportArchived } from "./admin/store.ts";
+import { toAsciiDigits } from "../../shared/reviewEditPolicy.ts";
 
 /**
  * The one review state machine, shared by `incident_report.reviewReport` (one
@@ -29,20 +30,38 @@ export type ReviewModel = Pick<
 /** What the transition reads off a report before it decides anything. */
 type StoredReviewRow = {
 	_id: ObjectId;
+	report_id?: string;
 	review_status?: string;
 	sync_status?: string;
 	synced_at?: Date;
+	sketch_series?: string;
+	sketch_serial?: string;
 };
+
+const REJECT_CODES = ["duplicate", "invalid", "out_of_scope", "other"] as const;
+
+const REJECT_LABELS: Record<string, string> = {
+	duplicate: "گزارش تکراری",
+	invalid: "گزارش نامعتبر",
+	out_of_scope: "خارج از محدوده مسئولیت",
+	other: "سایر",
+};
+
+const SKETCH_REQUIRED_MESSAGE =
+	"برای تکمیل گزارش، شماره سری و سریال کروکی الزامی است";
 
 const transitions: Record<string, string[]> = {
 	submitted: ["start_review"],
-	under_review: ["return", "approve"],
+	under_review: ["return", "reject", "approve"],
+	rejected: ["restore"],
 	approved: ["complete"],
 };
 
 const actionStatus: Record<string, string> = {
 	start_review: "under_review",
 	return: "returned",
+	reject: "rejected",
+	restore: "under_review",
 	approve: "approved",
 	complete: "completed",
 };
@@ -81,12 +100,29 @@ const batchRefusal = (
 	actor: ActorUser,
 	action: string,
 	reason?: string,
+	rejectCode?: string,
+	duplicateReportId?: string,
 ): { ok: false; error: string } | null => {
 	if (!isManagerViewer(actor.level) && !isOrgLeaderLevel(actor.level)) {
 		return { ok: false, error: "شما اجازه بررسی گزارش‌ها را ندارید" };
 	}
 	if (action === "return" && !reason?.trim()) {
 		return { ok: false, error: "برای برگشت گزارش، ثبت دلیل الزامی است" };
+	}
+	if (action === "reject") {
+		const code = rejectCode?.trim();
+		if (!code || !(REJECT_CODES as readonly string[]).includes(code)) {
+			return { ok: false, error: "دلیل رد گزارش را انتخاب کنید" };
+		}
+		if (code === "other" && !reason?.trim()) {
+			return {
+				ok: false,
+				error: "برای رد با دلیل «سایر»، ثبت توضیح الزامی است",
+			};
+		}
+		if (code === "duplicate" && !duplicateReportId?.trim()) {
+			return { ok: false, error: "شماره پرونده مرجع را وارد کنید" };
+		}
 	}
 	return null;
 };
@@ -101,12 +137,22 @@ export const assertReviewBatchAllowed = ({
 	actor,
 	action,
 	reason,
+	rejectCode,
+	duplicateReportId,
 }: {
 	actor: ActorUser;
 	action: string;
 	reason?: string;
+	rejectCode?: string;
+	duplicateReportId?: string;
 }): void => {
-	const refusal = batchRefusal(actor, action, reason);
+	const refusal = batchRefusal(
+		actor,
+		action,
+		reason,
+		rejectCode,
+		duplicateReportId,
+	);
 	if (refusal) throwError(refusal.error);
 };
 
@@ -132,6 +178,8 @@ export const applyReviewTransition = async ({
 	reportId,
 	action,
 	reason,
+	rejectCode,
+	duplicateReportId,
 	actor,
 	scope,
 	projection,
@@ -140,12 +188,20 @@ export const applyReviewTransition = async ({
 	reportId: string;
 	action: string;
 	reason?: string;
+	rejectCode?: string;
+	duplicateReportId?: string;
 	actor: ActorUser;
 	scope: Record<string, unknown>;
 	/** What to return for the updated document; `_id` when the caller wants none. */
 	projection?: Document;
 }): Promise<ReviewOutcome> => {
-	const refusal = batchRefusal(actor, action, reason);
+	const refusal = batchRefusal(
+		actor,
+		action,
+		reason,
+		rejectCode,
+		duplicateReportId,
+	);
 	if (refusal) return refusal;
 
 	// `objectIdValidation` is `instance(ObjectId) || size(string(), 24)` — length only.
@@ -161,9 +217,12 @@ export const applyReviewTransition = async ({
 	const filters = { _id: id, ...scope };
 	const readProjection = {
 		_id: 1,
+		report_id: 1,
 		review_status: 1,
 		sync_status: 1,
 		synced_at: 1,
+		sketch_series: 1,
+		sketch_serial: 1,
 	};
 
 	let target: ReviewModel | null = null;
@@ -202,7 +261,8 @@ export const applyReviewTransition = async ({
 		| "under_review"
 		| "returned"
 		| "approved"
-		| "completed";
+		| "completed"
+		| "rejected";
 	if (!transitions[current]?.includes(action)) {
 		return {
 			ok: false,
@@ -214,6 +274,37 @@ export const applyReviewTransition = async ({
 			ok: false,
 			error: "گزارش قبل از بررسی باید با موفقیت همگام‌سازی شود",
 		};
+	}
+
+	if (action === "reject" && rejectCode === "duplicate") {
+		const reference = duplicateReportId?.trim() ?? "";
+		if (report.report_id && reference === report.report_id.trim()) {
+			return { ok: false, error: "شماره پرونده مرجع نمی‌تواند همین گزارش باشد" };
+		}
+		const duplicateFilter = {
+			report_id: reference,
+			_id: { $ne: report._id },
+			...scope,
+		};
+		const duplicate =
+			(await incident_report.findOne({
+				filters: duplicateFilter,
+				projection: { _id: 1 },
+			})) ??
+				(await accident.findOne({
+					filters: duplicateFilter,
+					projection: { _id: 1 },
+				}));
+		if (!duplicate) {
+			return { ok: false, error: "شماره پرونده مرجع یافت نشد" };
+		}
+	}
+	if (action === "complete" && targetSource === "accident") {
+		const series = toAsciiDigits(String(report.sketch_series ?? "").trim());
+		const serial = toAsciiDigits(String(report.sketch_serial ?? "").trim());
+		if (!/^\d{1,30}$/.test(series) || !/^\d{1,30}$/.test(serial)) {
+			return { ok: false, error: SKETCH_REQUIRED_MESSAGE };
+		}
 	}
 
 	const now = new Date();
@@ -231,19 +322,56 @@ export const applyReviewTransition = async ({
 		update.sync_status = "synced";
 		if (!report.synced_at) update.synced_at = now;
 	}
-	if (action === "return") update.review_reason = reason?.trim();
-	if (action === "complete") update.completed_at = now;
-	const unset = action !== "return" ? { review_reason: "" } : {};
+	const unset: Record<string, string> = {};
+	const note = reason?.trim();
+	if (action === "return") {
+		update.review_reason = note;
+		unset.review_reject_reason = "";
+		unset.review_duplicate_report_id = "";
+	} else if (action === "reject") {
+		const code = rejectCode?.trim() ?? "";
+		update.review_reject_reason = code;
+		if (note) update.review_reason = note;
+		else unset.review_reason = "";
+		if (code === "duplicate") {
+			update.review_duplicate_report_id = duplicateReportId?.trim();
+		} else {
+			unset.review_duplicate_report_id = "";
+		}
+	} else {
+		unset.review_reason = "";
+		unset.review_reject_reason = "";
+		unset.review_duplicate_report_id = "";
+	}
+	if (action === "complete") {
+		update.completed_at = now;
+		if (targetSource === "accident") {
+			update.sketch_series = toAsciiDigits(
+				String(report.sketch_series ?? "").trim(),
+			);
+			update.sketch_serial = toAsciiDigits(
+				String(report.sketch_serial ?? "").trim(),
+			);
+		}
+	}
 
 	const historyEntry = {
 		action: action === "start_review"
 			? "started_review"
 			: action === "return"
 			? "returned"
+			: action === "reject"
+			? "rejected"
+			: action === "restore"
+			? "restored"
 			: action === "approve"
 			? "approved"
 			: "completed",
-		reason: reason?.trim(),
+		reason: action === "reject"
+			? (note || REJECT_LABELS[rejectCode?.trim() ?? ""] || undefined)
+			: action === "restore"
+			? (note || undefined)
+			: note,
 		action_at: now,
 		reviewer: {
 			_id: new ObjectId(actor._id),

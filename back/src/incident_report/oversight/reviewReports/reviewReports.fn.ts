@@ -19,11 +19,14 @@ import {
  * a return) throw; they are settled once, before any row is touched.
  */
 export const reviewReportsFn: ActFn = async (body) => {
-	const { reportIds, action, reason } = body.details.set as {
-		reportIds: string[];
-		action: string;
-		reason?: string;
-	};
+	const { reportIds, action, reason, rejectCode, duplicateReportId } =
+		body.details.set as {
+			reportIds: string[];
+			action: string;
+			reason?: string;
+			rejectCode?: string;
+			duplicateReportId?: string;
+		};
 	const { user }: MyContext = coreApp.contextFns
 		.getContextModel() as MyContext;
 
@@ -31,6 +34,8 @@ export const reviewReportsFn: ActFn = async (body) => {
 		actor: user,
 		action,
 		reason,
+		rejectCode,
+		duplicateReportId,
 	});
 
 	// Resolved once: it is the same for every row, and re-resolving per row would
@@ -49,6 +54,8 @@ export const reviewReportsFn: ActFn = async (body) => {
 			reportId,
 			action,
 			reason,
+			rejectCode,
+			duplicateReportId,
 			actor: user,
 			scope,
 		});

@@ -17,7 +17,8 @@ import {
  * collection boundary; the batch act resolves the model per id.
  */
 export const reviewReportFn: ActFn = async (body) => {
-	const { reportId, action, reason } = body.details.set;
+	const { reportId, action, reason, rejectCode, duplicateReportId } =
+		body.details.set;
 	const { get } = body.details;
 	const { user } = coreApp.contextFns.getContextModel() as MyContext;
 
@@ -27,6 +28,8 @@ export const reviewReportFn: ActFn = async (body) => {
 		actor: user,
 		action: action as string,
 		reason: reason as string | undefined,
+		rejectCode: rejectCode as string | undefined,
+		duplicateReportId: duplicateReportId as string | undefined,
 	});
 
 	const outcome = await applyReviewTransition({
@@ -34,6 +37,8 @@ export const reviewReportFn: ActFn = async (body) => {
 		reportId: reportId as string,
 		action: action as string,
 		reason: reason as string | undefined,
+		rejectCode: rejectCode as string | undefined,
+		duplicateReportId: duplicateReportId as string | undefined,
 		actor: user,
 		scope: await reviewScopeFor(user),
 		projection: get,

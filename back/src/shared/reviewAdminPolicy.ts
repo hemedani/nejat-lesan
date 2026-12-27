@@ -218,8 +218,11 @@ export const applyNumberingChanges = (
 ): AdminNumbering => {
 	const next: AdminNumbering = { ...base };
 	for (const change of changes ?? []) {
-		const key = (Object.keys(NUMBERING_LABELS) as Array<keyof AdminNumbering>)
-			.find((candidate) => NUMBERING_LABELS[candidate] === change.path);
+		const key =
+			(Object.keys(NUMBERING_LABELS) as Array<keyof AdminNumbering>)
+				.find((candidate) =>
+					NUMBERING_LABELS[candidate] === change.path
+				);
 		if (!key) continue;
 		const value = toAsciiDigits(String(change.after ?? "").trim());
 		if (key === "next") {
@@ -329,7 +332,8 @@ export const userFormError = ({
 			: user
 	);
 	if (
-		editingId && !users.some((user) => String(user._id) === String(editingId))
+		editingId &&
+		!users.some((user) => String(user._id) === String(editingId))
 	) {
 		nextUsers.push({
 			_id: editingId,
@@ -374,6 +378,8 @@ const REVIEW_ACTION_LABELS: Record<string, string> = {
 	approved: "تأیید",
 	completed: "تکمیل",
 	reopened: "بازگشایی",
+	rejected: "رد گزارش",
+	restored: "بازگردانی گزارش",
 };
 
 export const reviewHistoryActionLabel = (action?: string): string =>

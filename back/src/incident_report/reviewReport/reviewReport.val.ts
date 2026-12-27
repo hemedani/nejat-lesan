@@ -5,8 +5,19 @@ export const reviewReportValidator = () =>
 	object({
 		set: object({
 			reportId: objectIdValidation,
-			action: enums(["start_review", "return", "approve", "complete"]),
+			action: enums([
+				"start_review",
+				"return",
+				"reject",
+				"restore",
+				"approve",
+				"complete",
+			]),
 			reason: optional(string()),
+			rejectCode: optional(
+				enums(["duplicate", "invalid", "out_of_scope", "other"]),
+			),
+			duplicateReportId: optional(string()),
 		}),
 		get: selectStruct("incident_report", 2),
 	});
