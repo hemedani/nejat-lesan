@@ -1,14 +1,11 @@
-import {
-	type FormDefinition,
-	qaAccidentFormDefinition,
-	roadDamageFormDefinition,
-} from "@forms";
+import { type FormDefinition, roadDamageFormDefinition } from "@forms";
 import { type ObjectId } from "@deps";
 import { FORM_SCHEMA_VERSION } from "@model";
 import { form_definition, getAtcsWithServices } from "../../../mod.ts";
 import { getEffectiveKeysForOrg } from "../../app_modules/moduleConfig.ts";
 import { collectReferenceModels } from "../../form_definition/helpers.ts";
 import { fail } from "./org.ts";
+import { ahrAccidentSeedForm, equipmentDamageSeedForm } from "./ahr-forms.ts";
 
 /**
  * فرم‌های دموی سازمان آزادراه اهواز – بندر امام.
@@ -33,25 +30,10 @@ export type SeedForm = {
 const schemaVersion = FORM_SCHEMA_VERSION;
 
 // ---------------------------------------------------------------------------
-// ۱) فرم تصادف — عیناً همان تعریف تیم QA
+// ۱) فرم تصادف — گزینه‌های برگرفته از مدل‌های داده
 // ---------------------------------------------------------------------------
 
-/**
- * فرم تصادف دمو = همان فرم تیم QA، بدون یک کپی دوم.
- *
- * `qaAccidentFormDefinition` یک کپی دستی از
- * `qa_docs/QA_AR/Accident_Report_App.html` است و آزمون پذیرش موتور فرم است؛
- * رونویسی دوباره‌اش یعنی یک نسخهٔ دوم که از همان artefact تحت آزمون جدا
- * می‌افتد. پس تعریف عیناً همان‌طور که هست برگردانده می‌شود.
- */
-export const qaAccidentSeedForm = (): SeedForm => ({
-	name: qaAccidentFormDefinition.name,
-	description:
-		"فرم کامل ثبت تصادف آزادراه، عیناً همان فرمی که تیم QA تعریف کرده است.",
-	icon: "car",
-	form_kind: "accident",
-	definition: qaAccidentFormDefinition,
-});
+export { ahrAccidentSeedForm, equipmentDamageSeedForm } from "./ahr-forms.ts";
 
 // ---------------------------------------------------------------------------
 // ۲) خرابی سطح راه
@@ -412,10 +394,11 @@ export const lightingFailureSeedForm = (): SeedForm => ({
  * سه فرم گزارش رخداد محدودیت یکتایی ندارند، ولی همین ترتیب خوانده‌شدنی‌تر است.
  */
 export const demoSeedForms = (): SeedForm[] => [
-	qaAccidentSeedForm(),
+	ahrAccidentSeedForm(),
 	roadDamageSeedForm(),
 	roadObstructionSeedForm(),
 	lightingFailureSeedForm(),
+	equipmentDamageSeedForm(),
 ];
 
 // ---------------------------------------------------------------------------
@@ -521,7 +504,46 @@ export type SeededForm = {
 	version: number;
 	/** آیا در همین اجرا فعال شد، یا از قبل فعال بود و دست نخورد؟ */
 	activated: boolean;
+	/** آیا در همین اجرا تعریف تازه جای تعریف قدیمی را گرفت؟ */
+	upgraded: boolean;
+	/** تعریف موجود با تعریف کد فرق دارد ولی upgradeForms روشن نبود. */
+	drift: boolean;
 };
+
+type FormRow = {
+	_id: ObjectId;
+	status?: string;
+	version?: number;
+	icon?: string;
+	definition?: FormDefinition;
+	createdAt?: Date;
+};
+
+const canonical = (value: unknown): string => {
+	if (Array.isArray(value)) {
+		return `[${value.map(canonical).join(",")}]`;
+	}
+	if (value && typeof value === "object") {
+		const record = value as Record<string, unknown>;
+		return `{${
+			Object.keys(record).sort().map((key) =>
+				`${JSON.stringify(key)}:${canonical(record[key])}`
+			).join(",")
+		}}`;
+	}
+	return value === undefined ? "undefined" : JSON.stringify(value);
+};
+
+const sortRows = (rows: FormRow[]): FormRow[] =>
+	[...rows].sort((left, right) => {
+		const leftActive = left.status === "active" ? 0 : 1;
+		const rightActive = right.status === "active" ? 0 : 1;
+		if (leftActive !== rightActive) return leftActive - rightActive;
+		const leftTime = left.createdAt?.getTime?.() ?? 0;
+		const rightTime = right.createdAt?.getTime?.() ?? 0;
+		if (leftTime !== rightTime) return rightTime - leftTime;
+		return right._id.toString().localeCompare(left._id.toString());
+	});
 
 /**
  * فرم‌ها را برای یک سازمان می‌سازد و از راه **اکشن واقعی** `activate` فعال
@@ -558,95 +580,207 @@ export const activateDemoForms = async (args: {
 	organizationId: ObjectId;
 	registrer: ObjectId;
 	models: Record<string, unknown>;
+	upgradeForms?: boolean;
 }): Promise<SeededForm[]> => {
 	await assertDemoFormsModuleOpen(args.organizationId);
 	await assertDemoReferenceModelsSeeded(args.models);
 
 	const acts = getAtcsWithServices().main;
 	const activateAct = acts.form_definition?.activate;
+	const archiveAct = acts.form_definition?.archive;
 	if (!activateAct) {
 		return fail("اکشن form_definition.activate ثبت نشده است.");
 	}
 
 	const seeded: SeededForm[] = [];
 
-	// زنجیرهٔ احراز هویت یک بار، نه یک بار به‌ازای هر فرم: کارِ مستقل از حلقه
-	// نبود نباید داخل حلقه بنشیند. سطح seed زیرمجموعهٔ سطح `activate` است پس
-	// این اجباری نیست — وفاداری به مسیر واقعی اجرا همان چیزی است که دلیل وجودی
-	// این تابع است، و گیتِ ماژول هم روی همین `fn` پیچیده شده.
 	for (const pre of activateAct.preAct ?? []) await pre();
+	for (const pre of archiveAct?.preAct ?? []) await pre();
 
-	for (const form of demoSeedForms()) {
-		let row = await form_definition.findOne({
-			filters: {
-				"organization._id": args.organizationId,
-				form_kind: form.form_kind,
-				name: form.name,
-			},
-			projection: { _id: 1, status: 1, version: 1 },
-		}) as unknown as
-			| { _id: ObjectId; status?: string; version?: number }
-			| null;
-
-		if (!row) {
-			// `insertOne` هیچ‌کدام از `defaulted(...)` را اعمال نمی‌کند، پس
-			// `status`، `version`، `schema_version` و هر دو تاریخ صریح می‌روند.
-			const created = await form_definition.insertOne({
-				doc: {
-					name: form.name,
-					description: form.description,
-					icon: form.icon,
+	const loadRows = async (form: SeedForm) =>
+		sortRows(
+			await form_definition.find({
+				filters: {
+					"organization._id": args.organizationId,
 					form_kind: form.form_kind,
-					status: "draft",
+					name: form.name,
+				},
+				projection: {
+					_id: 1,
+					status: 1,
 					version: 1,
-					schema_version: form.definition.schemaVersion,
-					definition: form.definition,
-					createdAt: new Date(),
-					updatedAt: new Date(),
+					icon: 1,
+					definition: 1,
+					createdAt: 1,
 				},
-				relations: {
-					organization: {
-						_ids: args.organizationId,
-						relatedRelations: { form_definitions: true },
-					},
-					registrer: { _ids: args.registrer },
+			}).toArray() as unknown as FormRow[],
+		);
+
+	const createDraft = async (form: SeedForm): Promise<FormRow> => {
+		const created = await form_definition.insertOne({
+			doc: {
+				name: form.name,
+				description: form.description,
+				icon: form.icon,
+				form_kind: form.form_kind,
+				status: "draft",
+				version: 1,
+				schema_version: form.definition.schemaVersion,
+				definition: form.definition,
+				createdAt: new Date(),
+				updatedAt: new Date(),
+			},
+			relations: {
+				organization: {
+					_ids: args.organizationId,
+					relatedRelations: { form_definitions: true },
 				},
-				projection: { _id: 1 },
-			});
-			row = { _id: created!._id as ObjectId };
-		}
-
-		const alreadyActive = row.status === "active";
-		if (!alreadyActive) {
-			await activateAct.fn({
-				service: "main",
-				model: "form_definition",
-				act: "activate",
-				details: { set: { _id: row._id.toString() }, get: {} },
-			});
-		}
-
-		const after = await form_definition.findOne({
-			filters: { _id: row._id },
+				registrer: { _ids: args.registrer },
+			},
 			projection: { _id: 1, status: 1, version: 1, icon: 1 },
-		}) as unknown as {
-			_id: ObjectId;
-			status?: string;
-			version?: number;
-			icon?: string;
-		} | null;
+		});
+		return {
+			_id: created!._id as ObjectId,
+			status: "draft",
+			version: 1,
+			icon: form.icon,
+		};
+	};
 
+	const activate = async (rowId: ObjectId) => {
+		await activateAct.fn({
+			service: "main",
+			model: "form_definition",
+			act: "activate",
+			details: { set: { _id: rowId.toString() }, get: {} },
+		});
+	};
+
+	const archive = async (rowId: ObjectId) => {
+		if (!archiveAct) {
+			return fail("اکشن form_definition.archive ثبت نشده است.");
+		}
+		await archiveAct.fn({
+			service: "main",
+			model: "form_definition",
+			act: "archive",
+			details: { set: { _id: rowId.toString() }, get: {} },
+		});
+	};
+
+	const readAfter = async (rowId: ObjectId) =>
+		await form_definition.findOne({
+			filters: { _id: rowId },
+			projection: { _id: 1, status: 1, version: 1, icon: 1 },
+		}) as unknown as FormRow | null;
+
+	const summarize = async (
+		form: SeedForm,
+		rowId: ObjectId,
+		flags: { activated: boolean; upgraded: boolean; drift: boolean },
+	): Promise<SeededForm> => {
+		const after = await readAfter(rowId);
 		if (!after) return fail(`فرم «${form.name}» پس از فعال‌سازی یافت نشد.`);
-
-		seeded.push({
+		return {
 			_id: after._id.toString(),
 			name: form.name,
 			form_kind: form.form_kind,
 			icon: after.icon ?? form.icon,
 			status: after.status ?? "نامشخص",
 			version: after.version ?? 1,
-			activated: !alreadyActive,
-		});
+			...flags,
+		};
+	};
+
+	for (const form of demoSeedForms()) {
+		const rows = await loadRows(form);
+		const codeSignature = canonical(form.definition);
+		const matches = (row: FormRow) =>
+			canonical(row.definition) === codeSignature;
+
+		if (rows.length === 0) {
+			const draft = await createDraft(form);
+			await activate(draft._id);
+			seeded.push(
+				await summarize(form, draft._id, {
+					activated: true,
+					upgraded: false,
+					drift: false,
+				}),
+			);
+			continue;
+		}
+
+		const selected = rows[0];
+		if (matches(selected)) {
+			const alreadyActive = selected.status === "active";
+			if (!alreadyActive) await activate(selected._id);
+			seeded.push(
+				await summarize(form, selected._id, {
+					activated: !alreadyActive,
+					upgraded: false,
+					drift: false,
+				}),
+			);
+			continue;
+		}
+
+		if (!args.upgradeForms) {
+			seeded.push(
+				await summarize(form, selected._id, {
+					activated: false,
+					upgraded: false,
+					drift: true,
+				}),
+			);
+			continue;
+		}
+
+		// A draft carrying the new definition from a failed earlier upgrade is
+		// reused for activation instead of inserting another copy.
+		let candidate = rows.find((row) =>
+			row.status !== "active" && row.status !== "archived" &&
+			matches(row)
+		);
+
+		// Non-active stale definitions (e.g. the malformed draft) are archived
+		// directly — the registered archive act refuses non-active rows.
+		for (
+			const row of rows.filter((row) =>
+				row.status !== "active" && row.status !== "archived" &&
+				!matches(row)
+			)
+		) {
+			await form_definition.findOneAndUpdate({
+				filter: { _id: row._id },
+				update: {
+					$set: { status: "archived", updatedAt: new Date() },
+				},
+				projection: { _id: 1 },
+			});
+		}
+
+		// Active incident forms are retired through the real archive act.
+		// An active accident form is archived atomically by the new form's
+		// activate call, so it is deliberately left untouched until then.
+		if (form.form_kind !== "accident") {
+			for (const row of rows.filter((row) => row.status === "active")) {
+				await archive(row._id);
+			}
+		}
+
+		if (!candidate) {
+			candidate = await createDraft(form);
+		}
+
+		await activate(candidate._id);
+		seeded.push(
+			await summarize(form, candidate._id, {
+				activated: true,
+				upgraded: true,
+				drift: false,
+			}),
+		);
 	}
 
 	return seeded;

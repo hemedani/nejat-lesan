@@ -57,25 +57,27 @@ export const resolveReportGeography = async (input: {
 	let provinceId = input.provinceId ?? null;
 	let cityId = input.cityId ?? null;
 
-	let roadRecord: {
+	type RoadRecord = {
 		_id?: ObjectId;
 		province?: RelationRef;
 		city?: RelationRef;
-	} | null = null;
+	};
+	let roadRecord: RoadRecord | null = null;
 	const roadOid = toObjectId(roadId);
 	if (roadOid) {
 		roadRecord = await road.findOne({
 			filters: { _id: roadOid },
 			projection: { _id: 1, "province._id": 1, "city._id": 1 },
-		}) as typeof roadRecord;
+		}) as RoadRecord | null;
 	}
 
-	let orgRecord: {
+	type OrgRecord = {
 		_id?: ObjectId;
 		road?: RelationRef;
 		province?: RelationRef;
 		city?: RelationRef;
-	} | null = null;
+	};
+	let orgRecord: OrgRecord | null = null;
 	const orgOid = toObjectId(organizationId);
 	if (orgOid) {
 		orgRecord = await organization.findOne({
@@ -86,7 +88,7 @@ export const resolveReportGeography = async (input: {
 				"province._id": 1,
 				"city._id": 1,
 			},
-		}) as typeof orgRecord;
+		}) as OrgRecord | null;
 	}
 
 	if (!roadId && orgRecord) {
@@ -98,7 +100,7 @@ export const resolveReportGeography = async (input: {
 				roadRecord = await road.findOne({
 					filters: { _id: oid },
 					projection: { _id: 1, "province._id": 1, "city._id": 1 },
-				}) as typeof roadRecord;
+				}) as RoadRecord | null;
 			}
 		}
 	}

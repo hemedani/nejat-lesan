@@ -21,7 +21,9 @@ export const seedDemoOrganizationValidator = () => {
 	return object({
 		// بدون هیچ ورودی اجباری؛ و بدون `reset` هم: idempotency خودش اجرای
 		// دوباره را پوشش می‌دهد و یک مسیرِ ویرانگر در یک seeder دمو جایی ندارد.
-		set: object({}),
+		set: object({
+			upgradeForms: optional(boolean()),
+		}),
 		get: object({
 			// اسمش `demoPassword` است نه `password` تا با قاعده‌ی «هیچ‌وقت
 			// فیلدی به اسم password را project نکن» اشتباه گرفته نشود؛ این
@@ -51,6 +53,8 @@ export const seedDemoOrganizationValidator = () => {
 					"status",
 					"version",
 					"activated",
+					"upgraded",
+					"drift",
 				),
 			),
 			totalCreated: optional(flag),

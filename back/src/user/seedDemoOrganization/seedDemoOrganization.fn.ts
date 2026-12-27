@@ -8,6 +8,7 @@ import {
 	ensureDemoRoad,
 	fail,
 	findDemoOrganization,
+	resolveDemoGeography,
 } from "./org.ts";
 import {
 	DEMO_ORG_HEAD,
@@ -59,7 +60,8 @@ const missingIds = (
 	return ids.filter((id) => !present.has(id.toString()));
 };
 
-export const seedDemoOrganizationFn: ActFn = async () => {
+export const seedDemoOrganizationFn: ActFn = async (body) => {
+	const upgradeForms = body?.details?.set?.upgradeForms === true;
 	// `setUser` همین سند را در context گذاشته؛ دوباره از دیتابیس نمی‌خوانیم.
 	const { user: actor }: MyContext = coreApp.contextFns
 		.getContextModel() as MyContext;
@@ -76,11 +78,13 @@ export const seedDemoOrganizationFn: ActFn = async () => {
 	// --- ۱. راه -------------------------------------------------------------
 	// سازمان دمو فقط *خوانده* می‌شود، نه ساخته: جست‌وجوی راه باید «نام + پیوندِ
 	// سازمان» باشد تا راهِ هم‌نامِ یک سازمانِ دیگر را برنداریم.
+	const geography = await resolveDemoGeography();
 	const orgLookup = await findDemoOrganization();
 	const roadRow = track(
 		await ensureDemoRoad({
 			registrer,
 			ownedByOrgId: orgLookup?._id ?? null,
+			geography,
 		}),
 	);
 
@@ -89,6 +93,7 @@ export const seedDemoOrganizationFn: ActFn = async () => {
 		await ensureDemoOrganization({
 			roadId: roadRow._id,
 			registrer,
+			geography,
 		}),
 	);
 
@@ -292,6 +297,7 @@ export const seedDemoOrganizationFn: ActFn = async () => {
 		organizationId: orgRow._id,
 		registrer,
 		models: allModels,
+		upgradeForms,
 	});
 
 	// «قبلاً کامل seed شده» یعنی نه چیزی ساخته شد و نه فرمی فعال. فقط

@@ -2,6 +2,7 @@ import { type ActFn, type ObjectId } from "@deps";
 import {
 	accident,
 	air_status,
+	collision_type,
 	croquis_type,
 	damage_severity,
 	driver_status,
@@ -21,6 +22,8 @@ import {
 	road_defect,
 	road_situation,
 	road_surface_condition,
+	shoulder_status,
+	type as accident_type,
 	unit,
 	user,
 	vehicle,
@@ -123,6 +126,9 @@ const collect = async (
 export const seedSharedReferenceModels = (): Array<
 	{ key: string; model: unknown }
 > => [
+	{ key: "type", model: accident_type },
+	{ key: "collision_type", model: collision_type },
+	{ key: "shoulder_status", model: shoulder_status },
 	{ key: "vehicle_type", model: vehicle_type },
 	{ key: "croquis_type", model: croquis_type },
 	{ key: "vehicle_final_status", model: vehicle_final_status },

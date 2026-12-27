@@ -42,12 +42,14 @@ import {
 // NOTE: back/mod.ts must be evaluated before @lib (circular-init ordering).
 import {
 	accident,
+	city,
 	coreApp,
 	device,
 	form_definition,
 	getAtcsWithServices,
 	incident_report,
 	organization,
+	province,
 	road,
 	unit,
 	user,
@@ -55,6 +57,10 @@ import {
 } from "../mod.ts";
 import { jwtTokenKey } from "@lib";
 import { isFormIconName } from "@forms";
+import {
+	ahrAccidentSeedForm,
+	equipmentDamageSeedForm,
+} from "../src/user/seedDemoOrganization/forms.ts";
 
 const RUN = `${Date.now()}_${Math.floor(Math.random() * 1_000_000)}`;
 
@@ -79,6 +85,7 @@ const REPORT_FORMS: Array<{ name: string; icon: string }> = [
 	{ name: "خرابی سطح راه", icon: "roadHorizon" },
 	{ name: "مانع در سطح راه", icon: "barricade" },
 	{ name: "خرابی روشنایی", icon: "lightbulb" },
+	{ name: "فرم خرابی تجهیزات و تاسیسات راه", icon: "wrench" },
 ];
 
 /** The report form this suite files against. */
@@ -195,6 +202,8 @@ type SeedSummary = {
 		status: string;
 		version: number;
 		activated: boolean;
+		upgraded: boolean;
+		drift: boolean;
 	}>;
 	totalCreated: number;
 	totalReused: number;
@@ -293,6 +302,56 @@ const emptyDocuments = async () => {
 	await client.close();
 };
 
+const ensureBaseGeography = async () => {
+	const area = {
+		type: "MultiPolygon",
+		coordinates: [[[[48, 30], [50, 30], [50, 32], [48, 32], [48, 30]]]],
+	};
+	const center = { type: "Point", coordinates: [49, 31] };
+	let provinceRow = await province.findOne({
+		filters: { name: "خوزستان" },
+		projection: { _id: 1 },
+	}) as unknown as { _id?: ObjectId } | null;
+	if (!provinceRow?._id) {
+		provinceRow = await province.insertOne({
+			doc: {
+				name: "خوزستان",
+				english_name: "Khuzestan",
+				population: 100,
+				area,
+				center_location: center,
+				createdAt: new Date(),
+				updatedAt: new Date(),
+			} as never,
+			projection: { _id: 1 },
+		}) as unknown as { _id?: ObjectId };
+	}
+	let cityRow = await city.findOne({
+		filters: { name: "اهواز" },
+		projection: { _id: 1 },
+	}) as unknown as { _id?: ObjectId } | null;
+	if (!cityRow?._id) {
+		cityRow = await city.insertOne({
+			doc: {
+				name: "اهواز",
+				english_name: "Ahvaz",
+				population: 100,
+				area,
+				center_location: center,
+				createdAt: new Date(),
+				updatedAt: new Date(),
+			},
+			relations: {
+				province: {
+					_ids: provinceRow!._id,
+					relatedRelations: { cities: true, center: false },
+				},
+			},
+			projection: { _id: 1 },
+		}) as unknown as { _id?: ObjectId };
+	}
+};
+
 const insertUser = async (level: string, tag: string) =>
 	(await user.insertOne({
 		doc: {
@@ -346,6 +405,7 @@ Deno.test("seeds in order — user.seedShared, then user.seedDemoOrganization, b
 	// `seedShared` is the only thing that populates them. Both acts are
 	// Manager-gated, and both throwing fails this test.
 	await runAct("user", "seedShared", { set: {}, get: {} }, managerId);
+	await ensureBaseGeography();
 	seed = await runAct("user", "seedDemoOrganization", {
 		set: {},
 		get: {},
@@ -777,7 +837,7 @@ Deno.test("the QA accident form is active for the org, and it is the only active
 	);
 });
 
-Deno.test("the three report forms are active incident_report forms, each with a shared icon", async () => {
+Deno.test("the four report forms are active incident_report forms, each with a shared icon", async () => {
 	const org = await readDemoOrg();
 	const activeReports = (await readOrgForms(org._id)).filter((form) =>
 		form.form_kind === "incident_report" && form.status === "active"
@@ -785,8 +845,8 @@ Deno.test("the three report forms are active incident_report forms, each with a 
 
 	assertEquals(
 		activeReports.length,
-		3,
-		`three active report forms, got: ${
+		4,
+		`four active report forms, got: ${
 			JSON.stringify(activeReports.map((form) => form.name))
 		}`,
 	);
@@ -1061,9 +1121,9 @@ Deno.test("the seeded OrgHead's oversight console shows both the accident and th
 	// silently-wrong scope, because the failure mode is an empty console rather
 	// than an error.
 	assertEquals(
-		accidentRow!["road"],
-		undefined,
-		"the accident carries no road, so it can only have arrived via its organization",
+		str((accidentRow!["road"] as Rel | undefined)?._id),
+		str(org.road?._id),
+		"the accident derives its road from its organization",
 	);
 	assertEquals(
 		str((accidentRow!["organization"] as Rel | undefined)?._id),
@@ -1343,7 +1403,7 @@ Deno.test("re-running the seed creates no duplicates", async () => {
 		"still twelve vehicles attached to units",
 	);
 
-	assertEquals(formsAfter.length, 4, "still exactly four form definitions");
+	assertEquals(formsAfter.length, 5, "still exactly five form definitions");
 	assertEquals(
 		formsAfter.map((row) => str(row._id)).sort(),
 		before.formIds,
@@ -1424,7 +1484,7 @@ Deno.test("a re-run does not advance any form's version", async () => {
 	const after = new Map(
 		(await readOrgForms(org._id)).map((row) => [str(row._id), row.version]),
 	);
-	assertEquals(after.size, before.size, "still the same four forms");
+	assertEquals(after.size, before.size, "still the same five forms");
 	for (const [formId, version] of before) {
 		assertEquals(
 			after.get(formId),
@@ -1569,6 +1629,251 @@ Deno.test("a seeded patrol officer logs in with the demo password, and only with
 		"ایمیل یا رمز عبور",
 		"the same email with a wrong password is rejected",
 	);
+});
+
+// ---------------------------------------------------------------------------
+// 8b. Model-backed seed forms and demo geography
+// ---------------------------------------------------------------------------
+
+Deno.test("the seeded accident form uses model reference options and bindings", async () => {
+	const org = await readDemoOrg();
+	const row = await form_definition.findOne({
+		filters: {
+			"organization._id": org._id,
+			form_kind: "accident",
+			status: "active",
+		},
+		projection: { _id: 1, definition: 1 },
+	}) as unknown as { definition?: Record<string, any> } | null;
+	assertExists(row, "the active accident form exists");
+	type Node = Record<string, any>;
+	const fields = new Map<string, Node>();
+	const collect = (nodes: Node[] = []) => {
+		for (const node of nodes) {
+			if (node.kind === "field") fields.set(node.key, node);
+			if (Array.isArray(node.children)) collect(node.children);
+		}
+	};
+	for (const page of row!.definition?.pages ?? []) {
+		for (const section of page.sections ?? []) collect(section.nodes);
+	}
+	assertEquals(fields.get("severity")?.options, {
+		kind: "reference",
+		model: "type",
+	});
+	assertEquals(fields.get("severity")?.binding, {
+		kind: "relation",
+		path: "type",
+	});
+	assertEquals(fields.get("collision")?.options?.model, "collision_type");
+	assertEquals(fields.get("collision")?.binding?.path, "collision_type");
+	assertEquals(fields.get("lane")?.options?.model, "position");
+	assertEquals(fields.get("lighting")?.options?.model, "light_status");
+	assertEquals(fields.get("weather")?.type, "multi_select");
+	assertEquals(fields.get("weather")?.options?.model, "air_status");
+	assertEquals(fields.get("weather")?.binding, {
+		kind: "relation",
+		path: "air_statuses",
+		multi: true,
+	});
+	assertEquals(fields.get("vehicleType")?.options?.model, "vehicle_type");
+	assertEquals(
+		fields.get("equipmentType")?.options?.model,
+		"equipment_damage",
+	);
+	assertEquals(fields.get("direction")?.options?.kind, "literal");
+	assertEquals(fields.get("direction")?.binding, {
+		kind: "pure",
+		path: "travel_direction",
+	});
+	assertEquals(fields.get("notes")?.binding, {
+		kind: "pure",
+		path: "officer_cause_description",
+	});
+	assertEquals(
+		fields.get("date_of_accident")?.binding?.path,
+		"date_of_accident",
+	);
+});
+
+Deno.test("the corrected equipment-damage incident form is active and model-backed", async () => {
+	const org = await readDemoOrg();
+	const row = await form_definition.findOne({
+		filters: {
+			"organization._id": org._id,
+			form_kind: "incident_report",
+			name: "فرم خرابی تجهیزات و تاسیسات راه",
+			status: "active",
+		},
+		projection: { _id: 1, definition: 1 },
+	}) as unknown as { definition?: Record<string, any> } | null;
+	assertExists(row, "the corrected incident form is active");
+	assertEquals(
+		JSON.stringify(row!.definition),
+		JSON.stringify(equipmentDamageSeedForm().definition),
+	);
+});
+
+Deno.test("the demo road and organization carry the Khuzestan/Ahvaz geography", async () => {
+	const org = await readDemoOrg();
+	const roadRow = await road.findOne({
+		filters: { _id: org.road?._id },
+		projection: {
+			_id: 1,
+			"province.name": 1,
+			"city.name": 1,
+		},
+	}) as unknown as
+		| { province?: { name?: string }; city?: { name?: string } }
+		| null;
+	assertEquals(roadRow?.province?.name, "خوزستان");
+	assertEquals(roadRow?.city?.name, "اهواز");
+	const orgRow = await organization.findOne({
+		filters: { _id: org._id },
+		projection: { "province.name": 1, "city.name": 1 },
+	}) as unknown as
+		| { province?: { name?: string }; city?: { name?: string } }
+		| null;
+	assertEquals(orgRow?.province?.name, "خوزستان");
+	assertEquals(orgRow?.city?.name, "اهواز");
+});
+
+Deno.test("upgradeForms archives stale definitions, reuses a matching draft and is idempotent", async () => {
+	const org = await readDemoOrg();
+	const formsBefore = await readOrgForms(org._id);
+	const activeAccident = formsBefore.find((form) =>
+		form.form_kind === "accident" && form.status === "active"
+	);
+	const activeEquipment = formsBefore.find((form) =>
+		form.form_kind === "incident_report" && form.status === "active" &&
+		form.name === "فرم خرابی تجهیزات و تاسیسات راه"
+	);
+	assertExists(activeAccident, "active accident form exists");
+	assertExists(activeEquipment, "active equipment form exists");
+
+	const seedRef = await organization.findOne({
+		filters: { _id: org._id },
+		projection: { "registrer._id": 1 },
+	}) as unknown as { registrer?: Rel } | null;
+
+	const staleDefinition = { schemaVersion: 1, name: "کهنه", pages: [] };
+	await form_definition.findOneAndUpdate({
+		filter: { _id: activeAccident!._id },
+		update: { $set: { definition: staleDefinition } },
+		projection: { _id: 1 },
+	});
+	await form_definition.findOneAndUpdate({
+		filter: { _id: activeEquipment!._id },
+		update: { $set: { definition: staleDefinition } },
+		projection: { _id: 1 },
+	});
+
+	const matchingDraft = await form_definition.insertOne({
+		doc: {
+			name: ahrAccidentSeedForm().name,
+			description: "draft",
+			icon: "car",
+			form_kind: "accident",
+			status: "draft",
+			version: 1,
+			schema_version: 1,
+			definition: ahrAccidentSeedForm().definition,
+			createdAt: new Date(),
+			updatedAt: new Date(),
+		},
+		relations: {
+			organization: {
+				_ids: org._id,
+				relatedRelations: { form_definitions: true },
+			},
+			registrer: {
+				_ids: seedRef?.registrer?._id ?? oid(seed.orgHead._id),
+			},
+		},
+		projection: { _id: 1 },
+	}) as unknown as { _id: ObjectId };
+
+	const malformedDraft = await form_definition.insertOne({
+		doc: {
+			name: equipmentDamageSeedForm().name,
+			description: "malformed",
+			icon: "wrench",
+			form_kind: "incident_report",
+			status: "draft",
+			version: 1,
+			schema_version: 1,
+			definition: { schemaVersion: 1, name: "خراب", pages: [] },
+			createdAt: new Date(),
+			updatedAt: new Date(),
+		},
+		relations: {
+			organization: {
+				_ids: org._id,
+				relatedRelations: { form_definitions: true },
+			},
+			registrer: {
+				_ids: seedRef?.registrer?._id ?? oid(seed.orgHead._id),
+			},
+		},
+		projection: { _id: 1 },
+	}) as unknown as { _id: ObjectId };
+
+	const driftRun = await runAct("user", "seedDemoOrganization", {
+		set: { upgradeForms: false },
+		get: {},
+	}, managerId) as SeedSummary;
+	const driftAccident = driftRun.forms.find((form) =>
+		form.form_kind === "accident"
+	);
+	assertEquals(driftAccident?.drift, true);
+	assertEquals(driftAccident?.upgraded, false);
+	assertEquals(driftAccident?.activated, false);
+	const untouched = await form_definition.findOne({
+		filters: { _id: activeAccident!._id },
+		projection: { _id: 1, status: 1, definition: 1 },
+	}) as unknown as { status?: string; definition?: unknown };
+	assertEquals(untouched.status, "active");
+	assertEquals(
+		JSON.stringify(untouched.definition),
+		JSON.stringify(staleDefinition),
+	);
+
+	const upgradeRun = await runAct("user", "seedDemoOrganization", {
+		set: { upgradeForms: true },
+		get: {},
+	}, managerId) as SeedSummary;
+	const upgradedAccident = upgradeRun.forms.find((form) =>
+		form.form_kind === "accident"
+	);
+	assertEquals(upgradedAccident?._id, matchingDraft._id.toString());
+	assertEquals(upgradedAccident?.upgraded, true);
+	assertEquals(upgradedAccident?.activated, true);
+	const upgradedEquipment = upgradeRun.forms.find((form) =>
+		form.name === equipmentDamageSeedForm().name
+	);
+	assertEquals(upgradedEquipment?.upgraded, true);
+	assertEquals(upgradedEquipment?.activated, true);
+	assert(upgradedEquipment?._id !== activeEquipment!._id.toString());
+
+	const statusOf = async (id: ObjectId) =>
+		(await form_definition.findOne({
+			filters: { _id: id },
+			projection: { _id: 1, status: 1 },
+		}) as unknown as { status?: string }).status;
+	assertEquals(await statusOf(activeAccident!._id), "archived");
+	assertEquals(await statusOf(activeEquipment!._id), "archived");
+	assertEquals(await statusOf(malformedDraft._id), "archived");
+
+	const totalAfterUpgrade = (await readOrgForms(org._id)).length;
+	const secondRun = await runAct("user", "seedDemoOrganization", {
+		set: { upgradeForms: true },
+		get: {},
+	}, managerId) as SeedSummary;
+	assert(
+		secondRun.forms.every((form) => !form.upgraded && !form.activated),
+		"a second upgrade run changes nothing",
+	);
+	assertEquals((await readOrgForms(org._id)).length, totalAfterUpgrade);
 });
 
 // ---------------------------------------------------------------------------

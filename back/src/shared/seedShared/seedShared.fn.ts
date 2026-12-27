@@ -2,6 +2,7 @@ import { type ActFn } from "@deps";
 import { type MyContext } from "@lib";
 import {
 	air_status,
+	collision_type,
 	coreApp,
 	croquis_type,
 	damage_severity,
@@ -15,6 +16,8 @@ import {
 	road_defect,
 	road_situation,
 	road_surface_condition,
+	shoulder_status,
+	type as accident_type,
 	vehicle_final_status,
 	vehicle_type,
 	ware,
@@ -38,141 +41,181 @@ export const seedSharedFn: ActFn = async (body) => {
 		.getContextModel() as MyContext;
 
 	const seeds: Record<string, { model: any; values: string[] }> = {
-	vehicle_type: {
-		model: vehicle_type,
-		values: [
-			"سواری",
-			"وانت",
-			"کامیون",
-			"کشنده",
-			"اتوبوس",
-			"مینی‌بوس",
-			"موتورسیکلت",
-			"ماشین‌آلات راه‌سازی",
-			"امدادی",
-			"سایر",
-		],
-	},
-	croquis_type: {
-		model: croquis_type,
-		values: ["کروکی سازشی سری ۱۲", "کروکی غیرسازشی سری ۲۲"],
-	},
-	vehicle_final_status: {
-		model: vehicle_final_status,
-		values: [
-			"متوقف در مسیر",
-			"متوقف در شانه",
-			"واژگون",
-			"خارج شده از راه",
-			"سقوط کرده",
-			"دچار حریق",
-			"منتقل شده با جرثقیل",
-		],
-	},
-	driver_status: {
-		model: driver_status,
-		values: ["حاضر", "مصدوم", "منتقل شده", "فوت شده", "متواری", "نامشخص"],
-	},
-	injury_status: {
-		model: injury_status,
-		values: [
-			"بدون آسیب",
-			"آسیب جزئی",
-			"آسیب جدی",
-			"وضعیت بحرانی",
-			"فوت در محل",
-			"فوت پس از انتقال",
-			"نامشخص",
-		],
-	},
-	person_role: {
-		model: person_role,
-		values: [
-			"راننده",
-			"سرنشین",
-			"عابر پیاده",
-			"موتورسوار",
-			"دوچرخه‌سوار",
-			"مأمور/نیروی امدادی",
-		],
-	},
-	damage_severity: {
-		model: damage_severity,
-		values: ["جزئی", "متوسط", "شدید", "تخریب کامل"],
-	},
-	incident_severity: {
-		model: incident_severity,
-		values: ["کم", "متوسط", "زیاد", "بحرانی"],
-	},
-	// `air_status` and `light_status` are in `seedSharedReferenceModels()` — the
-	// cleanup's own list — and the cleanup test asserts the two lists agree and
-	// that the seed actually stamps these tables. They were missing here, so a
-	// cleanup could never have removed them and the "stamped rows are gone"
-	// assertion had nothing to find.
-	air_status: {
-		model: air_status,
-		values: [
-			"آفتابی",
-			"ابری",
-			"بارانی",
-			"برفی",
-			"مه‌آلود",
-			"گرد و غبار",
-			"طوفانی",
-		],
-	},
-	light_status: {
-		model: light_status,
-		values: ["روز", "شب", "طلوع", "غروب", "نیمه‌روشن"],
-	},
-	position: {
-		model: position,
-		values: ["خط ۱", "خط ۲", "شانه راست", "شانه چپ"],
-	},
-	road_situation: {
-		model: road_situation,
-		values: [
-			"قوس افقی",
-			"شیب/فراز",
-			"قوس قائم",
-			"محدوده عوارضی",
-			"محل عملیات راه‌سازی",
-			"شانه راه",
-		],
-	},
-	road_surface_condition: {
-		model: road_surface_condition,
-		values: ["مرطوب", "خیس", "آبگرفته"],
-	},
-	road_defect: {
-		model: road_defect,
-		values: [
-			"نقص گاردریل",
-			"آبگرفتگی",
-			"محدودیت دید",
-			"روسازی",
-			"خط‌کشی",
-			"تابلو",
-			"روشنایی",
-			"حفاظ/گاردریل",
-			"مانع حریم",
-			"سایر",
-		],
-	},
-	equipment_damage: {
-		model: equipment_damage,
-		values: [
-			"نیوجرسی",
-			"پایه تابلو",
-			"پایه روشنایی",
-			"چراغ روشنایی",
-			"فنس",
-			"دوربین",
-			"تجهیزات عوارضی",
-			"پل/آبرو",
-		],
-	},
-};
+		type: {
+			model: accident_type,
+			values: ["خسارتی", "جرحی", "فوتی"],
+		},
+		collision_type: {
+			model: collision_type,
+			values: [
+				"برخورد وسیله نقلیه با یک وسیله نقلیه",
+				"واژگونی و سقوط",
+				"خروج از جاده",
+				"برخورد وسیله نقلیه با شیء ثابت",
+				"ایجاد حریق",
+				"برخورد وسیله نقلیه با حیوان",
+				"چندبرخوردی",
+				"برخورد وسیله نقلیه با چند وسیله نقلیه",
+				"برخورد با وسیله پارک‌شده",
+				"برخورد وسیله نقلیه با موتورسیکلت",
+				"برخورد وسیله نقلیه با عابر",
+				"برخورد موتورسیکلت با دوچرخه",
+				"پرتاب سرنشین",
+				"برخورد موتورسیکلت با موتورسیکلت",
+				"برخورد وسیله نقلیه با دوچرخه",
+				"برخورد دوچرخه با عابر",
+				"برخورد موتورسیکلت با عابر",
+				"سقوط عابر",
+				"برخورد با سوارکار / سوارکاران",
+				"نامشخص",
+			],
+		},
+		shoulder_status: {
+			model: shoulder_status,
+			values: ["شانه دارد", "بدون شانه", "نامشخص"],
+		},
+		vehicle_type: {
+			model: vehicle_type,
+			values: [
+				"سواری",
+				"وانت",
+				"کامیون",
+				"کشنده",
+				"اتوبوس",
+				"مینی‌بوس",
+				"موتورسیکلت",
+				"ماشین‌آلات راه‌سازی",
+				"امدادی",
+				"سایر",
+			],
+		},
+		croquis_type: {
+			model: croquis_type,
+			values: ["کروکی سازشی سری ۱۲", "کروکی غیرسازشی سری ۲۲"],
+		},
+		vehicle_final_status: {
+			model: vehicle_final_status,
+			values: [
+				"متوقف در مسیر",
+				"متوقف در شانه",
+				"واژگون",
+				"خارج شده از راه",
+				"سقوط کرده",
+				"دچار حریق",
+				"منتقل شده با جرثقیل",
+			],
+		},
+		driver_status: {
+			model: driver_status,
+			values: [
+				"حاضر",
+				"مصدوم",
+				"منتقل شده",
+				"فوت شده",
+				"متواری",
+				"نامشخص",
+			],
+		},
+		injury_status: {
+			model: injury_status,
+			values: [
+				"بدون آسیب",
+				"آسیب جزئی",
+				"آسیب جدی",
+				"وضعیت بحرانی",
+				"فوت در محل",
+				"فوت پس از انتقال",
+				"نامشخص",
+			],
+		},
+		person_role: {
+			model: person_role,
+			values: [
+				"راننده",
+				"سرنشین",
+				"عابر پیاده",
+				"موتورسوار",
+				"دوچرخه‌سوار",
+				"مأمور/نیروی امدادی",
+			],
+		},
+		damage_severity: {
+			model: damage_severity,
+			values: ["جزئی", "متوسط", "شدید", "تخریب کامل"],
+		},
+		incident_severity: {
+			model: incident_severity,
+			values: ["کم", "متوسط", "زیاد", "بحرانی"],
+		},
+		// `air_status` and `light_status` are in `seedSharedReferenceModels()` — the
+		// cleanup's own list — and the cleanup test asserts the two lists agree and
+		// that the seed actually stamps these tables. They were missing here, so a
+		// cleanup could never have removed them and the "stamped rows are gone"
+		// assertion had nothing to find.
+		air_status: {
+			model: air_status,
+			values: [
+				"آفتابی",
+				"ابری",
+				"بارانی",
+				"برفی",
+				"مه‌آلود",
+				"گرد و غبار",
+				"طوفانی",
+			],
+		},
+		light_status: {
+			model: light_status,
+			values: ["روز", "شب", "طلوع", "غروب", "نیمه‌روشن"],
+		},
+		position: {
+			model: position,
+			values: ["خط ۱", "خط ۲", "شانه راست", "شانه چپ"],
+		},
+		road_situation: {
+			model: road_situation,
+			values: [
+				"قوس افقی",
+				"شیب/فراز",
+				"قوس قائم",
+				"محدوده عوارضی",
+				"محل عملیات راه‌سازی",
+				"شانه راه",
+			],
+		},
+		road_surface_condition: {
+			model: road_surface_condition,
+			values: ["مرطوب", "خیس", "آبگرفته"],
+		},
+		road_defect: {
+			model: road_defect,
+			values: [
+				"نقص گاردریل",
+				"آبگرفتگی",
+				"محدودیت دید",
+				"روسازی",
+				"خط‌کشی",
+				"تابلو",
+				"روشنایی",
+				"حفاظ/گاردریل",
+				"مانع حریم",
+				"سایر",
+			],
+		},
+		equipment_damage: {
+			model: equipment_damage,
+			values: [
+				"نیوجرسی",
+				"پایه تابلو",
+				"پایه روشنایی",
+				"چراغ روشنایی",
+				"فنس",
+				"دوربین",
+				"تجهیزات عوارضی",
+				"پل/آبرو",
+			],
+		},
+	};
 
 	const added: Record<string, number> = {};
 	let totalAdded = 0;

@@ -26,17 +26,19 @@ import { type Document, jwt, MongoClient, ObjectId } from "@deps";
 import {
 	accident,
 	air_status,
+	city,
 	coreApp,
 	device,
 	file,
 	form_definition,
 	getAtcsWithServices,
 	organization,
+	province,
 	unit,
 	user,
 } from "../mod.ts";
 import { jwtTokenKey } from "@lib";
-import { qaAccidentFormDefinition } from "@forms";
+import { ahrAccidentSeedForm } from "../src/user/seedDemoOrganization/forms.ts";
 import { MODULE_KEYS } from "../src/app_modules/constants.ts";
 import { seedSharedReferenceModels } from "../src/user/cleanupDemoSeed/cleanupDemoSeed.fn.ts";
 import { SEED_SHARED_MARKER } from "../src/shared/seedShared/seedShared.fn.ts";
@@ -128,6 +130,56 @@ const counts = async () => ({
 const count = (model: any, filter: Document): Promise<number> =>
 	model.countDocument({ filter });
 
+const ensureBaseGeography = async () => {
+	const area = {
+		type: "MultiPolygon",
+		coordinates: [[[[48, 30], [50, 30], [50, 32], [48, 32], [48, 30]]]],
+	};
+	const center = { type: "Point", coordinates: [49, 31] };
+	let provinceRow = await province.findOne({
+		filters: { name: "خوزستان" },
+		projection: { _id: 1 },
+	}) as unknown as { _id?: ObjectId } | null;
+	if (!provinceRow?._id) {
+		provinceRow = await province.insertOne({
+			doc: {
+				name: "خوزستان",
+				english_name: "Khuzestan",
+				population: 100,
+				area,
+				center_location: center,
+				createdAt: new Date(),
+				updatedAt: new Date(),
+			} as never,
+			projection: { _id: 1 },
+		}) as unknown as { _id?: ObjectId };
+	}
+	let cityRow = await city.findOne({
+		filters: { name: "اهواز" },
+		projection: { _id: 1 },
+	}) as unknown as { _id?: ObjectId } | null;
+	if (!cityRow?._id) {
+		cityRow = await city.insertOne({
+			doc: {
+				name: "اهواز",
+				english_name: "Ahvaz",
+				population: 100,
+				area,
+				center_location: center,
+				createdAt: new Date(),
+				updatedAt: new Date(),
+			},
+			relations: {
+				province: {
+					_ids: provinceRow!._id,
+					relatedRelations: { cities: true, center: false },
+				},
+			},
+			projection: { _id: 1 },
+		}) as unknown as { _id?: ObjectId };
+	}
+};
+
 let ghostId: ObjectId;
 let managerId: ObjectId;
 
@@ -141,6 +193,7 @@ Deno.test("seed fixtures", async () => {
 	// `seedDemoOrganization` refuses without reference records, by design, so the
 	// ordering constraint the plan called out is set up here rather than being
 	// rediscovered as a test failure.
+	await ensureBaseGeography();
 	await runAct("user", "seedShared", { set: {}, get: {} }, managerId);
 });
 
@@ -165,10 +218,10 @@ Deno.test("dry run reports without deleting anything", async () => {
 	const dry = await cleanup({ scope: ["demo"] }, managerId);
 	assertEquals(dry.dryRun, true);
 	assertEquals(dry.deleted, false);
-	// 1 road + the org + 6 units + 17 users + 12 vehicles + 4 forms.
+	// 1 road + the org + 6 units + 17 users + 12 vehicles + 5 forms.
 	assertEquals(
 		dry.total,
-		1 + before.org + before.units + before.users + 12 + 4,
+		1 + before.org + before.units + before.users + 12 + 5,
 		"counts what it would remove",
 	);
 
@@ -282,12 +335,15 @@ Deno.test("the reference model list matches the seed's own", async () => {
 			"light_status",
 			"road_defect",
 			"equipment_damage",
+			"type",
+			"collision_type",
+			"shoulder_status",
 			"ware",
 		]
 	) {
 		assert(seededModels.has(expected), `${expected} must be cleanable`);
 	}
-	assertEquals(seededModels.size, 16, "sixteen reference models");
+	assertEquals(seededModels.size, 19, "nineteen reference models");
 });
 
 Deno.test("modules scope reports and removes the singleton", async () => {
@@ -415,11 +471,12 @@ Deno.test("the rebuild order picks up a changed form definition", async () => {
 	// empty. That is the same ordering constraint the rebuild order encodes.
 	await runAct("user", "seedShared", { set: {}, get: {} }, managerId);
 	await seed(managerId);
+	const expectedDefinition = ahrAccidentSeedForm().definition;
 	const first = await accidentForm();
 	assertEquals(first?.status, "active", "precondition: seeded and active");
 	assertEquals(
-		laneOptions(first?.definition),
-		laneOptions(qaAccidentFormDefinition),
+		JSON.stringify(first?.definition),
+		JSON.stringify(expectedDefinition),
 		"precondition: it starts out matching the source",
 	);
 
@@ -436,8 +493,8 @@ Deno.test("the rebuild order picks up a changed form definition", async () => {
 				options?: { items?: Array<{ value?: string }> };
 				children?: unknown[];
 			};
-			if (node.key === "lane" && node.options?.items) {
-				node.options.items = [...node.options.items, { value: "خط ۳" }];
+			if (node.key === "lane") {
+				(node as { label?: string }).label = "خط ۳";
 			}
 			if (node.kind !== "field" && node.children) bump(node.children);
 		}
@@ -451,7 +508,7 @@ Deno.test("the rebuild order picks up a changed form definition", async () => {
 		projection: { _id: 1 },
 	});
 	assertEquals(
-		laneOptions((await accidentForm())?.definition).includes("خط ۳"),
+		JSON.stringify((await accidentForm())?.definition).includes("خط ۳"),
 		true,
 		"precondition: the stored tree is now stale",
 	);
@@ -474,13 +531,13 @@ Deno.test("the rebuild order picks up a changed form definition", async () => {
 	assertEquals(rebuilt?.status, "active", "the rebuilt form is live");
 	assertEquals(
 		pageKeys(rebuilt?.definition),
-		pageKeys(qaAccidentFormDefinition),
+		pageKeys(expectedDefinition),
 		"the rebuilt definition is the current source's, page for page",
 	);
 	assertEquals(
-		laneOptions(rebuilt?.definition),
-		laneOptions(qaAccidentFormDefinition),
-		"including the lane list the client narrowed to two carriageways",
+		JSON.stringify(rebuilt?.definition),
+		JSON.stringify(expectedDefinition),
+		"including the model-backed options and bindings",
 	);
 	assertEquals(
 		JSON.stringify(rebuilt?.definition).includes("خط ۳"),

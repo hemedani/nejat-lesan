@@ -1,5 +1,5 @@
 import { type ObjectId } from "@deps";
-import { organization, road } from "../../../mod.ts";
+import { city, organization, province, road } from "../../../mod.ts";
 import { throwError } from "@lib";
 
 /**
@@ -191,14 +191,52 @@ export type DemoRoad = {
 	name: string;
 	area?: { type: "MultiLineString"; coordinates: [number, number][][] };
 	total_length_meters?: number;
+	province?: { _id?: ObjectId };
+	city?: { _id?: ObjectId };
 };
 export type DemoOrganization = {
 	_id: ObjectId;
 	code: string;
 	name: string;
 	road?: { _id?: ObjectId };
+	province?: { _id?: ObjectId };
+	city?: { _id?: ObjectId };
 	location?: { type: "Point"; coordinates: [number, number] };
 	location_zoom?: number;
+};
+
+export type DemoGeography = { provinceId: ObjectId; cityId: ObjectId };
+
+/**
+ * استان و شهر دمو از روی نام پیدا می‌شوند، نه شناسه ثابت.
+ * اگر داده‌های پایه هنوز ساخته نشده باشند، seed باید صریح شکست بخورد.
+ */
+export const resolveDemoGeography = async (): Promise<DemoGeography> => {
+	const provinceRow = await province.findOne({
+		filters: { name: "خوزستان" },
+		projection: { _id: 1 },
+	}) as unknown as { _id?: ObjectId } | null;
+	const cityRow = await city.findOne({
+		filters: { name: "اهواز" },
+		projection: { _id: 1, "province._id": 1 },
+	}) as unknown as {
+		_id?: ObjectId;
+		province?: { _id?: ObjectId };
+	} | null;
+	if (!provinceRow?._id || !cityRow?._id) {
+		return fail(
+			"استان «خوزستان» یا شهر «اهواز» یافت نشد؛ ابتدا داده‌های پایه استان و شهر را ایجاد کنید.",
+		);
+	}
+	const provinceId = provinceRow._id;
+	const cityId = cityRow._id;
+	if (
+		cityRow.province?._id &&
+		cityRow.province._id.toString() !== provinceId.toString()
+	) {
+		return fail("شهر «اهواز» متعلق به استان «خوزستان» نیست.");
+	}
+	return { provinceId, cityId };
 };
 
 export type Ensured<TRow> = { doc: TRow; created: boolean };
@@ -259,7 +297,12 @@ export const ensureDemoRoad = async (
 	{
 		registrer,
 		ownedByOrgId,
-	}: { registrer: ObjectId; ownedByOrgId: ObjectId | null },
+		geography,
+	}: {
+		registrer: ObjectId;
+		ownedByOrgId: ObjectId | null;
+		geography: DemoGeography;
+	},
 ): Promise<Ensured<DemoRoad>> => {
 	const existing = await road.findOne({
 		filters: {
@@ -278,6 +321,8 @@ export const ensureDemoRoad = async (
 			name: 1,
 			area: 1,
 			total_length_meters: 1,
+			"province._id": 1,
+			"city._id": 1,
 		},
 	}) as unknown as DemoRoad | null;
 
@@ -302,6 +347,31 @@ export const ensureDemoRoad = async (
 			});
 		}
 
+		if (!existing.province?._id || !existing.city?._id) {
+			const missingRelations: Record<string, unknown> = {};
+			if (!existing.province?._id) {
+				missingRelations.province = {
+					_ids: geography.provinceId,
+					relatedRelations: { roads: true },
+				};
+			}
+			if (!existing.city?._id) {
+				missingRelations.city = {
+					_ids: geography.cityId,
+					relatedRelations: { roads: true },
+				};
+			}
+			await road.addRelation({
+				filters: { _id: existing._id },
+				relations: missingRelations,
+				projection: { _id: 1 },
+			});
+			if (!existing.province?._id) {
+				existing.province = { _id: geography.provinceId };
+			}
+			if (!existing.city?._id) existing.city = { _id: geography.cityId };
+		}
+
 		return { doc: existing, created: false };
 	}
 
@@ -315,8 +385,23 @@ export const ensureDemoRoad = async (
 			createdAt: new Date(),
 			updatedAt: new Date(),
 		},
-		relations: { registrer: { _ids: registrer } },
-		projection: { _id: 1, name: 1 },
+		relations: {
+			registrer: { _ids: registrer },
+			province: {
+				_ids: geography.provinceId,
+				relatedRelations: { roads: true },
+			},
+			city: {
+				_ids: geography.cityId,
+				relatedRelations: { roads: true },
+			},
+		},
+		projection: {
+			_id: 1,
+			name: 1,
+			"province._id": 1,
+			"city._id": 1,
+		},
 	}) as unknown as DemoRoad | null;
 
 	return { doc: required(created, "ساخت راه دمو ناموفق بود"), created: true };
@@ -338,7 +423,15 @@ export const ensureDemoRoad = async (
  * همین‌طور بی‌نقطه می‌ماند، چون روی درخواستِ idempotent چیزی نمی‌نویسد.
  */
 export const ensureDemoOrganization = async (
-	{ registrer, roadId }: { registrer: ObjectId; roadId: ObjectId },
+	{
+		registrer,
+		roadId,
+		geography,
+	}: {
+		registrer: ObjectId;
+		roadId: ObjectId;
+		geography: DemoGeography;
+	},
 ): Promise<Ensured<DemoOrganization>> => {
 	const existing = await organization.findOne({
 		filters: { code: DEMO_ORG_CODE },
@@ -347,6 +440,8 @@ export const ensureDemoOrganization = async (
 			code: 1,
 			name: 1,
 			"road._id": 1,
+			"province._id": 1,
+			"city._id": 1,
 			location: 1,
 			location_zoom: 1,
 		},
@@ -368,6 +463,31 @@ export const ensureDemoOrganization = async (
 			});
 		}
 
+		if (!existing.province?._id || !existing.city?._id) {
+			const missingRelations: Record<string, unknown> = {};
+			if (!existing.province?._id) {
+				missingRelations.province = {
+					_ids: geography.provinceId,
+					relatedRelations: {},
+				};
+			}
+			if (!existing.city?._id) {
+				missingRelations.city = {
+					_ids: geography.cityId,
+					relatedRelations: {},
+				};
+			}
+			await organization.addRelation({
+				filters: { _id: existing._id },
+				relations: missingRelations,
+				projection: { _id: 1 },
+			});
+			if (!existing.province?._id) {
+				existing.province = { _id: geography.provinceId };
+			}
+			if (!existing.city?._id) existing.city = { _id: geography.cityId };
+		}
+
 		// هر دو pure هستند، نه رابطه، پس `findOneAndUpdate` جای `addRelation`.
 		if (!existing.location) {
 			await organization.findOneAndUpdate({
@@ -386,7 +506,16 @@ export const ensureDemoOrganization = async (
 		}
 
 		return {
-			doc: { ...existing, road: { _id: roadId } },
+			doc: {
+				...existing,
+				road: { _id: roadId },
+				province: existing.province?._id
+					? existing.province
+					: { _id: geography.provinceId },
+				city: existing.city?._id
+					? existing.city
+					: { _id: geography.cityId },
+			},
 			created: false,
 		};
 	}
@@ -406,6 +535,11 @@ export const ensureDemoOrganization = async (
 		},
 		relations: {
 			road: { _ids: roadId, relatedRelations: { organization: true } },
+			province: {
+				_ids: geography.provinceId,
+				relatedRelations: {},
+			},
+			city: { _ids: geography.cityId, relatedRelations: {} },
 			registrer: { _ids: registrer },
 		},
 		projection: {
@@ -413,6 +547,8 @@ export const ensureDemoOrganization = async (
 			code: 1,
 			name: 1,
 			"road._id": 1,
+			"province._id": 1,
+			"city._id": 1,
 			location: 1,
 			location_zoom: 1,
 		},
