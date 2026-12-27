@@ -1,4 +1,5 @@
 import { adminSetup } from "./admin/mod.ts";
+import { backfillReportDataSetup } from "./backfillReportData/mod.ts";
 import { getOversightAnalysisSetup } from "./getOversightAnalysis/mod.ts";
 import { getOversightListSetup } from "./getOversightList/mod.ts";
 import { getOversightStatsSetup } from "./getOversightStats/mod.ts";
@@ -13,6 +14,7 @@ import { reviewReportsSetup } from "./reviewReports/mod.ts";
  */
 export const oversightSetup = () => {
 	adminSetup();
+	backfillReportDataSetup();
 	getOversightAnalysisSetup();
 	getOversightListSetup();
 	getOversightStatsSetup();
