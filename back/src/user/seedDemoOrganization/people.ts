@@ -1,6 +1,6 @@
 import { hash, type ObjectId } from "@deps";
 import { unit, user, vehicle } from "../../../mod.ts";
-import { normalizeOrgRoles } from "@lib";
+import { GLOBAL_LEVELS, normalizeOrgRoles } from "@lib";
 import { type Ensured, fail, required } from "./org.ts";
 
 /**
@@ -304,8 +304,18 @@ export const ensureDemoUser = async (
 
 	const existing = await user.findOne({
 		filters: { email },
-		projection: { _id: 1, email: 1 },
-	}) as unknown as { _id: ObjectId; email: string } | null;
+		projection: { _id: 1, email: 1, level: 1, roles: 1 },
+	}) as unknown as {
+		_id: ObjectId;
+		email: string;
+		level?: string;
+		roles?: Array<{
+			roleId?: string;
+			name?: string;
+			scopeType?: string;
+			scopeId?: string;
+		}>;
+	} | null;
 
 	if (existing) {
 		await assertSingleUnitMembership(
@@ -314,6 +324,44 @@ export const ensureDemoUser = async (
 			scopeId,
 			roleName,
 		);
+
+		// ترمیم در جا: گیت‌های سرپرستی/افراد فقط `level` را می‌خوانند ولی
+		// فرانت بر اساس نقش سازمانی مسیریابی می‌کند. اگر ویرایش دستی `level`
+		// را از حالت سرپرستی خارج کرده باشد (مثلاً `Enterprise`) کنسول با
+		// خطای دسترسی ۵۰۰ می‌شود. سطحِ غیر سراسری را برمی‌گردانیم و نقش
+		// موردانتظار را اگر نبود اضافه می‌کنیم؛ نقش‌های دیگر و نام/رمز دست
+		// نمی‌خورند. ارتقای صریح به Ghost/Manager دست‌نخورده می‌ماند.
+		const expectedScopeId = scopeId.toString();
+		const patch: Record<string, unknown> = {};
+		if (
+			existing.level !== level &&
+			!GLOBAL_LEVELS.includes(existing.level ?? "")
+		) {
+			patch.level = level;
+		}
+		const roles = existing.roles ?? [];
+		if (
+			!roles.some((role) =>
+				role.name === roleName &&
+				role.scopeType === scopeType &&
+				role.scopeId === expectedScopeId
+			)
+		) {
+			patch.roles = [
+				...roles,
+				...normalizeOrgRoles([
+					{ name: roleName, scopeType, scopeId: expectedScopeId },
+				]),
+			];
+		}
+		if (Object.keys(patch).length > 0) {
+			patch.updatedAt = new Date();
+			await user.findOneAndUpdate({
+				filter: { _id: existing._id },
+				update: { $set: patch },
+				projection: { _id: 1, email: 1 },
+			});
+		}
 		return { doc: existing, created: false };
 	}
 

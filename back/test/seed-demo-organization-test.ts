@@ -1203,6 +1203,69 @@ Deno.test("an operator's own org location is never overwritten by a re-run", asy
 	});
 });
 
+Deno.test("a demo user whose level or scoped role drifted is repaired in place", async () => {
+	const org = await readDemoOrg();
+	const headId = oid(seed.orgHead._id);
+
+	// Reproduce the drift that breaks the oversight console: the OrgHead account
+	// keeps its scoped role but its level was changed to Enterprise (and the role
+	// dropped), so the level-based gates refuse it while the frontend still routes
+	// it to /orghead.
+	await user.findOneAndUpdate({
+		filter: { _id: headId },
+		update: { $set: { level: "Enterprise", roles: [] } },
+		projection: { _id: 1 },
+	});
+	const drifted = await user.findOne({
+		filters: { _id: headId },
+		projection: { _id: 1, level: 1, roles: 1 },
+	}) as unknown as { level?: string; roles?: unknown[] } | null;
+	assertEquals(drifted?.level, "Enterprise");
+	assertEquals(drifted?.roles?.length, 0, "the scoped role is gone");
+
+	await runAct("user", "seedDemoOrganization", {
+		set: {},
+		get: {},
+	}, managerId);
+
+	const repaired = await user.findOne({
+		filters: { _id: headId },
+		projection: { _id: 1, level: 1, roles: 1 },
+	}) as unknown as {
+		level?: string;
+		roles?: Array<
+			{ name?: string; scopeType?: string; scopeId?: string }
+		>;
+	} | null;
+	assertEquals(repaired?.level, "OrgHead", "the level is repaired");
+	assert(
+		(repaired?.roles ?? []).some((role) =>
+			role.name === "OrgHead" &&
+			role.scopeType === "organization" &&
+			role.scopeId === str(org._id)
+		),
+		`the scoped OrgHead role is repaired, got: ${
+			JSON.stringify(repaired?.roles)
+		}`,
+	);
+	assertEquals(
+		await user.countDocument({ filter: { email: seed.orgHead.email } }),
+		1,
+		"repairing in place created no duplicate user",
+	);
+
+	// A second run is still a no-op: the repaired role must not be appended twice.
+	await runAct("user", "seedDemoOrganization", {
+		set: {},
+		get: {},
+	}, managerId);
+	const afterSecond = await user.findOne({
+		filters: { _id: headId },
+		projection: { _id: 1, roles: 1 },
+	}) as unknown as { roles?: unknown[] } | null;
+	assertEquals(afterSecond?.roles?.length, 1, "the role was not duplicated");
+});
+
 Deno.test("re-running the seed creates no duplicates", async () => {
 	const org = await readDemoOrg();
 	const before = {
