@@ -67,6 +67,7 @@ export const incident_report_review_status_array = [
 	"returned",
 	"approved",
 	"completed",
+	"rejected",
 ] as const;
 export const incident_report_review_status_emums = enums(
 	incident_report_review_status_array,
@@ -80,6 +81,8 @@ export const incident_report_review_action_array = [
 	"approved",
 	"completed",
 	"reopened",
+	"rejected",
+	"restored",
 ] as const;
 
 /**
@@ -171,6 +174,11 @@ export const incident_report_pure = {
 	review_reason: optional(string()),
 	reviewed_at: optional(date()),
 	completed_at: optional(date()),
+	review_reject_reason: optional(
+		enums(["duplicate", "invalid", "out_of_scope", "other"]),
+	),
+	review_duplicate_report_id: optional(string()),
+	office_notes: optional(string()),
 	review_history: optional(array(incident_report_review_struct)),
 
 	// --- The report itself ----------------------------------------------------

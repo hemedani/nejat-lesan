@@ -6,6 +6,8 @@ import {
   reviewFieldEditable,
   reviewOfficeEditable,
   reviewPatchValueError,
+  reviewFormAnswersEditable,
+  toAsciiDigits,
 } from "../src/shared/reviewEditPolicy.ts";
 import { splitReviewRelations } from "../src/shared/reviewRelations.ts";
 
@@ -21,6 +23,11 @@ Deno.test("editor levels and state locks", () => {
   assert(reviewOfficeEditable("under_review"));
   assert(reviewOfficeEditable("approved"));
   assert(!reviewOfficeEditable("completed"));
+  assert(!reviewOfficeEditable("rejected"));
+  assert(reviewFormAnswersEditable("under_review"));
+  assert(!reviewFormAnswersEditable("approved"));
+  assert(!reviewFormAnswersEditable("rejected"));
+  assertEquals(toAsciiDigits("۱۲۳٤٥"), "12345");
 });
 
 Deno.test("field vs office refusal", () => {
@@ -50,6 +57,18 @@ Deno.test("field vs office refusal", () => {
   );
   assert(REVIEW_EDITABLE_KEYS.accident.field.includes("vehicle_dtos"));
   assert(REVIEW_EDITABLE_KEYS.incident_report.office.includes("attachmentsIds"));
+  assert(REVIEW_EDITABLE_KEYS.accident.office.includes("office_notes"));
+  assert(REVIEW_EDITABLE_KEYS.accident.office.includes("sketch_series"));
+  assert(REVIEW_EDITABLE_KEYS.accident.office.includes("sketch_serial"));
+  assert(REVIEW_EDITABLE_KEYS.incident_report.office.includes("office_notes"));
+  assertEquals(
+    reviewEditRefusal({ source: "accident", status: "under_review", keys: ["office_notes", "sketch_serial"] }),
+    null,
+  );
+  assert(
+    reviewEditRefusal({ source: "accident", status: "rejected", keys: ["office_notes"] })!
+      .includes("تکمیل"),
+  );
 });
 
 Deno.test("value ranges", () => {
@@ -68,6 +87,11 @@ Deno.test("value ranges", () => {
   assert(reviewPatchValueError("accident", { meter: 1000 })!);
   assert(reviewPatchValueError("accident", { dead_count: -1 })!);
   assert(reviewPatchValueError("incident_report", { gps_accuracy: -1 })!);
+  assertEquals(
+    reviewPatchValueError("accident", { sketch_series: "۱۲۳", sketch_serial: "00٤۲" }),
+    null,
+  );
+  assert(reviewPatchValueError("accident", { sketch_serial: "12a" })!);
 });
 
 Deno.test("relation split, clears and attachments", () => {

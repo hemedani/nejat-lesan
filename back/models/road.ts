@@ -54,6 +54,12 @@ export const road_relations = {
 			},
 		},
 	},
+	city: {
+		schemaName: "city",
+		type: "single" as RelationDataType,
+		optional: true,
+		relatedRelations: {},
+	},
 };
 
 export const roads = () =>

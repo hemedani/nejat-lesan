@@ -81,11 +81,16 @@ export const REVIEW_EDITABLE_KEYS: Record<
 > = {
 	accident: {
 		field: ACCIDENT_FIELD_KEYS,
-		office: ["attachmentsIds"],
+		office: [
+			"attachmentsIds",
+			"office_notes",
+			"sketch_series",
+			"sketch_serial",
+		],
 	},
 	incident_report: {
 		field: INCIDENT_REPORT_FIELD_KEYS,
-		office: ["attachmentsIds"],
+		office: ["attachmentsIds", "office_notes"],
 	},
 };
 
@@ -99,6 +104,18 @@ export const reviewFieldEditable = (status?: string): boolean =>
 
 export const reviewOfficeEditable = (status?: string): boolean =>
 	status === "under_review" || status === "approved";
+
+export const reviewFormAnswersEditable = (status?: string): boolean =>
+	status === "under_review";
+
+export const toAsciiDigits = (value: string): string =>
+	value
+		.replace(/[۰-۹]/g, (char) =>
+			String("۰۱۲۳۴۵۶۷۸۹".indexOf(char))
+		)
+		.replace(/[٠-٩]/g, (char) =>
+			String("٠١٢٣٤٥٦٧٨٩".indexOf(char))
+		);
 
 const FIELD_LOCK_MESSAGE =
 	"ویرایش فیلدهای گزارش فقط در وضعیت «در حال بررسی» امکان‌پذیر است";
@@ -169,6 +186,18 @@ export const reviewPatchValueError = (
 		}
 	}
 	if (source === "accident") {
+		for (const key of ["sketch_series", "sketch_serial"]) {
+			if (!(key in patch)) continue;
+			const value = patch[key];
+			if (value === null || value === undefined || value === "") continue;
+			if (typeof value !== "string") {
+				return "شماره سری و سریال کروکی باید فقط شامل ارقام باشد";
+			}
+			const normalized = toAsciiDigits(value.trim());
+			if (!/^\d{1,30}$/.test(normalized)) {
+				return "شماره سری و سریال کروکی باید فقط شامل ارقام باشد";
+			}
+		}
 		for (const key of ["dead_count", "injured_count"]) {
 			if (!(key in patch) || patch[key] === null) continue;
 			const count = patch[key];

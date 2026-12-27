@@ -90,6 +90,7 @@ export { formatDefaultMoment, seedDefaultAnswers } from "./defaults.ts";
 export { buildBindings, buildFlatAnswers, relationSetKey } from "./bindings.ts";
 
 export { buildDynamicAnswers } from "./snapshot.ts";
+export { rebuildAnswers } from "./rebuild-answers.ts";
 export type { DynamicAnswerRow } from "./snapshot.ts";
 
 export { qaAccidentFormDefinition } from "./qa-accident-form.ts";

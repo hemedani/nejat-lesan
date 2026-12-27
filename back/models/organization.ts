@@ -45,6 +45,18 @@ export const organization_pure = {
 };
 
 export const organization_relations = {
+	province: {
+		schemaName: "province",
+		type: "single" as RelationDataType,
+		optional: true,
+		relatedRelations: {},
+	},
+	city: {
+		schemaName: "city",
+		type: "single" as RelationDataType,
+		optional: true,
+		relatedRelations: {},
+	},
 	road: {
 		schemaName: "road",
 		type: "single" as RelationDataType,

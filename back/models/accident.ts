@@ -43,6 +43,8 @@ export const accident_review_action_array = [
 	"approved",
 	"completed",
 	"reopened",
+	"rejected",
+	"restored",
 ] as const;
 
 /**
@@ -113,11 +115,19 @@ export const accident_pure = {
 			"returned",
 			"approved",
 			"completed",
+			"rejected",
 		]),
 	),
 	review_reason: optional(string()),
 	reviewed_at: optional(date()),
 	completed_at: optional(date()),
+	review_reject_reason: optional(
+		enums(["duplicate", "invalid", "out_of_scope", "other"]),
+	),
+	review_duplicate_report_id: optional(string()),
+	office_notes: optional(string()),
+	sketch_series: optional(string()),
+	sketch_serial: optional(string()),
 	// Moment the officer recorded the accident on the device
 	reported_at: optional(date()),
 	// Officer's actual GPS location when reporting
@@ -252,6 +262,12 @@ export const accident_pure = {
 
 	// --- Managerial review audit trail (embedded, replaces accident_review) ---
 	review_history: optional(array(accident_review_struct)),
+
+	form_definition_id: optional(objectIdValidation),
+	form_title: optional(string()),
+	form_icon: optional(string()),
+	form_version: optional(number()),
+	form_answers: optional(object({})),
 
 	// --- Org-scoped process answers (Part IV, Phase 6) ---
 	// dynamic (free-text / non-relation) wizard answers; polymorphic raw refs +
