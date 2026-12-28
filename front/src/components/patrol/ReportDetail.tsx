@@ -34,7 +34,6 @@ import { DamageEditor } from "@/components/patrol/editor/DamageEditor";
 import { LetterSourceSection } from "@/components/patrol/letters/LetterSourceSection";
 import type { ReviewEditorController } from "@/components/patrol/editor/ReviewCaseEditor";
 import { caseNotice } from "@/utils/review-case";
-import { isReviewDirty } from "@/utils/review-edit";
 import { reviewStatusMeta, syncStatusMeta } from "@/utils/patrol-status";
 import { formatJalaliDateTime } from "@/utils/formatters";
 import { ADMIN_MESSAGES, formatAuditTime } from "@/utils/review-admin";
@@ -129,10 +128,7 @@ export function ReportDetail({
               <ReviewActions
                 report={report}
                 source={source}
-                dirty={editor
-                  ? (editor.answersDirty ??
-                    isReviewDirty(source, editor.baseline, editor.draft))
-                  : undefined}
+                dirty={editor ? editor.dirty : undefined}
                 onSaveFirst={editor?.saveFirst}
                 onComplete={onRefresh}
               />

@@ -152,6 +152,31 @@ const arrayRow = reviewDiff("accident", baseline, draft).find((r) => r.key === "
 assert.equal(arrayRow.before, "۱ مورد");
 assert.equal(arrayRow.after, "۰ مورد");
 assert.equal(reviewDiff("accident", baseline, draft).find((r) => r.key === "attachmentsIds").group, "office");
+const officeDraft = {
+  ...baseline,
+  office_notes: "توضیح تکمیلی",
+  sketch_series: "۰۰۱۲",
+  sketch_serial: "۹۸۷۶",
+};
+const officePatch = buildReviewPatch("accident", baseline, officeDraft);
+assert.equal(officePatch.office_notes, "توضیح تکمیلی");
+assert.equal(officePatch.sketch_series, "۰۰۱۲");
+assert.equal(officePatch.sketch_serial, "۹۸۷۶");
+assert.equal(isReviewDirty("accident", baseline, officeDraft), true);
+for (const key of ["office_notes", "sketch_series", "sketch_serial"]) {
+  assert.equal(
+    reviewDiff("accident", baseline, officeDraft).find((r) => r.key === key).group,
+    "office",
+  );
+}
+const incidentOfficePatch = buildReviewPatch(
+  "incident_report",
+  { _id: "i1", office_notes: "قدیمی" },
+  { _id: "i1", office_notes: "جدید", sketch_series: "۱" },
+);
+assert.equal(incidentOfficePatch.office_notes, "جدید");
+assert.equal("sketch_series" in incidentOfficePatch, false);
+assert.ok(reviewDraftError("accident", baseline, { ...baseline, sketch_series: "۱۲a" }));
 assert.equal(parseKilometerInput("44+300").kilometer, 44);
 assert.equal(parseKilometerInput("44+300").meter, 300);
 assert.equal(parseKilometerInput("44.3").kilometer, 44);
