@@ -828,6 +828,57 @@ Deno.test("reviewUpdateFormAnswers normalizes legacy option labels before valida
 	assertEquals(severityRow?.answer_name, "خسارتی");
 });
 
+Deno.test("reviewUpdateFormAnswers keeps file dynamic rows joinable with readable names", async () => {
+	const { formId, org } = await insertDefinition({
+		nodes: [
+			{
+				kind: "field",
+				key: "notes",
+				type: "textarea",
+				label: "توضیح",
+				order: 1,
+			},
+			{
+				kind: "field",
+				key: "attachments",
+				type: "file",
+				label: "مستندات",
+				order: 2,
+			},
+		],
+	});
+	const fileId = new ObjectId().toString();
+	const seeded = await seedAccident({
+		formId,
+		org,
+		formAnswers: { notes: "قدیمی", attachments: [fileId] },
+		dynamicAnswers: [
+			{
+				step_key: "p1",
+				question_key: "attachments",
+				model_name: "dynamic",
+				answer_ids: [fileId],
+				answer_names: ["doc.jpg"],
+			},
+		],
+	});
+	const result = await callAct(
+		"accident",
+		"reviewUpdateFormAnswers",
+		{
+			_id: seeded.id.toString(),
+			expectedUpdatedAt: seeded.updatedAt.toISOString(),
+			answers: { notes: "تازه", attachments: [fileId] },
+		},
+		managerId,
+		{ _id: 1, form_answers: 1, dynamic_answers: 1 },
+	);
+	const rows = result.dynamic_answers as Array<Record<string, unknown>>;
+	const fileRow = rows.find((row) => row.question_key === "attachments");
+	assertEquals(fileRow?.answer_ids, [fileId]);
+	assertEquals(fileRow?.answer_names, ["doc.jpg"]);
+});
+
 Deno.test("cleanup review form answers database", async () => {
 	const client = await new MongoClient(
 		Deno.env.get("MONGO_URI") || "mongodb://127.0.0.1:27017/",

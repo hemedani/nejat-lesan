@@ -39,11 +39,15 @@ type ReviewFormAnswersSource = "accident" | "incident_report";
 type NodeLike = {
 	key?: string;
 	kind?: string;
+	type?: string;
 	children?: NodeLike[];
 };
 
-const fieldPatterns = (definition: FormDefinition): Set<string> => {
-	const patterns = new Set<string>();
+const fieldPatterns = (
+	definition: FormDefinition,
+): { owned: Set<string>; files: Set<string> } => {
+	const owned = new Set<string>();
+	const files = new Set<string>();
 	const walk = (nodes: NodeLike[] | undefined, prefix: string): void => {
 		if (!Array.isArray(nodes)) return;
 		for (const node of nodes) {
@@ -51,7 +55,8 @@ const fieldPatterns = (definition: FormDefinition): Set<string> => {
 			if (!key) continue;
 			const nodePath = prefix ? `${prefix}.${key}` : key;
 			if (node.kind === "field") {
-				patterns.add(nodePath);
+				owned.add(nodePath);
+				if (node.type === "file") files.add(nodePath);
 			} else if (node.kind === "group") {
 				walk(node.children, nodePath);
 			} else if (node.kind === "repeatable") {
@@ -62,7 +67,7 @@ const fieldPatterns = (definition: FormDefinition): Set<string> => {
 	for (const page of definition.pages ?? []) {
 		for (const section of page.sections ?? []) walk(section.nodes, "");
 	}
-	return patterns;
+	return { owned, files };
 };
 
 const patternOfQuestionKey = (questionKey: string): string =>
@@ -210,7 +215,7 @@ export const applyReviewFormAnswers = async ({
 	}
 	const { doc, relations } = split;
 
-	const owned = fieldPatterns(definition);
+	const { owned, files: filePatterns } = fieldPatterns(definition);
 	const existingRows = Array.isArray(existing.dynamic_answers)
 		? existing.dynamic_answers
 		: [];
@@ -221,10 +226,28 @@ export const applyReviewFormAnswers = async ({
 		if (!questionKey) return false;
 		return !owned.has(patternOfQuestionKey(questionKey));
 	});
-	const nextDynamic = [
-		...preserved,
-		...buildDynamicAnswers(definition, tree),
-	];
+	const existingByKey = new Map<string, Record<string, unknown>>();
+	for (const row of existingRows) {
+		const questionKey = typeof row?.question_key === "string"
+			? row.question_key
+			: "";
+		if (questionKey) existingByKey.set(questionKey, row);
+	}
+	const sameIds = (stored: unknown, ids: string[]): boolean =>
+		Array.isArray(stored) && stored.length === ids.length &&
+		stored.every((entry, index) => String(entry) === ids[index]);
+	const built = buildDynamicAnswers(definition, tree).map((row) => {
+		if (!filePatterns.has(patternOfQuestionKey(row.question_key))) return row;
+		const ids = (row.answer_ids ?? row.answer_names ?? []).filter(
+			(entry): entry is string => typeof entry === "string",
+		);
+		const previous = existingByKey.get(row.question_key);
+		if (previous && sameIds(previous.answer_ids, ids)) return previous;
+		const next: Record<string, unknown> = { ...row, answer_ids: ids };
+		delete next.answer_names;
+		return next;
+	});
+	const nextDynamic = [...preserved, ...built];
 
 	const updateSet: Record<string, unknown> = {
 		...doc,

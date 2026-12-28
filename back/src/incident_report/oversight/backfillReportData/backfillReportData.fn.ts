@@ -169,6 +169,7 @@ const normalizeRows = (rows: unknown): BackfillAnswerRow[] => {
 
 const ACCIDENT_PROJECTION = {
 	_id: 1,
+	createdAt: 1,
 	date_of_accident: 1,
 	location: 1,
 	travel_direction: 1,
@@ -193,6 +194,7 @@ const ACCIDENT_PROJECTION = {
 
 const INCIDENT_PROJECTION = {
 	_id: 1,
+	createdAt: 1,
 	occurred_at: 1,
 	location: 1,
 	description: 1,
@@ -220,6 +222,7 @@ type FormRow = {
 	version?: number;
 	status?: string;
 	definition?: FormDefinition;
+	createdAt?: Date;
 };
 
 type Doc = Record<string, unknown> & { _id: ObjectId };
@@ -254,8 +257,12 @@ const recordUnmatched = (
 	plan.unmatched.push({ bucket, raw });
 };
 
-const selectFormForOrg = async (
+const formCreatedAt = (row: FormRow): Date =>
+	row.createdAt instanceof Date ? row.createdAt : row._id.getTimestamp();
+
+const selectFormForOrgAt = async (
 	orgId: string | null,
+	at: Date,
 ): Promise<FormRow | null> => {
 	if (!orgId) return null;
 	const rows = await form_definition
@@ -271,13 +278,29 @@ const selectFormForOrg = async (
 				version: 1,
 				status: 1,
 				definition: 1,
+				createdAt: 1,
 				updatedAt: 1,
 			},
 		})
-		.sort({ updatedAt: -1 })
+		.sort({ _id: 1 })
 		.toArray() as unknown as FormRow[];
 	if (rows.length === 0) return null;
-	return rows.find((row) => row.status === "active") ?? rows[0];
+	const ordered = rows.slice().sort((a, b) =>
+		formCreatedAt(a).getTime() - formCreatedAt(b).getTime()
+	);
+	const eligible = ordered.filter((row) =>
+		formCreatedAt(row).getTime() <= at.getTime()
+	);
+	return eligible[eligible.length - 1] ?? ordered[0];
+};
+
+const reportCreatedAt = (doc: Doc): Date => {
+	if (doc.createdAt instanceof Date) return doc.createdAt;
+	if (typeof doc.createdAt === "string") {
+		const parsed = new Date(doc.createdAt);
+		if (Number.isFinite(parsed.getTime())) return parsed;
+	}
+	return doc._id.getTimestamp();
 };
 
 const loadFormById = async (formId: string): Promise<FormRow | null> => {
@@ -455,6 +478,61 @@ const enrichFormAnswers = (
 	return next;
 };
 
+const isPlainRecord = (
+	value: unknown,
+): value is Record<string, unknown> =>
+	typeof value === "object" && value !== null && !Array.isArray(value);
+
+/**
+ * Fill gaps in the freshly rebuilt tree from the stored answers without ever
+ * overriding a rebuilt value. Bound fields never reach `dynamic_answers`, so a
+ * form with relation/pure bindings only survives a rebuild this way, while a
+ * legacy report whose stored answers were written against another definition
+ * still gets its values from the rows that defined it.
+ */
+const mergeMissing = (base: unknown, fill: unknown): unknown => {
+	if (Array.isArray(base)) {
+		if (!Array.isArray(fill)) return base;
+		if (base.length === 0) return fill;
+		return base.map((entry, index) => {
+			if (index >= fill.length) return entry;
+			if (isPlainRecord(entry) && isPlainRecord(fill[index])) {
+				return mergeMissing(entry, fill[index]);
+			}
+			return entry;
+		});
+	}
+	if (isPlainRecord(base) && isPlainRecord(fill)) {
+		const out: Record<string, unknown> = { ...base };
+		for (const [key, value] of Object.entries(fill)) {
+			const current = out[key];
+			if (current === undefined || current === null) {
+				out[key] = value;
+			} else if (
+				(Array.isArray(current) && Array.isArray(value)) ||
+				(isPlainRecord(current) && isPlainRecord(value))
+			) {
+				out[key] = mergeMissing(current, value);
+			}
+		}
+		return out;
+	}
+	return base;
+};
+
+const stableStringify = (value: unknown): string => {
+	if (Array.isArray(value)) {
+		return `[${value.map(stableStringify).join(",")}]`;
+	}
+	if (isPlainRecord(value)) {
+		const entries = Object.keys(value).sort().map((key) =>
+			`${JSON.stringify(key)}:${stableStringify(value[key])}`
+		);
+		return `{${entries.join(",")}}`;
+	}
+	return value === undefined ? "null" : JSON.stringify(value);
+};
+
 const applyFormAnswers = (
 	plan: DocPlan,
 	doc: Doc,
@@ -466,13 +544,18 @@ const applyFormAnswers = (
 		? doc.form_answers as AnswerTree
 		: undefined;
 	if (!existing && rows.length === 0) return;
-	const base = existing ?? rebuildAnswers(definition, rows);
+	const rebuilt = rebuildAnswers(definition, rows);
+	const base = existing
+		? mergeMissing(rebuilt, existing) as AnswerTree
+		: rebuilt;
 	const tree = normalizeLiteralAnswers(
 		definition,
 		enrichFormAnswers(base, definition, doc),
 		LEGACY_ACCIDENT_OPTION_ALIASES,
 	);
-	const changed = existing ? tree !== existing : Object.keys(tree).length > 0;
+	const changed = existing
+		? stableStringify(tree) !== stableStringify(existing)
+		: Object.keys(tree).length > 0;
 	if (changed) {
 		plan.set.form_answers = tree;
 		bump(plan, "form_answers");
@@ -568,15 +651,18 @@ const planAccident = async (
 	const existingFormId = doc.form_definition_id
 		? String(doc.form_definition_id)
 		: null;
-	if (!existingFormId && rows.length > 0) {
-		const selected = await selectFormForOrg(orgId);
+	if (rows.length > 0) {
+		const selected = await selectFormForOrgAt(orgId, reportCreatedAt(doc));
 		if (selected?._id) {
-			plan.set.form_definition_id = selected._id;
-			plan.set.form_title = selected.name ?? "";
-			if (selected.icon) plan.set.form_icon = selected.icon;
-			plan.set.form_version = selected.version ?? 1;
+			const selectedId = String(selected._id);
+			if (selectedId !== existingFormId) {
+				plan.set.form_definition_id = selected._id;
+				plan.set.form_title = selected.name ?? "";
+				if (selected.icon) plan.set.form_icon = selected.icon;
+				plan.set.form_version = selected.version ?? 1;
+				bump(plan, "form_provenance");
+			}
 			definition = selected.definition;
-			bump(plan, "form_provenance");
 		}
 	}
 	if (!definition && (existingFormId || plan.set.form_definition_id)) {

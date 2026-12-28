@@ -994,7 +994,7 @@ Deno.test("backfill apply fills geography, typed fields, dates, provenance and a
 		latitude: 35.7,
 		longitude: 51.4,
 	});
-	assertEquals(a1Answers.attachments, undefined, "file field skipped");
+	assertEquals(a1Answers.attachments, ["f1"], "file field rebuilt from ids");
 	assertEquals(a1Answers.unknown_legacy, undefined, "unknown row skipped");
 	assertEquals(
 		a1Answers.vehicles?.[0]?.driver?.[0]?.driver_presence,
@@ -1091,6 +1091,102 @@ Deno.test("backfill refuses non-manager roles", async () => {
 		Error,
 		"You cant do this",
 	);
+});
+
+Deno.test("backfill restores the form in effect at report creation and rebuilds file rows", async () => {
+	const oldFormId = (await form_definition.insertOne({
+		doc: {
+			name: `فرم قدیمی ${RUN}`,
+			status: "archived",
+			version: 1,
+			form_kind: "accident",
+			icon: "car",
+			schema_version: 1,
+			definition: makeDefinition([
+				makeField("notes", "textarea"),
+				makeField("attachments", "file"),
+			]),
+			createdAt: new Date("2020-01-01T00:00:00.000Z"),
+			updatedAt: new Date("2020-01-01T00:00:00.000Z"),
+		},
+		relations: { organization: { _ids: orgAId } },
+		projection: { _id: 1 },
+	}))!._id as ObjectId;
+	const fileId = new ObjectId().toString();
+	const legacyId = (await accident.insertOne({
+		doc: {
+			seri: 99,
+			serial: 99,
+			location: { type: "Point", coordinates: [51.4, 35.7] },
+			date_of_accident: new Date("2024-06-01T08:15:00.000Z"),
+			dead_count: 0,
+			has_witness: false,
+			news_number: 0,
+			injured_count: 0,
+			completion_date: new Date(),
+			sync_status: "synced",
+			review_status: "under_review",
+			form_definition_id: accidentFormId,
+			form_title: `فرم تصادف ${RUN}`,
+			form_icon: "warning",
+			form_version: 3,
+			form_answers: { notes: "قدیمی" },
+			dynamic_answers: [
+				{
+					step_key: "s",
+					question_key: "notes",
+					model_name: "dynamic",
+					value: "یادداشت تاریخی",
+				},
+				{
+					step_key: "s",
+					question_key: "attachments",
+					model_name: "dynamic",
+					answer_ids: [fileId],
+					answer_names: ["legacy.jpg"],
+				},
+			],
+			createdAt: new Date("2024-06-01T08:15:00.000Z"),
+			updatedAt: new Date("2024-06-01T08:15:00.000Z"),
+		},
+		relations: {
+			officer: { _ids: managerId },
+			organization: { _ids: orgAId },
+		},
+		projection: { _id: 1 },
+	}))!._id as ObjectId;
+
+	const summary = await callBackfill(
+		{
+			dryRun: false,
+			reportIds: [legacyId.toString()],
+			defaultOrganizationId: orgAId.toString(),
+		},
+		managerId,
+	);
+	assertEquals(summary.scanned, 1);
+	assertEquals(summary.changed, 1);
+	assertEquals(summary.errors, []);
+	const stored = await readAccident(legacyId, ACCIDENT_READ);
+	assertEquals(String(stored.form_definition_id), oldFormId.toString());
+	assertEquals(stored.form_title, `فرم قدیمی ${RUN}`);
+	assertEquals(stored.form_version, 1);
+	assertEquals(stored.form_icon, "car");
+	assertEquals(stored.form_answers, {
+		notes: "یادداشت تاریخی",
+		attachments: [fileId],
+	});
+
+	const rerun = await callBackfill(
+		{
+			dryRun: true,
+			reportIds: [legacyId.toString()],
+			defaultOrganizationId: orgAId.toString(),
+		},
+		managerId,
+	);
+	assertEquals(rerun.changed, 0);
+	assertEquals(rerun.skipped, 1);
 });
 
 Deno.test("cleanup report backfill database", async () => {
