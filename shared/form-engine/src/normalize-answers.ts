@@ -13,7 +13,8 @@
  * review save, editor validation) and the strict validator is left untouched.
  */
 
-import { parsePath, resolvePath } from "./paths.ts";
+import { equipmentTypeById } from "./equipment-catalog.ts";
+import { parsePath, resolvePath, resolveScoped } from "./paths.ts";
 import { walkNodes } from "./traverse.ts";
 import type {
 	AnswerTree,
@@ -72,6 +73,10 @@ const setAtInstancePath = (
 	}
 };
 
+const isEmptyScalar = (value: unknown): boolean =>
+	value === undefined || value === null ||
+	(typeof value === "string" && value.trim() === "");
+
 export const normalizeLiteralAnswers = (
 	definition: FormDefinition,
 	answers: AnswerTree,
@@ -82,6 +87,56 @@ export const normalizeLiteralAnswers = (
 	walkNodes(definition, answers, (node, meta) => {
 		if (node.kind !== "field") return;
 		const field = node as FieldNode;
+
+		if (field.options?.kind === "catalog_components") {
+			const typePath = field.options.typePath;
+			if (typeof typePath !== "string" || typePath === "") return;
+			const current = resolvePath(answers, meta.instancePath)[0];
+			if (typeof current !== "string" || current === "") return;
+			const typeId = resolveScoped(
+				answers,
+				typePath,
+				meta.scope as AnswerValue[],
+			).find((value): value is string =>
+				typeof value === "string" && value.trim() !== ""
+			);
+			if (!typeId) return;
+			const type = equipmentTypeById(typeId);
+			if (!type) return;
+			if (type.components.some((item) => item.component_id === current)) {
+				return;
+			}
+			const raw = current;
+			const normalised = normaliseText(raw);
+			const byLabel = type.components.find((item) =>
+				normaliseText(item.label) === normalised
+			);
+			if (byLabel) {
+				updates.push({ path: meta.instancePath, value: byLabel.component_id });
+				return;
+			}
+			const other = type.components.find((item) =>
+				item.component_id === `${type.equipment_type_id}.other`
+			);
+			if (!other) return;
+			updates.push({ path: meta.instancePath, value: other.component_id });
+			const separator = meta.instancePath.lastIndexOf(".");
+			if (separator > 0) {
+				const parent = meta.instancePath.slice(0, separator);
+				const labelPath = `${parent}.customLabel`;
+				const unitPath = `${parent}.customUnit`;
+				const labelValue = resolvePath(answers, labelPath)[0];
+				if (isEmptyScalar(labelValue)) {
+					updates.push({ path: labelPath, value: raw });
+				}
+				const unitValue = resolvePath(answers, unitPath)[0];
+				if (isEmptyScalar(unitValue)) {
+					updates.push({ path: unitPath, value: "عدد" });
+				}
+			}
+			return;
+		}
+
 		if (field.options?.kind !== "literal") return;
 		const items = field.options.items ?? [];
 		if (items.length === 0) return;

@@ -80,11 +80,21 @@ export const rebuildAnswers = (
 		const node = findNode(definition, leafKey);
 		if (!node || node.kind !== "field") continue;
 		const field = node as { type?: string };
-		if (field.type === "file") {
-			continue;
-		}
 		let value: AnswerValue | undefined;
-		if (Array.isArray(row.answer_ids) && row.answer_ids.length > 0) {
+		if (field.type === "file") {
+			// A file answer is stored as server file ids. Rows that only carry
+			// labels or local asset names cannot be joined to `attachments`, so
+			// they are skipped rather than written into the tree as fake ids.
+			if (Array.isArray(row.answer_ids) && row.answer_ids.length > 0) {
+				value = [...row.answer_ids];
+			} else if (
+				typeof row.answer_id === "string" && row.answer_id.length > 0
+			) {
+				value = [row.answer_id];
+			} else {
+				continue;
+			}
+		} else if (Array.isArray(row.answer_ids) && row.answer_ids.length > 0) {
 			value = [...row.answer_ids];
 		} else if (typeof row.answer_id === "string" && row.answer_id.length > 0) {
 			value = row.answer_id;

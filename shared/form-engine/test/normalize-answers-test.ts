@@ -164,3 +164,106 @@ Deno.test("legacy accident aliases resolve label variants that changed wording",
 		},
 	);
 });
+
+Deno.test("normalizeLiteralAnswers repairs invalid catalog components via labels or other", () => {
+	const definition = def([
+		{
+			kind: "repeatable",
+			key: "damages",
+			label: "خسارات",
+			order: 1,
+			children: [
+				f({
+					key: "equipmentType",
+					label: "نوع تجهیز",
+					options: { kind: "literal", items: [{ value: "guardrail", label: "گاردریل" }] },
+				}),
+				{
+					kind: "repeatable",
+					key: "components",
+					label: "اجزا",
+					order: 2,
+					children: [
+						f({
+							key: "component",
+							label: "جزء",
+							options: { kind: "catalog_components", typePath: "equipmentType" },
+						}),
+						f({ key: "customLabel", label: "نام جزء" }),
+						f({ key: "customUnit", label: "واحد" }),
+					],
+				},
+			],
+		},
+	]);
+	const answers: AnswerTree = {
+		damages: [
+			{
+				equipmentType: "guardrail",
+				components: [
+					{ component: "گاردریل" },
+					{ component: "سپری" },
+					{ component: "guardrail.reflector" },
+				],
+			},
+		],
+	};
+	const normalized = normalizeLiteralAnswers(definition, answers) as AnswerTree;
+	const rows = (normalized.damages as AnswerTree[])[0].components as AnswerTree[];
+	assertEquals(rows[0], {
+		component: "guardrail.other",
+		customLabel: "گاردریل",
+		customUnit: "عدد",
+	});
+	assertEquals(rows[1], { component: "guardrail.beam" });
+	assertEquals(rows[2], { component: "guardrail.reflector" });
+});
+
+Deno.test("normalizeLiteralAnswers keeps existing custom fields when repairing to other", () => {
+	const definition = def([
+		{
+			kind: "repeatable",
+			key: "damages",
+			label: "خسارات",
+			order: 1,
+			children: [
+				f({ key: "equipmentType", label: "نوع تجهیز" }),
+				{
+					kind: "repeatable",
+					key: "components",
+					label: "اجزا",
+					order: 2,
+					children: [
+						f({
+							key: "component",
+							label: "جزء",
+							options: { kind: "catalog_components", typePath: "equipmentType" },
+						}),
+						f({ key: "customLabel", label: "نام جزء" }),
+						f({ key: "customUnit", label: "واحد" }),
+					],
+				},
+			],
+		},
+	]);
+	const normalized = normalizeLiteralAnswers(definition, {
+		damages: [{
+			equipmentType: "handrail",
+			components: [{
+				component: "سرپیچ",
+				customLabel: "سرپیچ",
+				customUnit: "شاخه",
+			}],
+		}],
+	}) as AnswerTree;
+	assertEquals(normalized, {
+		damages: [{
+			equipmentType: "handrail",
+			components: [{
+				component: "handrail.other",
+				customLabel: "سرپیچ",
+				customUnit: "شاخه",
+			}],
+		}],
+	});
+});

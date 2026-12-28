@@ -94,19 +94,26 @@ Deno.test("rebuildAnswers — nested repeatable paths are rebuilt", () => {
 	});
 });
 
-Deno.test("rebuildAnswers — file fields and unknown keys are skipped", () => {
+Deno.test("rebuildAnswers — file fields keep server ids and ignore name-only rows", () => {
 	const definition = def([{
 		key: "scene",
 		nodes: [
 			f({ key: "attachments", type: "file" }),
+			f({ key: "photos", type: "file" }),
+			f({ key: "single", type: "file" }),
 			f({ key: "notes" }),
 		],
 	}]);
 	const answers = rebuildAnswers(definition, [
-		{ question_key: "attachments", model_name: "dynamic", value: "f1" },
+		{ question_key: "attachments", model_name: "dynamic", answer_ids: ["f1", "f2"] },
+		{ question_key: "photos", model_name: "dynamic", answer_names: ["asset-1", "photo.jpg"] },
+		{ question_key: "single", model_name: "dynamic", answer_id: "f3" },
 		{ question_key: "ghost", model_name: "dynamic", value: "x" },
 	]);
-	assertEquals(answers, {});
+	assertEquals(answers, {
+		attachments: ["f1", "f2"],
+		single: ["f3"],
+	});
 });
 
 Deno.test("rebuildAnswers — round-trips unbound answers through buildDynamicAnswers", () => {
