@@ -203,6 +203,19 @@ function readValue(field: FieldNode, value: AnswerValue): string {
     return items.length ? items.join("، ") : "—";
   }
   if (value !== null && typeof value === "object") {
+    if (!Array.isArray(value) && field.type === "location") {
+      const point = value as Record<string, unknown>;
+      const lat = point.latitude ?? point.lat;
+      const lng = point.longitude ?? point.lng;
+      if (
+        typeof lat === "number" && typeof lng === "number" &&
+        Number.isFinite(lat) && Number.isFinite(lng)
+      ) {
+        return `${lat.toLocaleString("fa-IR", { maximumFractionDigits: 5 })}، ${
+          lng.toLocaleString("fa-IR", { maximumFractionDigits: 5 })
+        }`;
+      }
+    }
     // An unexpanded container: every child is empty, so there is nothing to say.
     return "—";
   }

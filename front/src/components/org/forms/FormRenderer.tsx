@@ -291,9 +291,23 @@ function RenderNode({
 					فایل‌های این فیلد در بخش مستندات نگهداری می‌شوند و در اینجا قابل
 					تغییر نیستند.
 				</p>
+			) : node.type === "location" ? (
+				<p className="rounded-lg border border-line bg-surface-sunken p-2 text-sm text-fg" dir="ltr">
+					{formatLocationValue(value) ?? "ثبت نشده"}
+				</p>
 			) : node.type === "textarea" ? (
 				<textarea
 					disabled={disabled}
+					className="w-full rounded-lg border border-line p-2 text-sm"
+					value={String(value ?? "")}
+					onChange={(event) =>
+						onChange({ ...answers, [node.key]: event.target.value })}
+				/>
+			) : node.type === "date" || node.type === "time" ||
+				node.type === "datetime" ? (
+				<input
+					disabled={disabled}
+					type={node.type === "datetime" ? "datetime-local" : node.type}
 					className="w-full rounded-lg border border-line p-2 text-sm"
 					value={String(value ?? "")}
 					onChange={(event) =>
@@ -374,6 +388,28 @@ function RenderNode({
 			))}
 		</div>
 	);
+}
+
+/** `{latitude, longitude}` / `{lat, lng}` / GeoJSON Point → display text. */
+function formatLocationValue(value: AnswerValue | undefined): string | null {
+	if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+	const row = value as Record<string, unknown>;
+	let lat = row.latitude ?? row.lat;
+	let lng = row.longitude ?? row.lng;
+	if (
+		(typeof lat !== "number" || typeof lng !== "number") &&
+		row.type === "Point" && Array.isArray(row.coordinates)
+	) {
+		lng = row.coordinates[0];
+		lat = row.coordinates[1];
+	}
+	if (
+		typeof lat !== "number" || typeof lng !== "number" ||
+		!Number.isFinite(lat) || !Number.isFinite(lng)
+	) return null;
+	return `${lat.toLocaleString("fa-IR", { maximumFractionDigits: 5 })}، ${
+		lng.toLocaleString("fa-IR", { maximumFractionDigits: 5 })
+	}`;
 }
 
 function RenderRowField({

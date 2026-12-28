@@ -108,6 +108,7 @@ export default function ReportLocationMapClient({
         zoom={14}
         bounds={both ? padBounds(incident!, officer!) : undefined}
         scrollWheelZoom={interactive}
+        zoomControl={interactive}
         className="h-full w-full"
       >
         <TileLayer
