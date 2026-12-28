@@ -776,6 +776,58 @@ Deno.test("reviewUpdate normalizes sketch fields and stores office notes", async
 	assertEquals(incidentResult.office_notes, "یادداشت گزارش");
 });
 
+Deno.test("reviewUpdateFormAnswers normalizes legacy option labels before validating", async () => {
+	const { formId, org } = await insertDefinition({
+		nodes: [
+			{
+				kind: "field",
+				key: "severity",
+				type: "choice_group",
+				label: "شدت",
+				order: 1,
+				options: {
+					kind: "literal",
+					items: [
+						{ value: "property", label: "خسارتی" },
+						{ value: "injury", label: "جرحی" },
+					],
+				},
+			},
+			{
+				kind: "field",
+				key: "notes",
+				type: "textarea",
+				label: "توضیح",
+				order: 2,
+			},
+		],
+	});
+	const seeded = await seedAccident({
+		formId,
+		org,
+		formAnswers: { severity: "خسارتی", notes: "قدیمی" },
+	});
+	const result = await callAct(
+		"accident",
+		"reviewUpdateFormAnswers",
+		{
+			_id: seeded.id.toString(),
+			expectedUpdatedAt: seeded.updatedAt.toISOString(),
+			answers: { severity: "خسارتی", notes: "یادداشت" },
+		},
+		managerId,
+		{ _id: 1, form_answers: 1, dynamic_answers: 1 },
+	);
+	assertEquals(result.form_answers, {
+		severity: "property",
+		notes: "یادداشت",
+	});
+	const rows = result.dynamic_answers as Array<Record<string, unknown>>;
+	const severityRow = rows.find((row) => row.question_key === "severity");
+	assertEquals(severityRow?.value, "property");
+	assertEquals(severityRow?.answer_name, "خسارتی");
+});
+
 Deno.test("cleanup review form answers database", async () => {
 	const client = await new MongoClient(
 		Deno.env.get("MONGO_URI") || "mongodb://127.0.0.1:27017/",

@@ -456,6 +456,15 @@ Deno.test("backfill fixtures", async () => {
 					options: { kind: "reference", model: "position" },
 				}),
 				makeField("direction"),
+				makeField("hasDamage", "choice_group", {
+					options: {
+						kind: "literal",
+						items: [
+							{ value: "yes", label: "بله" },
+							{ value: "no", label: "خیر" },
+						],
+					},
+				}),
 				makeField("time_of_accident"),
 				makeField("notes", "textarea"),
 				makeField("finalNotes", "textarea"),
@@ -594,6 +603,12 @@ Deno.test("backfill fixtures", async () => {
 					question_key: "direction",
 					model_name: "dynamic",
 					value: "outbound",
+				},
+				{
+					step_key: "s",
+					question_key: "hasDamage",
+					model_name: "dynamic",
+					value: "بله",
 				},
 				{
 					step_key: "s",
@@ -964,13 +979,14 @@ Deno.test("backfill apply fills geography, typed fields, dates, provenance and a
 	assertEquals(a1.form_version, 3);
 	assertEquals(
 		(a1.dynamic_answers as unknown[]).length,
-		12,
+		13,
 		"raw rows preserved",
 	);
 	const a1Answers = a1.form_answers as Record<string, any>;
 	assertEquals(a1Answers.severity, "خسارتی");
 	assertEquals(a1Answers.collision, "off_road");
 	assertEquals(a1Answers.direction, "outbound");
+	assertEquals(a1Answers.hasDamage, "yes", "literal label normalised to value");
 	assertEquals(a1Answers.time_of_accident, "23:54");
 	assertEquals(a1Answers.notes, ACCIDENT1_NOTES);
 	assertEquals(a1Answers.date_of_accident, "2026-12-25");

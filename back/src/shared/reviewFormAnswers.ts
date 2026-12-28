@@ -4,6 +4,8 @@ import {
 	buildBindings,
 	buildDynamicAnswers,
 	type FormDefinition,
+	LEGACY_ACCIDENT_OPTION_ALIASES,
+	normalizeLiteralAnswers,
 	validateForm,
 } from "@forms";
 import { getAllowedManagerOrgIds, type MyContext, throwError } from "@lib";
@@ -178,7 +180,11 @@ export const applyReviewFormAnswers = async ({
 		}
 	}
 
-	const tree = (answers ?? {}) as AnswerTree;
+	const tree = normalizeLiteralAnswers(
+		definition,
+		(answers ?? {}) as AnswerTree,
+		LEGACY_ACCIDENT_OPTION_ALIASES,
+	);
 	const validation = validateForm(definition, tree);
 	if (validation.errors.length > 0) {
 		const messages = validation.errors.slice(0, 3).map((issue) =>
@@ -222,7 +228,7 @@ export const applyReviewFormAnswers = async ({
 
 	const updateSet: Record<string, unknown> = {
 		...doc,
-		form_answers: answers,
+		form_answers: tree,
 		dynamic_answers: nextDynamic,
 		updatedAt: new Date(),
 	};

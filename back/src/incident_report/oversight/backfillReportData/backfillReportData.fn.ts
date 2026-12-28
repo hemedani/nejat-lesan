@@ -4,6 +4,8 @@ import {
 	type AnswerTree,
 	type FieldNode,
 	type FormDefinition,
+	LEGACY_ACCIDENT_OPTION_ALIASES,
+	normalizeLiteralAnswers,
 	rebuildAnswers,
 	walkNodes,
 } from "@forms";
@@ -465,7 +467,11 @@ const applyFormAnswers = (
 		: undefined;
 	if (!existing && rows.length === 0) return;
 	const base = existing ?? rebuildAnswers(definition, rows);
-	const tree = enrichFormAnswers(base, definition, doc);
+	const tree = normalizeLiteralAnswers(
+		definition,
+		enrichFormAnswers(base, definition, doc),
+		LEGACY_ACCIDENT_OPTION_ALIASES,
+	);
 	const changed = existing ? tree !== existing : Object.keys(tree).length > 0;
 	if (changed) {
 		plan.set.form_answers = tree;
