@@ -104,6 +104,7 @@ Deno.test("buildDynamicAnswers — a reference answer keeps the id and label", (
 		question_key: "severity",
 		model_name: "dynamic",
 		value: "high",
+		answer_name: "زیاد",
 	}]);
 });
 

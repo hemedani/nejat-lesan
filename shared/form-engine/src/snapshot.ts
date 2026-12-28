@@ -182,6 +182,8 @@ export const buildDynamicAnswers = (
 				row.answer_name = labels?.get(value);
 			} else {
 				row.value = value;
+				const label = labels?.get(value);
+				if (label !== undefined) row.answer_name = label;
 			}
 			rows.push(row);
 			return;

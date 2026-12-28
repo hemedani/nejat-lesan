@@ -85,6 +85,10 @@ export { toLatinNumber, validateForm } from "./validate.ts";
 
 export { applyCascades, pruneHidden } from "./cascade.ts";
 
+export { normalizeLiteralAnswers } from "./normalize-answers.ts";
+export type { LiteralAnswerAliases } from "./normalize-answers.ts";
+export { LEGACY_ACCIDENT_OPTION_ALIASES } from "./legacy-answer-aliases.ts";
+
 export { formatDefaultMoment, seedDefaultAnswers } from "./defaults.ts";
 
 export { buildBindings, buildFlatAnswers, relationSetKey } from "./bindings.ts";
