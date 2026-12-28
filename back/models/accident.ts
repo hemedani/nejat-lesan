@@ -1,5 +1,6 @@
 import { coreApp } from "../mod.ts";
 import {
+	any as anyStruct,
 	array,
 	boolean,
 	date,
@@ -8,6 +9,7 @@ import {
 	object,
 	objectIdValidation,
 	optional,
+	record,
 	type RelationDataType,
 	type RelationSortOrderType,
 	string,
@@ -267,7 +269,7 @@ export const accident_pure = {
 	form_title: optional(string()),
 	form_icon: optional(string()),
 	form_version: optional(number()),
-	form_answers: optional(object({})),
+	form_answers: optional(record(string(), anyStruct())),
 
 	// --- Org-scoped process answers (Part IV, Phase 6) ---
 	// dynamic (free-text / non-relation) wizard answers; polymorphic raw refs +

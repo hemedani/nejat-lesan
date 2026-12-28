@@ -4812,8 +4812,7 @@ form_definition_id?: string;
 form_title?: string;
 form_icon?: string;
 form_version?: number;
-form_answers?: {
-};
+form_answers?: Record<string, any>;
 dynamic_answers?: {
 step_key?: string;
 question_key?: string;
@@ -4872,8 +4871,7 @@ is_hazard?: boolean;
 needs_repair?: boolean;
 follow_up_required?: boolean;
 temporary_action?: string;
-form_answers?: {
-};
+form_answers?: Record<string, any>;
 dynamic_answers?: {
 step_key?: string;
 question_key?: string;
@@ -7353,8 +7351,7 @@ form_definition_id?: string;
 form_title?: string;
 form_icon?: string;
 form_version?: number;
-form_answers?: {
-};
+form_answers?: Record<string, any>;
 dynamic_answers?: {
 step_key?: string;
 question_key?: string;
@@ -9653,8 +9650,7 @@ is_hazard?: boolean;
 needs_repair?: boolean;
 follow_up_required?: boolean;
 temporary_action?: string;
-form_answers?: {
-};
+form_answers?: Record<string, any>;
 dynamic_answers?: {
 step_key?: string;
 question_key?: string;
@@ -10183,8 +10179,7 @@ form_definition_id?: string;
 form_title?: string;
 form_icon?: string;
 form_version?: number;
-form_answers?: {
-};
+form_answers?: Record<string, any>;
 dynamic_answers?: {
 step_key?: string;
 question_key?: string;
@@ -10241,8 +10236,7 @@ is_hazard?: boolean;
 needs_repair?: boolean;
 follow_up_required?: boolean;
 temporary_action?: string;
-form_answers?: {
-};
+form_answers?: Record<string, any>;
 dynamic_answers?: {
 step_key?: string;
 question_key?: string;
@@ -14540,8 +14534,7 @@ form_definition_id?: string;
 form_title?: string;
 form_icon?: string;
 form_version?: number;
-form_answers?: {
-};
+form_answers?: Record<string, any>;
 dynamic_answers?: {
 step_key?: string;
 question_key?: string;
@@ -14600,8 +14593,7 @@ is_hazard?: boolean;
 needs_repair?: boolean;
 follow_up_required?: boolean;
 temporary_action?: string;
-form_answers?: {
-};
+form_answers?: Record<string, any>;
 dynamic_answers?: {
 step_key?: string;
 question_key?: string;
@@ -14948,8 +14940,7 @@ form_definition_id?: string;
 form_title?: string;
 form_icon?: string;
 form_version?: number;
-form_answers?: {
-};
+form_answers?: Record<string, any>;
 dynamic_answers?: {
 step_key?: string;
 question_key?: string;
@@ -15466,8 +15457,7 @@ form_definition_id?: string;
 form_title?: string;
 form_icon?: string;
 form_version?: number;
-form_answers?: {
-};
+form_answers?: Record<string, any>;
 dynamic_answers?: {
 step_key?: string;
 question_key?: string;
@@ -15526,8 +15516,7 @@ is_hazard?: boolean;
 needs_repair?: boolean;
 follow_up_required?: boolean;
 temporary_action?: string;
-form_answers?: {
-};
+form_answers?: Record<string, any>;
 dynamic_answers?: {
 step_key?: string;
 question_key?: string;
@@ -15921,8 +15910,7 @@ form_definition_id?: string;
 form_title?: string;
 form_icon?: string;
 form_version?: number;
-form_answers?: {
-};
+form_answers?: Record<string, any>;
 dynamic_answers?: {
 step_key?: string;
 question_key?: string;
@@ -15981,8 +15969,7 @@ is_hazard?: boolean;
 needs_repair?: boolean;
 follow_up_required?: boolean;
 temporary_action?: string;
-form_answers?: {
-};
+form_answers?: Record<string, any>;
 dynamic_answers?: {
 step_key?: string;
 question_key?: string;
@@ -16321,8 +16308,7 @@ form_definition_id?: string;
 form_title?: string;
 form_icon?: string;
 form_version?: number;
-form_answers?: {
-};
+form_answers?: Record<string, any>;
 dynamic_answers?: {
 step_key?: string;
 question_key?: string;
@@ -16381,8 +16367,7 @@ is_hazard?: boolean;
 needs_repair?: boolean;
 follow_up_required?: boolean;
 temporary_action?: string;
-form_answers?: {
-};
+form_answers?: Record<string, any>;
 dynamic_answers?: {
 step_key?: string;
 question_key?: string;
@@ -18673,8 +18658,7 @@ form_definition_id?: string;
 form_title?: string;
 form_icon?: string;
 form_version?: number;
-form_answers?: {
-};
+form_answers?: Record<string, any>;
 dynamic_answers?: {
 step_key?: string;
 question_key?: string;
@@ -18972,8 +18956,7 @@ form_definition_id?: string;
 form_title?: string;
 form_icon?: string;
 form_version?: number;
-form_answers?: {
-};
+form_answers?: Record<string, any>;
 dynamic_answers?: {
 step_key?: string;
 question_key?: string;
@@ -19032,8 +19015,7 @@ is_hazard?: boolean;
 needs_repair?: boolean;
 follow_up_required?: boolean;
 temporary_action?: string;
-form_answers?: {
-};
+form_answers?: Record<string, any>;
 dynamic_answers?: {
 step_key?: string;
 question_key?: string;
@@ -19337,8 +19319,7 @@ form_definition_id?: string;
 form_title?: string;
 form_icon?: string;
 form_version?: number;
-form_answers?: {
-};
+form_answers?: Record<string, any>;
 dynamic_answers?: {
 step_key?: string;
 question_key?: string;
@@ -19636,8 +19617,7 @@ form_definition_id?: string;
 form_title?: string;
 form_icon?: string;
 form_version?: number;
-form_answers?: {
-};
+form_answers?: Record<string, any>;
 dynamic_answers?: {
 step_key?: string;
 question_key?: string;
@@ -19696,8 +19676,7 @@ is_hazard?: boolean;
 needs_repair?: boolean;
 follow_up_required?: boolean;
 temporary_action?: string;
-form_answers?: {
-};
+form_answers?: Record<string, any>;
 dynamic_answers?: {
 step_key?: string;
 question_key?: string;
@@ -27656,8 +27635,7 @@ form_definition_id?: string;
 form_title?: string;
 form_icon?: string;
 form_version?: number;
-form_answers?: {
-};
+form_answers?: Record<string, any>;
 dynamic_answers?: {
 step_key?: string;
 question_key?: string;

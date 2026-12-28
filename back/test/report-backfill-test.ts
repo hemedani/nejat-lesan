@@ -20,6 +20,7 @@ import {
 	coreApp,
 	form_definition,
 	getAtcsWithServices,
+	getSchemas,
 	incident_report,
 	incident_severity as incident_severity_model,
 	light_status,
@@ -54,6 +55,23 @@ const FIXED_POSITION_LEFT_MID = "6ac39b9112beab6153552f33";
 const FIXED_POSITION_LANE_1 = "6ac39b9112beab6153552f30";
 const FIXED_SEVERITY_HIGH = "6ac39b9112beab6153552f29";
 const MOJIBAKE_COLLISION = "6b2ee547e573402b375a725a";
+
+Deno.test("form_answers projects as a whole field, not an empty sub-projection", () => {
+	const project = (pure: Record<string, any>): Record<string, any> => {
+		const out: Record<string, any> = {};
+		for (const key in pure) {
+			out[key] = pure[key].type === "object"
+				? project(pure[key].schema)
+				: 1;
+		}
+		return out;
+	};
+	const schemas = getSchemas() as Record<string, { pure: Record<string, any> }>;
+	for (const name of ["accident", "incident_report"]) {
+		const projection = project(schemas[name].pure);
+		assertEquals(projection.form_answers, 1, `${name}.form_answers`);
+	}
+});
 
 const makeToken = async (userId: string) =>
 	await jwt.create(

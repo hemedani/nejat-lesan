@@ -1,5 +1,6 @@
 import { coreApp } from "../mod.ts";
 import {
+	any as anyStruct,
 	array,
 	boolean,
 	coerce,
@@ -9,6 +10,7 @@ import {
 	object,
 	objectIdValidation,
 	optional,
+	record,
 	type RelationDataType,
 	type RelationSortOrderType,
 	string,
@@ -197,7 +199,7 @@ export const incident_report_pure = {
 	 * of a custom answer — bound answers additionally land in typed relations, and
 	 * `dynamic_answers` gives a flat row per leaf for querying.
 	 */
-	form_answers: optional(object({})),
+	form_answers: optional(record(string(), anyStruct())),
 	/** Flat, queryable projection of every unbound leaf answer. */
 	dynamic_answers: optional(array(incident_report_dynamic_answer_struct)),
 
