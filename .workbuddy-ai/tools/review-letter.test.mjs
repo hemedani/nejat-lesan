@@ -404,6 +404,61 @@ run("legacy accident and incident report eligibility", () => {
   assert.equal(letterSourceIncomplete({ ...letterSourceInfo(accidentReport(), "accident"), items: [] }), true);
 });
 
+run("form-answer damages make an accident letter-eligible", () => {
+  const formDamages = accidentReport({
+    facility_damage_dtos: undefined,
+    equipment_damages: [],
+    form_answers: {
+      hasDamage: "بله",
+      damages: [
+        {
+          damage_type: "گاردریل",
+          damage_description: "گاردریل به طور کامل از بین رفته است",
+          damage_photos: ["file-1"],
+        },
+        { damage_description: "تابلو شکسته" },
+        { damage_type: "  " },
+      ],
+    },
+  });
+  assert.equal(letterCanOpen(formDamages, "accident"), true);
+  assert.deepEqual(letterItems(formDamages, "accident"), [
+    {
+      sourceId: "form-damage-0",
+      description: "گاردریل",
+      unit: "",
+      quantity: "",
+    },
+    {
+      sourceId: "form-damage-1",
+      description: "تابلو شکسته",
+      unit: "",
+      quantity: "",
+    },
+  ]);
+  const info = letterSourceInfo(formDamages, "accident");
+  assert.equal(letterSourceIncomplete(info), true);
+  assert.equal(info.equipmentName, "گاردریل، تابلو شکسته");
+
+  const emptyFormDamages = accidentReport({
+    facility_damage_dtos: undefined,
+    equipment_damages: [],
+    form_answers: { disputes: "بله", damages: [] },
+  });
+  assert.equal(letterCanOpen(emptyFormDamages, "accident"), false);
+  assert.deepEqual(letterItems(emptyFormDamages, "accident"), []);
+
+  const typedEmpty = accidentReport({
+    facility_damage_dtos: [],
+    equipment_damages: [],
+    form_answers: {
+      damages: [{ damage_type: "گاردریل" }],
+    },
+  });
+  assert.equal(letterCanOpen(typedEmpty, "accident"), false);
+  assert.deepEqual(letterItems(typedEmpty, "accident"), []);
+});
+
 // --------------------------------------------------------------- source info
 run("single-source info extracts saved report fields", () => {
   const info = letterSourceInfo(accidentReport(), "accident");

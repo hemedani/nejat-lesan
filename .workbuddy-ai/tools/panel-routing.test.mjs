@@ -456,9 +456,23 @@ eq(
   "/patrol-manager/admin/history",
 );
 eq(
-  "patrol-manager nav has no internal letters link",
+  "patrol-manager nav links the insurance letters",
   patrolManagerNavIds.includes("/patrol-manager/letters"),
-  false,
+  true,
+);
+const patrolManagerLettersItem = filterPanelSections(
+  PANEL_NAV["patrol-manager"].sections,
+  mk("Manager"),
+).flatMap((section) => section.items).find(
+  (item) => item.href === "/patrol-manager/letters",
+);
+eq(
+  "patrol-manager insurance letters nav item label and icon",
+  patrolManagerLettersItem && {
+    label: patrolManagerLettersItem.label,
+    icon: patrolManagerLettersItem.icon,
+  },
+  { label: "نامه‌های بیمه", icon: "clipboard" },
 );
 eq(
   "reportDetailHref for a patrol-manager case",

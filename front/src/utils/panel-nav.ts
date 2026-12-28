@@ -205,6 +205,11 @@ const PATROL_MANAGER_NAV: PanelNav = {
         { href: "/patrol-manager/archive", label: "بایگانی", icon: "clipboard" },
         { href: "/patrol-manager/analysis", label: "تحلیل‌ها", icon: "chart" },
         { href: "/patrol-manager/map", label: "نقشه تصادفات", icon: "map" },
+        {
+          href: "/patrol-manager/letters",
+          label: "نامه‌های بیمه",
+          icon: "clipboard",
+        },
       ],
     },
     {

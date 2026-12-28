@@ -25,8 +25,8 @@ const occurredLabel = (value?: string): string => {
 /**
  * Internal multi-source insurance letter index.
  *
- * Not linked from the sidebar (spec chapter 17): the case page button is the
- * operational entry point, and this route exists for combining several
+ * Linked from the patrol-manager sidebar under «بررسی». The case page button is
+ * the single-report entry point, and this route combines several
  * approved/completed reports into one letter. Eligibility is resolved on the
  * server per report because a list row carries no damage items.
  */

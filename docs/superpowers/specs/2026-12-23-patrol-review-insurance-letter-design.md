@@ -21,9 +21,10 @@ A source is eligible (`letterCanOpen(report, source)`) when:
 
 1. `review_status` is `approved` or `completed`. (The current models have no soft-delete field, so there is no deleted check; Phase 6 owns deleted scope.)
 2. Damage items are extractable:
-   - **Accident with `facility_damage_dtos` array present:** at least one extractable item — description from `asset_group.name` / `damage_type` / `asset_code` and a valid positive `quantity`. An empty or item-less array does **not** fall back to legacy criteria.
-   - **Legacy accident (no `facility_damage_dtos`):** `equipment_damages` refs (each name becomes an item), or a non-accident `incident_type` (`road_breakdown` / `road_obstacle` / `other`), or `incident_payload.needs_repair`.
-   - **`incident_report`:** `equipment_damages` refs (names become items), or `needs_repair === true`.
+   - **Accident with `facility_damage_dtos` array present:** at least one extractable item — description from `asset_group.name` / `damage_type` / `asset_code` and a valid positive `quantity`. An empty or item-less array does **not** fall back to legacy criteria or form answers.
+   - **Form-answer damages (no `facility_damage_dtos` array):** each object in `form_answers.damages` yields a row from `damage_type`, else `damage_description`, else `damage_vehicleId`; source id `form-damage-<index>`; unit/quantity start empty.
+   - **Legacy accident (no `facility_damage_dtos`, no form-answer damages):** `equipment_damages` refs (each name becomes an item), or a non-accident `incident_type` (`road_breakdown` / `road_obstacle` / `other`), or `incident_payload.needs_repair`.
+   - **`incident_report`:** form-answer damages, else `equipment_damages` refs (names become items), or `needs_repair === true`.
 
 Extracted item shape: `{ sourceId, description, unit, quantity }`. Unit/quantity may be blank on legacy items; the editor shows the incomplete-items warning and lets the reviewer complete them.
 
@@ -37,7 +38,7 @@ Extracted item shape: `{ sourceId, description, unit, quantity }`. Unit/quantity
 | `occurredAt` | `occurred_at` else accident `date_of_accident` else `reported_at` |
 | `stamp` | Tehran civil Jalali date + time: «در تاریخ YYYY/MM/DD، ساعت HH:mm» |
 | `place` | `travel_direction` (unless «نامشخص») as «باند …»، `kilometer` as «کیلومتر …»، `meter` as «متر …»، `road.name` |
-| `equipmentName` | distinct `asset_group.name`, else `equipment_damages` names |
+| `equipmentName` | distinct `asset_group.name`, else form-answer damage descriptions, else `equipment_damages` names |
 | `event` | description (accident `incident_payload.description`, report `description`) with trailing punctuation stripped, plus ` (stamp)` when present |
 | `evidence` | sketch reference then distinct attachment names joined «؛ » |
 | `attachments` | distinct attachment names, one per line |
@@ -87,7 +88,7 @@ Calendar: Jalali date of «today» in `Asia/Tehran`, year range 1200–1600, rea
 
 ## Routes and UI
 
-- `patrolManagerRoutes.letters()` → `/patrol-manager/letters` (internal multi-source index, **not** in the sidebar).
+- `patrolManagerRoutes.letters()` → `/patrol-manager/letters` (multi-source index, linked from the patrol-manager sidebar under «بررسی»).
 - `patrolManagerRoutes.insuranceLetter(ids, from?)` → `/patrol-manager/letters/<sorted unique ids joined by +>` plus `?from=letters` when opened from the index.
 - `/patrol-manager/letters/page.tsx` lists eligible sources (checkbox, type, status, occurrence date) and opens the editor; empty state «گزارش تأییدشده دارای خسارت در دسترس نیست.»; no selection shows «دست‌کم یک گزارش تأییدشده دارای خسارت انتخاب کنید.».
 - `/patrol-manager/letters/[ids]/page.tsx` hosts the editor: header/back, summary, field groups, live preview, editable table, validation banner, draft status, save/print/Word.
@@ -116,6 +117,6 @@ Calendar: Jalali date of «today» in `Asia/Tehran`, year range 1200–1600, rea
 - No official holiday/calendar feed; the calendar is algorithmic.
 - The current models have no soft-deleted flag, so deleted reports are not filtered here.
 - Sketch availability is inferred from `police_present` plus `seri`/`serial`; the models have no explicit `sketch.status`.
-- `facility_damage_dtos` has no per-line component id; row source ids are `damage-<index>`.
+- `facility_damage_dtos` has no per-line component id; row source ids are `damage-<index>`, while form-answer rows use `form-damage-<index>`.
 - Font files are not redistributed; printing requires a locally installed B Nazanin.
 - The multi-source index reads up to 100 approved/completed reports and checks eligibility per report.

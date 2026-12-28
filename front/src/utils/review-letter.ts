@@ -603,14 +603,46 @@ const letterDamageDescription = (card: FacilityDamageDto): string => {
   return card.asset_code?.trim() ?? "";
 };
 
+const formDamageText = (value: unknown): string =>
+  typeof value === "string" ? value.trim() : "";
+
+/**
+ * Damage rows recorded by dynamic forms before the typed `facility_damage_dtos`
+ * projection existed. Each repeatable row is keyed by `damage_type`; older form
+ * versions also wrote the component into `damage_description` or
+ * `damage_vehicleId`. Unit and quantity stay empty so the reviewer fills them.
+ */
+const letterFormDamageItems = (report: ReportDetailDoc): LetterSourceItem[] => {
+  const answers = report.form_answers;
+  if (!answers || typeof answers !== "object") return [];
+  const damages = (answers as Record<string, unknown>).damages;
+  if (!Array.isArray(damages)) return [];
+  return damages.flatMap((entry, index) => {
+    if (!entry || typeof entry !== "object") return [];
+    const row = entry as Record<string, unknown>;
+    const description = formDamageText(row.damage_type) ||
+      formDamageText(row.damage_description) ||
+      formDamageText(row.damage_vehicleId);
+    if (!description) return [];
+    return [{
+      sourceId: `form-damage-${index}`,
+      description,
+      unit: "",
+      quantity: "",
+    }];
+  });
+};
+
 /**
  * Extractable damage items.
  *
  * An accident that carries the `facility_damage_dtos` array is read only from
  * that array: an empty/invalid array must not silently fall back to legacy
- * equipment refs (spec chapter 17). Legacy accidents and incident reports fall
- * back to `equipment_damages` refs, which carry names but no unit/quantity — the
- * editor warns and lets the reviewer complete them.
+ * equipment refs (spec chapter 17). When the typed array is absent, form-answer
+ * `damages` rows are the next source because the dynamic incident form stores
+ * damage there. Legacy accidents and incident reports fall back to
+ * `equipment_damages` refs, which carry names but no unit/quantity — the editor
+ * warns and lets the reviewer complete them.
  */
 export const letterItems = (
   report: ReportDetailDoc,
@@ -634,6 +666,8 @@ export const letterItems = (
       }];
     });
   }
+  const formItems = letterFormDamageItems(report);
+  if (formItems.length) return formItems;
   const refs = Array.isArray(report.equipment_damages)
     ? report.equipment_damages
     : [];
@@ -708,6 +742,9 @@ export const letterSourceInfo = (
       )
       : [],
   );
+  const formDamageNames = distinct(
+    letterFormDamageItems(report).map((item) => item.description),
+  );
   const causeNames = distinct(
     (report.equipment_damages ?? []).map((ref) => ref?.name ?? ""),
   );
@@ -720,6 +757,8 @@ export const letterSourceInfo = (
     place: placeParts.join("، "),
     equipmentName: equipmentNames.length
       ? equipmentNames.join("، ")
+      : formDamageNames.length
+      ? formDamageNames.join("، ")
       : causeNames.join("، "),
     event: description ? `${description}${stamp ? ` (${stamp})` : ""}` : "",
     evidence: [sketch, ...files].filter(Boolean).join("؛ "),
