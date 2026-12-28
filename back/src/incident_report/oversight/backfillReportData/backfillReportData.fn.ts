@@ -1,6 +1,12 @@
 import { type ActFn, ObjectId } from "@deps";
 import { type MyContext, throwError } from "@lib";
-import { type FormDefinition, rebuildAnswers } from "@forms";
+import {
+	type AnswerTree,
+	type FieldNode,
+	type FormDefinition,
+	rebuildAnswers,
+	walkNodes,
+} from "@forms";
 import {
 	accident,
 	coreApp,
@@ -21,6 +27,7 @@ import {
 	POSITION_TABLE,
 	resolveReferenceAnswer,
 	resolveTextAnswer,
+	toTehranDateString,
 	TYPE_TABLE,
 } from "../../../shared/reportBackfillMapping.ts";
 
@@ -161,6 +168,7 @@ const normalizeRows = (rows: unknown): BackfillAnswerRow[] => {
 const ACCIDENT_PROJECTION = {
 	_id: 1,
 	date_of_accident: 1,
+	location: 1,
 	travel_direction: 1,
 	officer_cause_description: 1,
 	form_definition_id: 1,
@@ -184,6 +192,7 @@ const ACCIDENT_PROJECTION = {
 const INCIDENT_PROJECTION = {
 	_id: 1,
 	occurred_at: 1,
+	location: 1,
 	description: 1,
 	travel_direction: 1,
 	form_definition_id: 1,
@@ -394,17 +403,71 @@ const applyDateTime = (
 	}
 };
 
+const locationAnswer = (
+	value: unknown,
+): { latitude: number; longitude: number } | undefined => {
+	if (typeof value !== "object" || value === null) return undefined;
+	const point = value as { type?: unknown; coordinates?: unknown };
+	if (point.type !== "Point" || !Array.isArray(point.coordinates)) {
+		return undefined;
+	}
+	const [longitude, latitude] = point.coordinates;
+	if (
+		typeof latitude !== "number" || typeof longitude !== "number" ||
+		!Number.isFinite(latitude) || !Number.isFinite(longitude)
+	) return undefined;
+	return { latitude, longitude };
+};
+
+/**
+ * Answers omitted from `dynamic_answers` by design still belong in the tree:
+ * bound date fields never reach the dynamic snapshot, and `location` answers
+ * are objects the snapshot cannot store. Reconstruct them from the typed
+ * document columns so a rebuilt form validates and opens with its values.
+ */
+const enrichFormAnswers = (
+	tree: AnswerTree,
+	definition: FormDefinition,
+	doc: Doc,
+): AnswerTree => {
+	const point = locationAnswer(doc.location);
+	const dateText = toTehranDateString(doc.date_of_accident ?? doc.occurred_at);
+	let next = tree;
+	const add = (key: string, value: unknown): void => {
+		if (value === undefined || next[key] !== undefined) return;
+		if (next === tree) next = { ...tree };
+		next[key] = value as never;
+	};
+	walkNodes(definition, tree, (node, meta) => {
+		if (node.kind !== "field") return;
+		if (meta.depth !== 0 || meta.scope.length > 0) return;
+		const field = node as FieldNode;
+		if (field.type === "location") add(field.key, point);
+		if (
+			field.type === "date" &&
+			(field.key === "date_of_accident" ||
+				(field.binding?.kind === "pure" &&
+					field.binding.path === "date_of_accident"))
+		) add(field.key, dateText);
+	});
+	return next;
+};
+
 const applyFormAnswers = (
 	plan: DocPlan,
 	doc: Doc,
 	definition: FormDefinition | undefined,
 	rows: BackfillAnswerRow[],
 ): void => {
-	if (rows.length === 0) return;
-	if (!isEmptyObject(doc.form_answers)) return;
 	if (!definition) return;
-	const tree = rebuildAnswers(definition, rows);
-	if (tree && typeof tree === "object" && Object.keys(tree).length > 0) {
+	const existing = !isEmptyObject(doc.form_answers)
+		? doc.form_answers as AnswerTree
+		: undefined;
+	if (!existing && rows.length === 0) return;
+	const base = existing ?? rebuildAnswers(definition, rows);
+	const tree = enrichFormAnswers(base, definition, doc);
+	const changed = existing ? tree !== existing : Object.keys(tree).length > 0;
+	if (changed) {
 		plan.set.form_answers = tree;
 		bump(plan, "form_answers");
 	}

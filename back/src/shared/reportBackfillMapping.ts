@@ -305,6 +305,35 @@ export const firstTextAnswer = (
 
 const TEHRAN_OFFSET_MS = 3.5 * 60 * 60 * 1000;
 
+/**
+ * A stored instant as the Tehran wall-clock date (`YYYY-MM-DD`).
+ *
+ * Form `date` answers are calendar days in the officer's timezone, while
+ * `accident.date_of_accident` is an instant. Reading the UTC date would file
+ * an evening report under the previous day, so the zone is explicit.
+ */
+export const toTehranDateString = (value: unknown): string | undefined => {
+	if (value === null || value === undefined || value === "") return undefined;
+	const date = value instanceof Date
+		? value
+		: typeof value === "string" || typeof value === "number"
+		? new Date(value)
+		: null;
+	if (!date || !Number.isFinite(date.getTime())) return undefined;
+	const parts = new Intl.DateTimeFormat("en-US", {
+		timeZone: "Asia/Tehran",
+		year: "numeric",
+		month: "2-digit",
+		day: "2-digit",
+	}).formatToParts(date);
+	const read = (type: string) =>
+		parts.find((part) => part.type === type)?.value;
+	const year = read("year");
+	const month = read("month");
+	const day = read("day");
+	return year && month && day ? `${year}-${month}-${day}` : undefined;
+};
+
 export const parseClockTime = (
 	raw: unknown,
 ): { hours: number; minutes: number } | null => {

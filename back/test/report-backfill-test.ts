@@ -43,6 +43,7 @@ import {
 	POSITION_TABLE,
 	resolveReferenceAnswer,
 	resolveTextAnswer,
+	toTehranDateString,
 	TYPE_TABLE,
 } from "../src/shared/reportBackfillMapping.ts";
 
@@ -266,6 +267,19 @@ Deno.test("backfill answer resolution prefers ids, falls back to names and repor
 	);
 });
 
+Deno.test("toTehranDateString converts instants to Tehran calendar days", () => {
+	assertEquals(
+		toTehranDateString(new Date("2026-12-22T21:00:00.000Z")),
+		"2026-12-23",
+	);
+	assertEquals(
+		toTehranDateString("2026-12-22T21:00:00.000Z"),
+		"2026-12-23",
+	);
+	assertEquals(toTehranDateString("invalid"), undefined);
+	assertEquals(toTehranDateString(null), undefined);
+});
+
 Deno.test("combineTehranDateTime restores time only for midnight UTC dates", () => {
 	assertEquals(
 		combineTehranDateTime(new Date("2026-12-25T00:00:00.000Z"), "23:54")
@@ -425,6 +439,10 @@ Deno.test("backfill fixtures", async () => {
 				makeField("severity", "reference", {
 					options: { kind: "reference", model: "type" },
 				}),
+				makeField("incident_coords", "location"),
+				makeField("date_of_accident", "date", {
+					binding: { kind: "pure", path: "date_of_accident" },
+				}),
 				makeField("collision", "reference", {
 					options: { kind: "reference", model: "collision_type" },
 				}),
@@ -480,6 +498,8 @@ Deno.test("backfill fixtures", async () => {
 			schema_version: 1,
 			definition: makeDefinition([
 				makeField("description", "textarea"),
+				makeField("location", "location"),
+				makeField("date_of_accident", "date"),
 				makeField("lane", "reference", {
 					options: { kind: "reference", model: "position" },
 				}),
@@ -953,6 +973,11 @@ Deno.test("backfill apply fills geography, typed fields, dates, provenance and a
 	assertEquals(a1Answers.direction, "outbound");
 	assertEquals(a1Answers.time_of_accident, "23:54");
 	assertEquals(a1Answers.notes, ACCIDENT1_NOTES);
+	assertEquals(a1Answers.date_of_accident, "2026-12-25");
+	assertEquals(a1Answers.incident_coords, {
+		latitude: 35.7,
+		longitude: 51.4,
+	});
 	assertEquals(a1Answers.attachments, undefined, "file field skipped");
 	assertEquals(a1Answers.unknown_legacy, undefined, "unknown row skipped");
 	assertEquals(
@@ -1015,6 +1040,7 @@ Deno.test("backfill apply fills geography, typed fields, dates, provenance and a
 	);
 	const i1Answers = i1.form_answers as Record<string, any>;
 	assertEquals(i1Answers.description, INCIDENT1_DESCRIPTION);
+	assertEquals(i1Answers.date_of_accident, "2026-12-25");
 	assertEquals(i1Answers.lane, "lane_1");
 	assertEquals(i1Answers.severity, undefined);
 
