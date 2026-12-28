@@ -9,7 +9,7 @@ import {
   mediaKind,
   useAttachmentLightbox,
 } from "@/components/report/attachment-viewer";
-import { Notice, UnavailableNote } from "@/components/patrol/ui";
+import { Notice } from "@/components/patrol/ui";
 import { uploadReviewFile } from "@/services/review-files";
 import { getPatrolErrorMessage } from "@/utils/api-response";
 import { formatFileSize } from "@/utils/formatters";
@@ -199,11 +199,6 @@ export function AttachmentEditor({
           مستندی به این گزارش پیوست نشده است.
         </p>
       )}
-
-      <UnavailableNote>
-        حذف فایل در این نسخه فقط پیوند آن را از گزارش جدا می‌کند و فایل اصلی و
-        نسخه‌های پیشین حفظ می‌شوند؛ خروجی ZIP پشتیبانی نمی‌شود.
-      </UnavailableNote>
 
       {lightbox}
     </section>

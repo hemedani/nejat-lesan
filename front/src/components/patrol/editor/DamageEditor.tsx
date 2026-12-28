@@ -4,7 +4,6 @@ import MyInput from "@/components/atoms/MyInput";
 import { Button } from "@/components/atoms/Button";
 import { Pill } from "@/components/report/kit";
 import { FacilityDamageSection } from "@/components/report/FacilityDamageSection";
-import { UnavailableNote } from "@/components/patrol/ui";
 import {
   BoolField,
   DecimalField,
@@ -69,13 +68,6 @@ export function DamageEditor({
           موردی از خسارت تأسیسات ثبت نشده است.
         </p>
       )}
-
-      <div className="mt-3">
-        <UnavailableNote>
-          ردیف‌های تفصیلی خسارت، اجزای آسیب‌دیده و واحدهای اندازه‌گیری بیش از شکل
-          فعلی داده در این نسخه ذخیره نمی‌شوند.
-        </UnavailableNote>
-      </div>
     </section>
   );
 }

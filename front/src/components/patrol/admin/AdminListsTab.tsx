@@ -14,7 +14,6 @@ import {
   Notice,
   PageSkeleton,
   RetryErrorBox,
-  UnavailableNote,
 } from "@/components/patrol/ui";
 import { getPatrolErrorMessage } from "@/utils/api-response";
 import {
@@ -194,11 +193,6 @@ export function AdminListsTab() {
           </p>
         )}
       </section>
-
-      <UnavailableNote>
-        مدل داده فهرست‌های پایه فقط عنوان را نگه می‌دارد؛ فعال یا غیرفعال کردن
-        مقدارها در این نسخه پشتیبانی نمی‌شود و عنوان‌ها قابل افزودن و ویرایش‌اند.
-      </UnavailableNote>
 
       <DarkModal
         isOpen={Boolean(editing)}

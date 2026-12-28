@@ -4,7 +4,6 @@ import MyInput from "@/components/atoms/MyInput";
 import { Button } from "@/components/atoms/Button";
 import { Pill } from "@/components/report/kit";
 import { VehicleSection } from "@/components/report/VehicleSection";
-import { UnavailableNote } from "@/components/patrol/ui";
 import { PlateInput } from "@/components/patrol/editor/PlateInput";
 import {
   SEX_OPTIONS,
@@ -87,12 +86,6 @@ export function VehicleEditor({
       ) : (
         <p className="text-xs text-fg-faint">خودرویی ثبت نشده است.</p>
       )}
-
-      <div className="mt-3">
-        <UnavailableNote>
-          نوع بار و ردیف‌های تفکیکی خسارت خودرو در مدل داده فعلی ذخیره نمی‌شوند.
-        </UnavailableNote>
-      </div>
     </section>
   );
 }
