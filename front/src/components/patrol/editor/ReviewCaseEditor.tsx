@@ -9,7 +9,10 @@ import { reviewUpdateIncidentReport } from "@/app/actions/incident_report/review
 import { Button } from "@/components/atoms/Button";
 import { Notice } from "@/components/patrol/ui";
 import { ReportDetail } from "@/components/patrol/ReportDetail";
-import type { FormAnswersEditorHandle } from "@/components/patrol/editor/FormAnswersEditor";
+import type {
+  FormAnswersEditorHandle,
+  FormAnswersSaveFailure,
+} from "@/components/patrol/editor/FormAnswersEditor";
 import { ReviewExportBar } from "@/components/patrol/editor/ReviewExportBar";
 import { CaseAdminModal } from "@/components/patrol/admin/CaseAdminModal";
 import { useAuth } from "@/context/AuthContext";
@@ -92,6 +95,8 @@ export function ReviewCaseEditor({
   const [cancelOpen, setCancelOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [confirmFailure, setConfirmFailure] =
+    useState<FormAnswersSaveFailure | null>(null);
   const [locationEditing, setLocationEditingState] = useState(false);
   const [locationError, setLocationError] = useState<string | null>(null);
   const [answersDirty, setAnswersDirty] = useState(false);
@@ -126,6 +131,7 @@ export function ReviewCaseEditor({
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
       setConfirmOpen(false);
+      setConfirmFailure(null);
       setCompareOpen(false);
       setCancelOpen(false);
     };
@@ -160,33 +166,49 @@ export function ReviewCaseEditor({
   const sendPatch = useCallback(async (): Promise<boolean> => {
     if (savingRef.current) return false;
     if (locked) {
-      setError(ADMIN_MESSAGES.archiveLocked);
+      const failure = { message: ADMIN_MESSAGES.archiveLocked };
+      setError(failure.message);
+      setConfirmFailure(failure);
       return false;
     }
     const answersDirtyNow = formAnswersRef.current?.isDirty() ?? answersDirty;
     const hasPatch = Object.keys(patch).length > 0;
     if (!hasPatch && !answersDirtyNow) {
-      setFormError("هیچ تغییری برای ذخیره وجود ندارد");
+      const failure = { message: "هیچ تغییری برای ذخیره وجود ندارد" };
+      setFormError(failure.message);
+      setConfirmFailure(failure);
       return false;
     }
     if (hasPatch) {
       const validationError = reviewDraftError(source, report, draft);
       if (validationError) {
         setFormError(validationError);
+        setConfirmFailure({ message: validationError });
         return false;
       }
     }
     setFormError(null);
     setError(null);
+    setConfirmFailure(null);
     savingRef.current = true;
     setSaving(true);
     let expectedUpdatedAt = report.updatedAt ?? "";
     let answersSaved = false;
     try {
       if (answersDirtyNow) {
-        const saved = await formAnswersRef.current?.save(expectedUpdatedAt);
-        if (!saved) return false;
-        expectedUpdatedAt = saved.updatedAt ?? expectedUpdatedAt;
+        const result = await formAnswersRef.current?.save(expectedUpdatedAt);
+        if (!result) {
+          const failure = { message: "ذخیره پاسخ‌های فرم انجام نشد." };
+          setFormError(failure.message);
+          setConfirmFailure(failure);
+          return false;
+        }
+        if (!result.ok) {
+          setFormError(result.failure.message);
+          setConfirmFailure(result.failure);
+          return false;
+        }
+        expectedUpdatedAt = result.updatedAt ?? expectedUpdatedAt;
         answersSaved = true;
         if (!hasPatch) {
           await onRefresh();
@@ -208,7 +230,9 @@ export function ReviewCaseEditor({
       await onRefresh();
       return true;
     } catch (cause) {
-      setError(getPatrolErrorMessage(cause));
+      const message = getPatrolErrorMessage(cause);
+      setError(message);
+      setConfirmFailure({ message });
       if (answersSaved) await onRefresh();
       return false;
     } finally {
@@ -292,6 +316,7 @@ export function ReviewCaseEditor({
     }
     setFormError(null);
     setError(null);
+    setConfirmFailure(null);
     setConfirmOpen(true);
   };
 
@@ -445,11 +470,29 @@ export function ReviewCaseEditor({
               </div>
             )}
             <DiffTable rows={diff} />
+            {confirmFailure && (
+              <div className="mt-4">
+                <Notice tone="rose">
+                  <p className="font-medium">{confirmFailure.message}</p>
+                  {confirmFailure.details &&
+                    confirmFailure.details.length > 0 && (
+                      <ul className="mt-1 max-h-40 list-disc space-y-0.5 overflow-y-auto pr-5 text-[11px] leading-5">
+                        {confirmFailure.details.map((detail, index) => (
+                          <li key={`${index}-${detail}`}>{detail}</li>
+                        ))}
+                      </ul>
+                    )}
+                </Notice>
+              </div>
+            )}
             <div className="mt-4 flex justify-end gap-2">
               <Button
                 variant="neutral"
                 disabled={saving}
-                onClick={() => setConfirmOpen(false)}
+                onClick={() => {
+                  setConfirmOpen(false);
+                  setConfirmFailure(null);
+                }}
               >
                 انصراف
               </Button>
