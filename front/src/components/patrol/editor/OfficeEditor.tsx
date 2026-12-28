@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/components/atoms/Button";
 import MyInput from "@/components/atoms/MyInput";
 import { Notice } from "@/components/patrol/ui";
 import { normalizeNumberText } from "@/utils/review-edit";
@@ -13,11 +14,17 @@ export function OfficeEditor({
   draft,
   canEdit,
   onChange,
+  dirty = false,
+  saving = false,
+  onSave,
 }: {
   source: ReportSource;
   draft: ReportDetailDoc;
   canEdit: boolean;
   onChange: (updater: (draft: ReportDetailDoc) => ReportDetailDoc) => void;
+  dirty?: boolean;
+  saving?: boolean;
+  onSave?: () => void;
 }) {
   const setField = (patch: Partial<ReportDetailDoc>) => {
     onChange((current) => ({ ...current, ...patch }));
@@ -63,6 +70,17 @@ export function OfficeEditor({
                   setField({ sketch_serial: normalizeNumberText(value) })}
               />
             </>
+          )}
+          {onSave && (
+            <div className="sm:col-span-2 flex flex-wrap items-center justify-end gap-2 border-t border-line pt-3">
+              <Button
+                size="sm"
+                disabled={!dirty || saving}
+                onClick={onSave}
+              >
+                ذخیره تغییرات
+              </Button>
+            </div>
           )}
         </div>
       ) : (

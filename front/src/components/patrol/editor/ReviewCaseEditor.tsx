@@ -62,6 +62,9 @@ export type ReviewEditorController = {
   setLocationEditing: (editing: boolean) => void;
   locationError: string | null;
   answersDirty: boolean;
+  dirty: boolean;
+  saving: boolean;
+  openSaveConfirm: () => void;
   formAnswersRef: RefObject<FormAnswersEditorHandle | null>;
   onAnswersDirtyChange: (dirty: boolean) => void;
 };
@@ -348,6 +351,9 @@ export function ReviewCaseEditor({
     setLocationEditing,
     locationError,
     answersDirty,
+    dirty,
+    saving,
+    openSaveConfirm: openConfirm,
     formAnswersRef,
     onAnswersDirtyChange,
   };

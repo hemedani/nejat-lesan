@@ -51,6 +51,7 @@ export type ReviewMapProps = {
   }) => void;
   onOpenSettings?: () => void;
   interactive?: boolean;
+  showControls?: boolean;
   heightClass?: string;
 };
 

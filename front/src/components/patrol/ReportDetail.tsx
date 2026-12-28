@@ -180,7 +180,10 @@ export function ReportDetail({
                   source={source}
                   draft={editor.draft}
                   canEdit={editor.canEditOffice}
+                  dirty={editor.dirty}
+                  saving={editor.saving}
                   onChange={editor.update}
+                  onSave={editor.openSaveConfirm}
                 />
                 <FormAnswersEditor
                   ref={editor.formAnswersRef}
@@ -251,7 +254,10 @@ export function ReportDetail({
                     source={source}
                     draft={editor.draft}
                     canEdit={editor.canEditOffice}
+                    dirty={editor.dirty}
+                    saving={editor.saving}
                     onChange={editor.update}
+                    onSave={editor.openSaveConfirm}
                   />
                   <FormAnswersEditor
                     ref={editor.formAnswersRef}

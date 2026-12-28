@@ -67,6 +67,7 @@ type ReviewMapClientProps = {
   }) => void;
   onOpenSettings?: () => void;
   interactive?: boolean;
+  showControls?: boolean;
   heightClass?: string;
 };
 
@@ -125,6 +126,7 @@ export default function ReviewMapClient({
   onLayerStatus,
   onOpenSettings,
   interactive = true,
+  showControls = true,
 }: ReviewMapClientProps) {
   const [map, setMap] = useState<L.Map | null>(null);
   const [zoom, setZoom] = useState(() => {
@@ -578,6 +580,7 @@ export default function ReviewMapClient({
         </button>
       )}
 
+      {showControls && (
       <div
         data-map-menu
         className="absolute left-3 top-3 z-[1100] flex flex-col gap-2"
@@ -764,6 +767,7 @@ export default function ReviewMapClient({
         )}
 
       </div>
+      )}
     </div>
   );
 }

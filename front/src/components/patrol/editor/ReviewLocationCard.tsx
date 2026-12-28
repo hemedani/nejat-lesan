@@ -5,7 +5,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type FormEvent,
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
@@ -26,18 +25,11 @@ import {
   pointLatLng,
   roundCoordinate,
 } from "@/utils/review-map-geo";
-import {
-  MAP_LAYER_SETTINGS_COPY,
-  getMapKeys,
-  layerAvailability,
-  layerStatusMessage,
-  setMapKeys,
-  type MapKeys,
-  type MapLayerId,
-  type MapLayerStatusPhase,
-} from "@/utils/review-map-layers";
 
 const CASE_MAP_ZOOM = 14.5;
+const REPORT_MAP_LAYER = "osm" as const;
+const REPORT_MAP_KEYS = {};
+const ignoreLayerChange = () => {};
 
 const LOCATION_LOCKED_MESSAGE =
   "اصلاح موقعیت مکانی در وضعیت فعلی پرونده مجاز نیست.";
@@ -88,20 +80,8 @@ export function ReviewLocationCard({
     }];
   }, [draftLatLng, report, source]);
 
-  const [layer, setLayer] = useState<MapLayerId>("osm");
-  const [keys, setKeys] = useState<MapKeys>(() => getMapKeys());
-  const [statuses, setStatuses] = useState<
-    Partial<Record<MapLayerId, MapLayerStatusPhase>>
-  >({});
-  const [retryTokens, setRetryTokens] = useState<Record<MapLayerId, number>>({
-    osm: 0,
-    mapir: 0,
-    google: 0,
-  });
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [mapirKeyInput, setMapirKeyInput] = useState("");
-  const [googleKeyInput, setGoogleKeyInput] = useState("");
   const [fitKey, setFitKey] = useState(1);
+  const [mapOpen, setMapOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [latText, setLatText] = useState(
     () => coordinatePair(draftLocation)?.lat ?? "",
@@ -200,50 +180,6 @@ export function ReviewLocationCard({
     }
   };
 
-  const handleLayerStatus = ({
-    layer: statusLayer,
-    phase,
-  }: {
-    layer: MapLayerId;
-    phase: MapLayerStatusPhase;
-  }) => {
-    setStatuses((previous) => ({ ...previous, [statusLayer]: phase }));
-  };
-
-  const handleLayerChange = (nextLayer: MapLayerId) => {
-    if (!layerAvailability(nextLayer, keys).available) return;
-    setLayer(nextLayer);
-    setStatuses((previous) => ({ ...previous, [nextLayer]: "loading" }));
-  };
-
-  const openSettings = () => {
-    const current = getMapKeys();
-    setMapirKeyInput(current.mapir ?? "");
-    setGoogleKeyInput(current.google ?? "");
-    setSettingsOpen(true);
-  };
-
-  const submitSettings = (event: FormEvent) => {
-    event.preventDefault();
-    setMapKeys({ mapir: mapirKeyInput, google: googleKeyInput });
-    const next = getMapKeys();
-    setKeys(next);
-    setSettingsOpen(false);
-    toast.success(MAP_LAYER_SETTINGS_COPY.appliedToast);
-    if (layer !== "osm") {
-      if (!layerAvailability(layer, next).available) {
-        setLayer("osm");
-      } else {
-        setRetryTokens((previous) => ({
-          ...previous,
-          [layer]: (previous[layer] ?? 0) + 1,
-        }));
-      }
-    }
-  };
-
-  const currentPhase = statuses[layer] ?? "loading";
-  const showRetry = currentPhase === "error" || currentPhase === "partial";
   const directionValue =
     directionChoices(draft.travel_direction)
       .find((option) => option.value === draft.travel_direction?.trim())
@@ -259,16 +195,25 @@ export function ReviewLocationCard({
         <h2 id="review-location-title" className="text-sm font-semibold text-fg">
           موقعیت مکانی
         </h2>
-        {!editor.locationEditing && (
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             variant="secondary"
             size="sm"
-            onClick={startEditing}
-            aria-disabled={!editor.canEditFields}
+            onClick={() => setMapOpen(true)}
           >
-            اصلاح موقعیت مکانی
+            بزرگ‌نمایش نقشه
           </Button>
-        )}
+          {!editor.locationEditing && (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={startEditing}
+              aria-disabled={!editor.canEditFields}
+            >
+              اصلاح موقعیت مکانی
+            </Button>
+          )}
+        </div>
       </div>
 
       {!editor.canEditFields && (
@@ -276,39 +221,6 @@ export function ReviewLocationCard({
           <Notice tone="amber">{LOCATION_LOCKED_MESSAGE}</Notice>
         </div>
       )}
-
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-1.5 text-[11px] text-fg-muted">
-        <span role="status">{layerStatusMessage(layer, currentPhase)}</span>
-        <div className="flex flex-wrap items-center gap-1.5">
-          {showRetry && (
-            <button
-              type="button"
-              onClick={() => {
-                setStatuses((previous) => ({
-                  ...previous,
-                  [layer]: "loading",
-                }));
-                setRetryTokens((previous) => ({
-                  ...previous,
-                  [layer]: (previous[layer] ?? 0) + 1,
-                }));
-              }}
-              className="rounded-lg border border-line px-2 py-1 text-[11px] font-medium text-fg hover:bg-surface-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-            >
-              تلاش دوباره
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => setFitKey((value) => value + 1)}
-            aria-label="نمایش موقعیت گزارش"
-            title="نمایش موقعیت گزارش"
-            className="rounded-lg border border-line px-2 py-1 text-[11px] font-medium text-fg hover:bg-surface-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-          >
-            ◎ نمایش موقعیت گزارش
-          </button>
-        </div>
-      </div>
 
       <div ref={mapWrapRef}>
         <ReviewMap
@@ -318,12 +230,11 @@ export function ReviewLocationCard({
           focusZoom={CASE_MAP_ZOOM}
           picker={editing}
           onPick={handlePick}
-          layer={layer}
-          onLayerChange={handleLayerChange}
-          mapKeys={keys}
-          retryToken={retryTokens[layer] ?? 0}
-          onLayerStatus={handleLayerStatus}
-          onOpenSettings={openSettings}
+          layer={REPORT_MAP_LAYER}
+          onLayerChange={ignoreLayerChange}
+          mapKeys={REPORT_MAP_KEYS}
+          retryToken={0}
+          showControls={false}
           heightClass="h-[220px]"
         />
       </div>
@@ -439,101 +350,25 @@ export function ReviewLocationCard({
         </div>
       )}
 
-      {settingsOpen && (
+      {mapOpen && (
         <PortalDialog
-          title={MAP_LAYER_SETTINGS_COPY.title}
-          onClose={() => setSettingsOpen(false)}
+          title="بزرگ‌نمایش نقشه"
+          onClose={() => setMapOpen(false)}
         >
-          <form onSubmit={submitSettings} className="flex flex-col gap-4">
-            <p className="text-xs leading-6 text-fg-muted">
-              {MAP_LAYER_SETTINGS_COPY.note}
-            </p>
-
-            <div className="flex flex-col gap-1.5">
-              <label
-                htmlFor="review-location-mapir-key"
-                className="text-xs font-medium text-fg"
-              >
-                {MAP_LAYER_SETTINGS_COPY.mapirLabel}
-              </label>
-              <input
-                id="review-location-mapir-key"
-                type="password"
-                dir="ltr"
-                maxLength={2048}
-                autoComplete="off"
-                value={mapirKeyInput}
-                onChange={(event) => setMapirKeyInput(event.target.value)}
-                className="w-full rounded-xl border border-line bg-surface-sunken px-3 py-2 text-left text-sm text-fg focus:border-line-focus focus:outline-none"
-              />
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              <label
-                htmlFor="review-location-google-key"
-                className="text-xs font-medium text-fg"
-              >
-                {MAP_LAYER_SETTINGS_COPY.googleLabel}
-              </label>
-              <input
-                id="review-location-google-key"
-                type="password"
-                dir="ltr"
-                maxLength={2048}
-                autoComplete="off"
-                disabled
-                value={googleKeyInput}
-                onChange={(event) => setGoogleKeyInput(event.target.value)}
-                className="w-full cursor-not-allowed rounded-xl border border-line bg-surface-sunken px-3 py-2 text-left text-sm text-fg opacity-60 focus:border-line-focus focus:outline-none"
-              />
-              <p className="text-xs leading-6 text-fg-muted">
-                {MAP_LAYER_SETTINGS_COPY.googleDisabledNote}
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3 text-xs text-brand-fg">
-              <a
-                href={MAP_LAYER_SETTINGS_COPY.mapirDocsHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="hover:underline"
-              >
-                {MAP_LAYER_SETTINGS_COPY.mapirDocsLabel}
-              </a>
-              <a
-                href={MAP_LAYER_SETTINGS_COPY.googleTermsHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="hover:underline"
-              >
-                {MAP_LAYER_SETTINGS_COPY.googleTermsLabel}
-              </a>
-              <a
-                href={MAP_LAYER_SETTINGS_COPY.googleTerritoriesHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="hover:underline"
-              >
-                {MAP_LAYER_SETTINGS_COPY.googleTerritoriesLabel}
-              </a>
-            </div>
-
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setSettingsOpen(false)}
-                className="rounded-xl border border-line px-3 py-2 text-sm text-fg hover:bg-surface-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-              >
-                انصراف
-              </button>
-              <button
-                type="submit"
-                className="rounded-xl bg-brand px-3 py-2 text-sm font-medium text-on-brand hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-              >
-                {MAP_LAYER_SETTINGS_COPY.submit}
-              </button>
-            </div>
-          </form>
+          <ReviewMap
+            points={markerPoints}
+            centerPoint={draftLatLng}
+            fitKey={fitKey}
+            focusZoom={CASE_MAP_ZOOM}
+            picker={editing}
+            onPick={handlePick}
+            layer={REPORT_MAP_LAYER}
+            onLayerChange={ignoreLayerChange}
+            mapKeys={REPORT_MAP_KEYS}
+            retryToken={0}
+            showControls={false}
+            heightClass="h-[70vh] min-h-[320px]"
+          />
         </PortalDialog>
       )}
     </section>
@@ -572,9 +407,20 @@ function PortalDialog({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="max-h-[85vh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-2xl border border-line bg-surface p-6 shadow-2xl"
+        className="max-h-[90vh] w-[calc(100%-2rem)] max-w-5xl overflow-y-auto rounded-2xl border border-line bg-surface p-4 shadow-2xl"
       >
-        <h3 className="mb-4 text-lg font-bold text-fg">{title}</h3>
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <h3 className="text-lg font-bold text-fg">{title}</h3>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="بستن"
+            title="بستن"
+            className="flex h-8 w-8 items-center justify-center rounded-lg border border-line text-sm font-bold text-fg hover:bg-surface-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+          >
+            ✕
+          </button>
+        </div>
         {children}
       </div>
     </div>,
