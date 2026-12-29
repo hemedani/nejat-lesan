@@ -281,7 +281,7 @@ export function AgentAnswersOverview({
                         : "border-line bg-surface-sunken text-fg-muted"
                     }`}
                   >
-                    {model.severity.label}
+                    شدت: {model.severity.label}
                   </span>
                 )}
                 <span className="rounded-full border border-line bg-surface-sunken px-2 py-0.5 text-[10px] text-fg-faint">

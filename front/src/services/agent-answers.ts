@@ -128,9 +128,16 @@ const createContext = (options: BuildOverviewOptions): BuildContext => ({
   fieldCount: 0,
 });
 
-const addStat = (ctx: BuildContext, label: string, count: number): void => {
+/** Reserve a stat slot in traversal order, so parents precede their children. */
+const reserveStat = (ctx: BuildContext, label: string): void => {
+  if (ctx.statCounts.has(label)) return;
+  ctx.statOrder.push(label);
+  ctx.statCounts.set(label, 0);
+};
+
+const bumpStat = (ctx: BuildContext, label: string, count: number): void => {
   if (count <= 0) return;
-  if (!ctx.statCounts.has(label)) ctx.statOrder.push(label);
+  reserveStat(ctx, label);
   ctx.statCounts.set(label, (ctx.statCounts.get(label) ?? 0) + count);
 };
 
@@ -140,10 +147,9 @@ const finalize = (
 ): OverviewModel => ({
   sections,
   fieldCount: ctx.fieldCount,
-  stats: ctx.statOrder.map((label) => ({
-    label,
-    count: ctx.statCounts.get(label) ?? 0,
-  })),
+  stats: ctx.statOrder
+    .map((label) => ({ label, count: ctx.statCounts.get(label) ?? 0 }))
+    .filter((stat) => stat.count > 0),
   fileCount: ctx.fileIds.size,
   severity: ctx.severity,
   hasContent: ctx.fieldCount > 0,
@@ -278,6 +284,15 @@ const formatDateTimeValue = (value: AnswerValue): string => {
   return Number.isNaN(date.getTime())
     ? trimmed
     : formatJalaliDateTime(date) || trimmed;
+};
+
+
+/** Colour a severity label even when the form definition left it untinted. */
+const severityTone = (label: string): EntryTone | undefined => {
+  if (label.includes("فوتی") || label.includes("فوت")) return "danger";
+  if (label.includes("جرح") || label.includes("مصدوم")) return "warn";
+  if (label.includes("خسار")) return "info";
+  return undefined;
 };
 
 const mapOptionTone = (tone?: string): EntryTone | undefined => {
@@ -501,7 +516,10 @@ const buildNodes = (
         !ctx.severity &&
         (node.key === "severity" || (node.label ?? "").includes("شدت"))
       ) {
-        ctx.severity = { label: entry.text, tone: entry.tone };
+        ctx.severity = {
+          label: entry.text,
+          tone: entry.tone ?? severityTone(entry.text),
+        };
       }
       continue;
     }
@@ -529,6 +547,8 @@ const buildNodes = (
       ? (container[node.key] as AnswerValue[])
       : [];
     const rows: OverviewRow[] = [];
+    const statLabel = node.itemLabel || node.label || node.key;
+    if (rawRows.length > 0) reserveStat(ctx, statLabel);
     rawRows.forEach((row, index) => {
       if (!isRecord(row)) return;
       const rowEntries = buildNodes(
@@ -554,7 +574,7 @@ const buildNodes = (
         label: node.label || node.key,
         rows,
       });
-      addStat(ctx, node.itemLabel || node.label || node.key, rows.length);
+      bumpStat(ctx, statLabel, rows.length);
     }
   }
 
