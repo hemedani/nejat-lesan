@@ -116,16 +116,17 @@ export function useReportForm(
   const report = args?.report ?? null;
   const source = args?.source;
   const organizationId = args?.organizationId;
+  const shouldResolve = Boolean(
+    report && source && (report.form_definition_id || source === "accident"),
+  );
   const [state, setState] = useState<ReportFormState>(() => ({
-    loading: Boolean(report),
+    loading: shouldResolve,
   }));
 
   useEffect(() => {
-    if (!report || !source) {
+    if (!report || !source || !shouldResolve) {
       setState((previous) =>
-        previous.loading || previous.form
-          ? { loading: false }
-          : previous
+        previous.loading || previous.form ? { loading: false } : previous
       );
       return;
     }
@@ -141,7 +142,7 @@ export function useReportForm(
     return () => {
       cancelled = true;
     };
-  }, [report, source, organizationId]);
+  }, [report, source, organizationId, shouldResolve]);
 
   return state;
 }
