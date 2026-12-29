@@ -6,6 +6,7 @@ import {
   isDateTimeFieldType,
   parseStoredValue,
   toStoredValue,
+  toTehranIsoInstant,
 } from './form-datetime';
 
 /**
@@ -213,5 +214,34 @@ describe('datetimeFormatHint', () => {
     expect(datetimeFormatHint('date')).toBe('YYYY-MM-DD');
     expect(datetimeFormatHint('time')).toBe('HH:mm');
     expect(datetimeFormatHint('datetime')).toBe('YYYY-MM-DDTHH:mm');
+  });
+});
+
+describe('toTehranIsoInstant', () => {
+  it('combines a date answer and a clock answer as Tehran wall time', () => {
+    // 00:30 on 23 Dec in Tehran is 21:00 UTC on 22 Dec — the instant that keeps
+    // the Shamsi day the officer picked on both sides of the wire.
+    expect(toTehranIsoInstant('2026-12-23', '00:30')).toBe('2026-12-22T21:00:00.000Z');
+    expect(toTehranIsoInstant('2026-12-23', '23:59')).toBe('2026-12-23T20:29:00.000Z');
+  });
+
+  it('reads a bare date as Tehran midnight, never UTC midnight', () => {
+    expect(toTehranIsoInstant('2026-12-23')).toBe('2026-12-22T20:30:00.000Z');
+  });
+
+  it('treats a naive local datetime as Tehran wall time', () => {
+    expect(toTehranIsoInstant('2026-12-23T00:30')).toBe('2026-12-22T21:00:00.000Z');
+    expect(toTehranIsoInstant('2026-12-23 00:30')).toBe('2026-12-22T21:00:00.000Z');
+  });
+
+  it('passes an absolute instant through untouched', () => {
+    expect(toTehranIsoInstant('2026-12-22T21:00:00.000Z', '00:30')).toBe('2026-12-22T21:00:00.000Z');
+    expect(toTehranIsoInstant('2026-12-23T00:30:00+03:30', '00:30')).toBe('2026-12-22T21:00:00.000Z');
+  });
+
+  it('returns undefined for missing or unusable values', () => {
+    expect(toTehranIsoInstant(undefined, '00:30')).toBeUndefined();
+    expect(toTehranIsoInstant('', '00:30')).toBeUndefined();
+    expect(toTehranIsoInstant('not-a-date')).toBeUndefined();
   });
 });

@@ -159,3 +159,68 @@ export const datetimeFormatHint = (type: DateTimeFieldType): string => {
   if (type === 'time') return 'HH:mm';
   return 'YYYY-MM-DDTHH:mm';
 };
+
+/**
+ * A date (and optional time) answer → the UTC instant it names in Tehran.
+ *
+ * The accident form stores `date_of_accident` as a bare `YYYY-MM-DD` and the
+ * clock as a separate `time_of_accident` answer. Sent raw, the backend's
+ * `date()` coerces the date-only string to **UTC midnight** — 03:30 Tehran, on
+ * the wrong side of midnight. The legacy wizard stores a naive local
+ * `YYYY-MM-DDTHH:mm`, which the server would also read in its own zone. Both
+ * are Tehran wall-clock values, so both are converted here, where the device
+ * that captured them knows what the officer meant.
+ *
+ * Iran has observed no daylight saving since 2022, so the offset is a constant
+ * +03:30. Absolute instants (`Z` or `±hh:mm`) pass through untouched.
+ */
+const TEHRAN_OFFSET_MINUTES = 3 * 60 + 30;
+const DATE_ONLY_PART = /^(\d{4})-(\d{1,2})-(\d{1,2})$/;
+const LOCAL_DATE_TIME_PART = /^(\d{4})-(\d{1,2})-(\d{1,2})[T ](\d{1,2}):(\d{1,2})(?::(\d{1,2}))?$/;
+const TIME_ONLY_PART = /^(\d{1,2}):(\d{1,2})$/;
+
+export const toTehranIsoInstant = (
+  dateValue: unknown,
+  timeValue?: unknown,
+): string | undefined => {
+  if (typeof dateValue !== 'string') return undefined;
+  const text = dateValue.trim();
+  if (!text) return undefined;
+
+  if (ABSOLUTE_INSTANT.test(text)) {
+    const instant = new Date(text);
+    return Number.isNaN(instant.getTime()) ? undefined : instant.toISOString();
+  }
+
+  const dateOnly = DATE_ONLY_PART.exec(text);
+  const dateTime = dateOnly ? null : LOCAL_DATE_TIME_PART.exec(text);
+  const match = dateOnly ?? dateTime;
+  if (!match) return undefined;
+
+  let hours = dateTime ? Number(dateTime[4]) : 0;
+  let minutes = dateTime ? Number(dateTime[5]) : 0;
+  const seconds = dateTime && dateTime[6] ? Number(dateTime[6]) : 0;
+
+  if (typeof timeValue === 'string') {
+    const timeMatch = TIME_ONLY_PART.exec(timeValue.trim());
+    if (timeMatch) {
+      hours = Number(timeMatch[1]);
+      minutes = Number(timeMatch[2]);
+    }
+  }
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (
+    month < 1 || month > 12 || day < 1 || day > 31 ||
+    hours > 23 || minutes > 59 || seconds > 59
+  ) {
+    return undefined;
+  }
+
+  const utcMs =
+    Date.UTC(year, month - 1, day, hours, minutes, seconds) -
+    TEHRAN_OFFSET_MINUTES * 60_000;
+  return new Date(utcMs).toISOString();
+};

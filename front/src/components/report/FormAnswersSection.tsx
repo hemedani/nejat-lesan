@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { isEmptyAnswer, resolvePath, walkNodes } from "@forms";
+import { equipmentComponentById, isEmptyAnswer, resolvePath, walkNodes } from "@forms";
 import type { AnswerTree, AnswerValue, FieldNode, FormDefinition } from "@forms";
 import type { AttachmentDto, ReportDetailDoc } from "@/types/report-detail";
 import { loadFormDefinitionMap } from "@/services/form-definition-cache";
@@ -228,6 +228,12 @@ function optionLabel(field: FieldNode, value: AnswerValue): string {
   const raw = String(value);
   if (field.options?.kind === "literal") {
     return field.options.items?.find((item) => item.value === raw)?.label ?? raw;
+  }
+  if (field.options?.kind === "catalog_components") {
+    const found = equipmentComponentById(raw);
+    if (found && !found.component.requires_custom_label) {
+      return found.component.label;
+    }
   }
   // Persian digits. A number is the common case for a `number` field, and
   // `String(1400)` would be the one Latin-numeral value on an otherwise Persian

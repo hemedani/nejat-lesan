@@ -60,8 +60,16 @@ export async function requeueDraft(clientReportUuid: string): Promise<void> {
   if (!draft) {
     return;
   }
+  // First submission stamps when the officer pressed submit. Retries and
+  // corrections keep it: `reported_at` is the filing time, not the sync time.
+  const reportedAt = draft.data?.['reported_at'];
+  const data =
+    !draft.server_id && !reportedAt
+      ? { ...draft.data, reported_at: now }
+      : draft.data;
   await saveDraft({
     ...draft,
+    data,
     sync_status: 'queued',
     rejection_reason: undefined,
     updated_at: now,

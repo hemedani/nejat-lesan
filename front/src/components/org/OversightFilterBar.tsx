@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 import { Button } from "@/components/atoms/Button";
 import MyInput from "@/components/atoms/MyInput";
+import { PatrolDateField } from "@/components/patrol/PatrolDateField";
 import { FilterPill } from "@/components/org/FilterPill";
 import { reviewStatusMeta, syncStatusMeta } from "@/utils/patrol-status";
 import type { OversightFilters } from "@/services/report-sources";
@@ -181,19 +182,17 @@ export function OversightFilterBar({
         </Field>
 
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-          <MyInput
-            type="date"
+          <PatrolDateField
             name="dateFrom"
             label="از تاریخ"
-            value={value.dateFrom ?? ""}
-            onValueChange={(next) => change({ ...value, dateFrom: next || undefined })}
+            value={value.dateFrom}
+            onChange={(next) => change({ ...value, dateFrom: next })}
           />
-          <MyInput
-            type="date"
+          <PatrolDateField
             name="dateTo"
             label="تا تاریخ"
-            value={value.dateTo ?? ""}
-            onValueChange={(next) => change({ ...value, dateTo: next || undefined })}
+            value={value.dateTo}
+            onChange={(next) => change({ ...value, dateTo: next })}
           />
           <form
             className="flex items-end gap-2"

@@ -17,12 +17,13 @@ import type {
   ReportSource,
 } from "@/types/report-detail";
 import type { EditorLookups } from "@/components/patrol/editor/lookups";
-import {
-  dateTimeInputValue,
-  isoFromDateTimeInput,
-  parseKilometerInput,
-} from "@/utils/review-edit";
+import { parseKilometerInput } from "@/utils/review-edit";
 import { formatJalaliDateTime } from "@/utils/formatters";
+import { PatrolDateTimeField } from "@/components/patrol/PatrolDateTimeField";
+import {
+  accidentFormAnswers,
+  formOptionLabel,
+} from "@/services/accident-form-values";
 
 type IncidentPayload = NonNullable<ReportDetailDoc["incident_payload"]>;
 
@@ -50,12 +51,15 @@ export function BasicFieldsEditor({
   draft,
   canEdit,
   lookups,
+  interCity = false,
   onChange,
 }: {
   source: ReportSource;
   draft: ReportDetailDoc;
   canEdit: boolean;
   lookups: EditorLookups;
+  /** Inter-city organizations have no city / city zone / traffic zone. */
+  interCity?: boolean;
   onChange: (updater: (draft: ReportDetailDoc) => ReportDetailDoc) => void;
 }) {
   const setField = (patch: Partial<ReportDetailDoc>) => {
@@ -83,6 +87,7 @@ export function BasicFieldsEditor({
               <AccidentFields
                 draft={draft}
                 lookups={lookups}
+                interCity={interCity}
                 setField={setField}
                 setIncidentPayload={setIncidentPayload}
               />
@@ -90,12 +95,13 @@ export function BasicFieldsEditor({
               <IncidentFields
                 draft={draft}
                 lookups={lookups}
+                interCity={interCity}
                 setField={setField}
               />
             )}
           </div>
         ) : (
-          <ReadOnlyFields source={source} draft={draft} />
+          <ReadOnlyFields source={source} draft={draft} interCity={interCity} />
         )}
       </section>
     </div>
@@ -107,23 +113,23 @@ type SetField = (patch: Partial<ReportDetailDoc>) => void;
 function AccidentFields({
   draft,
   lookups,
+  interCity,
   setField,
   setIncidentPayload,
 }: {
   draft: ReportDetailDoc;
   lookups: EditorLookups;
+  interCity: boolean;
   setField: SetField;
   setIncidentPayload: (patch: Partial<IncidentPayload>) => void;
 }) {
   return (
     <>
-      <MyInput
+      <PatrolDateTimeField
         name="editor-date-of-accident"
         label="تاریخ تصادف"
-        type="datetime-local"
-        value={dateTimeInputValue(draft.date_of_accident)}
-        onValueChange={(value) =>
-          setField({ date_of_accident: isoFromDateTimeInput(value) })}
+        value={draft.date_of_accident}
+        onChange={(value) => setField({ date_of_accident: value })}
       />
       <KilometerFields
         kilometer={draft.kilometer}
@@ -164,13 +170,11 @@ function AccidentFields({
         value={draft.police_expert_name ?? ""}
         onValueChange={(value) => setField({ police_expert_name: value })}
       />
-      <MyInput
+      <PatrolDateTimeField
         name="editor-police-arrival"
         label="زمان حضور پلیس"
-        type="datetime-local"
-        value={dateTimeInputValue(draft.police_arrival_time)}
-        onValueChange={(value) =>
-          setField({ police_arrival_time: isoFromDateTimeInput(value) })}
+        value={draft.police_arrival_time}
+        onChange={(value) => setField({ police_arrival_time: value })}
       />
       <div className="sm:col-span-2 lg:col-span-3">
         <MyInput
@@ -280,13 +284,15 @@ function AccidentFields({
         value={draft.province}
         onChange={(province) => setField({ province })}
       />
-      <SingleRefField
-        id="editor-accident-city"
-        label="شهر"
-        options={lookups.city ?? []}
-        value={draft.city}
-        onChange={(city) => setField({ city })}
-      />
+      {!interCity && (
+        <SingleRefField
+          id="editor-accident-city"
+          label="شهر"
+          options={lookups.city ?? []}
+          value={draft.city}
+          onChange={(city) => setField({ city })}
+        />
+      )}
       <SingleRefField
         id="editor-accident-road"
         label="راه"
@@ -294,20 +300,24 @@ function AccidentFields({
         value={draft.road}
         onChange={(road) => setField({ road })}
       />
-      <SingleRefField
-        id="editor-accident-traffic-zone"
-        label="منطقه ترافیکی"
-        options={lookups.traffic_zone ?? []}
-        value={draft.traffic_zone}
-        onChange={(traffic_zone) => setField({ traffic_zone })}
-      />
-      <SingleRefField
-        id="editor-accident-city-zone"
-        label="منطقه شهری"
-        options={lookups.city_zone ?? []}
-        value={draft.city_zone}
-        onChange={(city_zone) => setField({ city_zone })}
-      />
+      {!interCity && (
+        <>
+          <SingleRefField
+            id="editor-accident-traffic-zone"
+            label="منطقه ترافیکی"
+            options={lookups.traffic_zone ?? []}
+            value={draft.traffic_zone}
+            onChange={(traffic_zone) => setField({ traffic_zone })}
+          />
+          <SingleRefField
+            id="editor-accident-city-zone"
+            label="منطقه شهری"
+            options={lookups.city_zone ?? []}
+            value={draft.city_zone}
+            onChange={(city_zone) => setField({ city_zone })}
+          />
+        </>
+      )}
       <SingleRefField
         id="editor-accident-ruling-type"
         label="نوع رأی"
@@ -336,21 +346,21 @@ function AccidentFields({
 function IncidentFields({
   draft,
   lookups,
+  interCity,
   setField,
 }: {
   draft: ReportDetailDoc;
   lookups: EditorLookups;
+  interCity: boolean;
   setField: SetField;
 }) {
   return (
     <>
-      <MyInput
+      <PatrolDateTimeField
         name="editor-occurred-at"
         label="زمان وقوع"
-        type="datetime-local"
-        value={dateTimeInputValue(draft.occurred_at)}
-        onValueChange={(value) =>
-          setField({ occurred_at: isoFromDateTimeInput(value) })}
+        value={draft.occurred_at}
+        onChange={(value) => setField({ occurred_at: value })}
       />
       <DecimalField
         name="editor-gps-accuracy"
@@ -408,13 +418,15 @@ function IncidentFields({
         value={draft.province}
         onChange={(province) => setField({ province })}
       />
-      <SingleRefField
-        id="editor-incident-city"
-        label="شهر"
-        options={lookups.city ?? []}
-        value={draft.city}
-        onChange={(city) => setField({ city })}
-      />
+      {!interCity && (
+        <SingleRefField
+          id="editor-incident-city"
+          label="شهر"
+          options={lookups.city ?? []}
+          value={draft.city}
+          onChange={(city) => setField({ city })}
+        />
+      )}
       <SingleRefField
         id="editor-incident-road"
         label="راه"
@@ -422,20 +434,24 @@ function IncidentFields({
         value={draft.road}
         onChange={(road) => setField({ road })}
       />
-      <SingleRefField
-        id="editor-incident-traffic-zone"
-        label="منطقه ترافیکی"
-        options={lookups.traffic_zone ?? []}
-        value={draft.traffic_zone}
-        onChange={(traffic_zone) => setField({ traffic_zone })}
-      />
-      <SingleRefField
-        id="editor-incident-city-zone"
-        label="منطقه شهری"
-        options={lookups.city_zone ?? []}
-        value={draft.city_zone}
-        onChange={(city_zone) => setField({ city_zone })}
-      />
+      {!interCity && (
+        <>
+          <SingleRefField
+            id="editor-incident-traffic-zone"
+            label="منطقه ترافیکی"
+            options={lookups.traffic_zone ?? []}
+            value={draft.traffic_zone}
+            onChange={(traffic_zone) => setField({ traffic_zone })}
+          />
+          <SingleRefField
+            id="editor-incident-city-zone"
+            label="منطقه شهری"
+            options={lookups.city_zone ?? []}
+            value={draft.city_zone}
+            onChange={(city_zone) => setField({ city_zone })}
+          />
+        </>
+      )}
       <SingleRefField
         id="editor-incident-severity"
         label="شدت حادثه"
@@ -500,10 +516,13 @@ function IncidentFields({
 function ReadOnlyFields({
   source,
   draft,
+  interCity,
 }: {
   source: ReportSource;
   draft: ReportDetailDoc;
+  interCity: boolean;
 }) {
+  const answers = accidentFormAnswers(draft);
   if (source === "accident") {
     return (
       <FieldGrid>
@@ -548,16 +567,38 @@ function ReadOnlyFields({
             />
           </>
         )}
-        <Field label="نوع برخورد" value={refLabel(draft.collision_type)} />
+        <Field
+          label="نوع برخورد"
+          value={
+            refLabel(draft.collision_type) ??
+            formOptionLabel(answers, "collision")
+          }
+        />
         <Field label="نوع تصادف" value={refLabel(draft.type)} />
-        <Field label="وضعیت روشنایی" value={refLabel(draft.light_status)} />
+        <Field
+          label="شدت تصادف"
+          value={
+            refLabel(draft.incident_severity) ??
+            formOptionLabel(answers, "severity")
+          }
+        />
+        <Field
+          label="وضعیت روشنایی"
+          value={
+            refLabel(draft.light_status) ??
+            formOptionLabel(answers, "lighting")
+          }
+        />
         <Field
           label="وضعیت سطح راه"
           value={multiRefLabels(draft.road_surface_conditions)}
         />
         <Field
           label="وضعیت هوا"
-          value={multiRefLabels(draft.air_statuses)}
+          value={
+            multiRefLabels(draft.air_statuses) ??
+            formOptionLabel(answers, "weather")
+          }
         />
         <Field
           label="وضعیت راه"
@@ -568,13 +609,17 @@ function ReadOnlyFields({
           value={refLabel(draft.shoulder_status)}
         />
         <Field label="استان" value={refLabel(draft.province)} />
-        <Field label="شهر" value={refLabel(draft.city)} />
+        {!interCity && <Field label="شهر" value={refLabel(draft.city)} />}
         <Field label="راه" value={refLabel(draft.road)} />
-        <Field
-          label="منطقه ترافیکی"
-          value={refLabel(draft.traffic_zone)}
-        />
-        <Field label="منطقه شهری" value={refLabel(draft.city_zone)} />
+        {!interCity && (
+          <>
+            <Field
+              label="منطقه ترافیکی"
+              value={refLabel(draft.traffic_zone)}
+            />
+            <Field label="منطقه شهری" value={refLabel(draft.city_zone)} />
+          </>
+        )}
         <Field label="نوع رأی" value={refLabel(draft.ruling_type)} />
         <Field
           label="کاربری منطقه"
@@ -604,10 +649,14 @@ function ReadOnlyFields({
         value={refLabel(draft.police_station)}
       />
       <Field label="استان" value={refLabel(draft.province)} />
-      <Field label="شهر" value={refLabel(draft.city)} />
+      {!interCity && <Field label="شهر" value={refLabel(draft.city)} />}
       <Field label="راه" value={refLabel(draft.road)} />
-      <Field label="منطقه ترافیکی" value={refLabel(draft.traffic_zone)} />
-      <Field label="منطقه شهری" value={refLabel(draft.city_zone)} />
+      {!interCity && (
+        <>
+          <Field label="منطقه ترافیکی" value={refLabel(draft.traffic_zone)} />
+          <Field label="منطقه شهری" value={refLabel(draft.city_zone)} />
+        </>
+      )}
       <Field
         label="شدت حادثه"
         value={refLabel(draft.incident_severity)}

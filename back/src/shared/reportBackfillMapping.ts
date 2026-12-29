@@ -303,7 +303,7 @@ export const firstTextAnswer = (
 	return null;
 };
 
-const TEHRAN_OFFSET_MS = 3.5 * 60 * 60 * 1000;
+export const TEHRAN_OFFSET_MS = 3.5 * 60 * 60 * 1000;
 
 /**
  * A stored instant as the Tehran wall-clock date (`YYYY-MM-DD`).

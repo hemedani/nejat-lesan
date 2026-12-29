@@ -203,6 +203,7 @@ export type ReportDetailDoc = {
   completed_at?: string;
   reported_at?: string;
   occurred_at?: string;
+  createdAt?: string;
   updatedAt?: string;
   location?: GeoPoint;
   gps_coords?: GeoPoint;
@@ -231,12 +232,18 @@ export type ReportDetailDoc = {
   road_situation?: Ref;
   shoulder_status?: Ref;
   ruling_type?: Ref;
-  organization?: { _id?: string; name?: string; code?: string };
+  organization?: {
+    _id?: string;
+    name?: string;
+    code?: string;
+    organization_type?: "intra_city" | "inter_city";
+  };
   submitted_from?: { app_version?: string; platform?: string };
   /** A form's `file` fields, on either kind of report. */
   attachments?: AttachmentDto[];
 
   // --- accident only --------------------------------------------------------
+  synced_at?: string;
   date_of_accident?: string;
   seri?: number;
   sketch_series?: string;

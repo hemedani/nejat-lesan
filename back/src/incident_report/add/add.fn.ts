@@ -140,6 +140,10 @@ export const addFn: ActFn = async (body) => {
 	if (doc.review_status === undefined) {
 		doc.review_status = "submitted";
 	}
+	// `reported_at` is the filing instant the console shows as "زمان ارسال" and
+	// the oversight queue orders by. The app stamps it at submit time; an older
+	// client that omits it falls back to the arrival instant.
+	if (!doc.reported_at) doc.reported_at = doc.createdAt;
 
 	// --- 4c. Provenance and geography -------------------------------------------
 	const roadRelation = relations.road as { _ids?: ObjectId } | undefined;

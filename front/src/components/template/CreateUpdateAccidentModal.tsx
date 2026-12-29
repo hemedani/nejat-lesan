@@ -12,6 +12,7 @@ import {
   translateModelNameToPersian,
 } from "@/utils/helper";
 import { accidentSchema } from "@/types/declarations/selectInp";
+import MyDateInput from "@/components/atoms/MyDateInput";
 import { useScrollLock } from "@/hooks/useScrollLock";
 
 interface CreateUpdateAccidentModalProps {
@@ -57,6 +58,7 @@ const CreateUpdateAccidentModal: React.FC<CreateUpdateAccidentModalProps> = ({
 
   const {
     register,
+    control,
     handleSubmit,
     // reset,
     formState: { errors },
@@ -205,21 +207,12 @@ const CreateUpdateAccidentModal: React.FC<CreateUpdateAccidentModalProps> = ({
               </div>
 
               {/* Date of Accident */}
-              <div>
-                <label className="block text-sm font-medium text-fg mb-1">
-                  تاریخ تصادف
-                </label>
-                <input
-                  type="date"
-                  {...register("date_of_accident")}
-                  className="w-full px-3 py-2 border border-line-strong rounded-md focus:outline-none focus:ring-2 focus:ring-red-500"
-                />
-                {errors.date_of_accident && (
-                  <p className="mt-1 text-sm text-danger-fg">
-                    {errors.date_of_accident.message}
-                  </p>
-                )}
-              </div>
+              <MyDateInput
+                name="date_of_accident"
+                label="تاریخ تصادف"
+                control={control}
+                errMsg={errors.date_of_accident?.message}
+              />
 
               {/* Officer */}
               <div>

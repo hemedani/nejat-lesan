@@ -18,10 +18,7 @@ import type {
   PassengerDto,
   VehicleDto,
 } from "@/types/report-detail";
-import {
-  dateTimeInputValue,
-  isoFromDateTimeInput,
-} from "@/utils/review-edit";
+import { PatrolDateTimeField } from "@/components/patrol/PatrolDateTimeField";
 
 type DriverDto = NonNullable<VehicleDto["driver"]>;
 
@@ -209,13 +206,11 @@ function VehicleCard({
           value={vehicle.insurance_no ?? ""}
           onValueChange={(insurance_no) => setField({ insurance_no })}
         />
-        <MyInput
+        <PatrolDateTimeField
           name={`${prefix}-insurance-date`}
           label="تاریخ بیمه شخصی"
-          type="datetime-local"
-          value={dateTimeInputValue(vehicle.insurance_date)}
-          onValueChange={(value) =>
-            setField({ insurance_date: isoFromDateTimeInput(value) })}
+          value={vehicle.insurance_date}
+          onChange={(value) => setField({ insurance_date: value })}
         />
         <SingleRefField
           id={`${prefix}-body-insurance-co`}
@@ -231,13 +226,11 @@ function VehicleCard({
           onValueChange={(body_insurance_no) =>
             setField({ body_insurance_no })}
         />
-        <MyInput
+        <PatrolDateTimeField
           name={`${prefix}-body-insurance-date`}
           label="تاریخ بیمه بدنه"
-          type="datetime-local"
-          value={dateTimeInputValue(vehicle.body_insurance_date)}
-          onValueChange={(value) =>
-            setField({ body_insurance_date: isoFromDateTimeInput(value) })}
+          value={vehicle.body_insurance_date}
+          onChange={(value) => setField({ body_insurance_date: value })}
         />
         <IntegerField
           name={`${prefix}-warranty-limit`}

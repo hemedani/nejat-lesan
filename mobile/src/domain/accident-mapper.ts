@@ -1,4 +1,5 @@
 import { isDefaultAccidentForm } from './default-accident-form';
+import { toTehranIsoInstant } from './form-datetime';
 import { ACCIDENT_ONLY_DATA_KEYS, isIncidentType } from './incident-type';
 import type { AccidentDraft, Coordinates, IncidentType } from './types';
 
@@ -46,6 +47,7 @@ function toPoint(coords: Coordinates): AccidentLocation {
 }
 
 const PASSTHROUGH_TOP_LEVEL_KEYS = [
+  'reported_at',
   'dead_count',
   'has_witness',
   'injured_count',
@@ -132,9 +134,12 @@ export function buildAccidentAddSet(draft: AccidentDraft): MapperResult {
   }
 
   const data = draft.data ?? {};
-  const rawDate = data['date_of_accident'];
+  // Occurrence is a Tehran wall-clock date + time. Converting here keeps the
+  // stored instant aligned with the Shamsi date/time the officer picked; a
+  // raw date-only string would otherwise become UTC midnight (03:30 Tehran).
   const dateOfAccident =
-    typeof rawDate === 'string' && rawDate.length > 0 ? rawDate : draft.updated_at;
+    toTehranIsoInstant(data['date_of_accident'], data['time_of_accident']) ??
+    draft.updated_at;
 
   const incidentType = resolveIncidentType(draft);
   // Absent type = accident (backend default). A report is "non-accident" only

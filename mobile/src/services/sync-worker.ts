@@ -497,13 +497,23 @@ async function processRecord(
     // correction is turned away. The report mapper writes this key itself, which is
     // why the removal has to happen here rather than inside either mapper.
     delete set['submitted_from'];
-  } else if (provenance && set['submitted_from'] === undefined) {
-    // The report mapper already stamps provenance; the accident mapper does not, so
-    // this fills it in once for both rather than teaching each mapper the same rule.
-    set['submitted_from'] = {
-      app_version: provenance.app_version,
-      platform: provenance.platform,
-    };
+    // A correction must not rewrite when the report was first filed; the server
+    // already holds the original `reported_at` from the add.
+    delete set['reported_at'];
+  } else {
+    if (provenance && set['submitted_from'] === undefined) {
+      // The report mapper already stamps provenance; the accident mapper does not, so
+      // this fills it in once for both rather than teaching each mapper the same rule.
+      set['submitted_from'] = {
+        app_version: provenance.app_version,
+        platform: provenance.platform,
+      };
+    }
+    if (set['reported_at'] === undefined) {
+      // Safety net for drafts queued by an older build: the submission moment is
+      // already stored in draft data by `requeueDraft`.
+      set['reported_at'] = workingDraft.data?.['reported_at'] ?? nowIso();
+    }
   }
 
   try {

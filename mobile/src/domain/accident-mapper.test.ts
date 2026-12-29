@@ -54,6 +54,24 @@ describe('buildAccidentAddSet', () => {
     }
   });
 
+  it('stores the occurrence as the Tehran instant of the picked date and clock', () => {
+    const result = buildAccidentAddSet(
+      makeDraft({ data: { date_of_accident: '2026-12-23', time_of_accident: '00:30' } }),
+    );
+    if (result.ok) {
+      expect(result.set.date_of_accident).toBe('2026-12-22T21:00:00.000Z');
+    }
+  });
+
+  it('forwards the filing instant so the server can show زمان ارسال', () => {
+    const result = buildAccidentAddSet(
+      makeDraft({ data: { reported_at: '2026-12-23T06:07:44.411Z' } }),
+    );
+    if (result.ok) {
+      expect(result.set['reported_at']).toBe('2026-12-23T06:07:44.411Z');
+    }
+  });
+
   it('forwards relation ids only as non-empty strings', () => {
     const result = buildAccidentAddSet(
       makeDraft({

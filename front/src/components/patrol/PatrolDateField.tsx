@@ -65,9 +65,11 @@ export function PatrolDateField({
 
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={name} className="text-xs font-medium text-fg-muted">
-        {label}
-      </label>
+      {label && (
+        <label htmlFor={name} className="text-xs font-medium text-fg-muted">
+          {label}
+        </label>
+      )}
       <div className="relative">
         <DatePicker
           id={name}

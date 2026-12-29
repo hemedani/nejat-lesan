@@ -79,6 +79,7 @@ const ACCIDENT_PROJECTION = {
   reviewed_at: 1,
   completed_at: 1,
   reported_at: 1,
+  createdAt: 1,
   updatedAt: 1,
 
   // the accident itself
@@ -122,7 +123,7 @@ const ACCIDENT_PROJECTION = {
   patrol_unit: { _id: 1, code: 1, name: 1 },
   vehicle: { _id: 1, plaque_no: 1, title: 1 },
   police_station: { _id: 1, name: 1, code: 1 },
-  organization: { _id: 1, name: 1, code: 1 },
+  organization: { _id: 1, name: 1, code: 1, organization_type: 1 },
   province: { _id: 1, name: 1 },
   city: { _id: 1, name: 1 },
   township: { _id: 1, name: 1 },
@@ -178,6 +179,7 @@ const INCIDENT_REPORT_PROJECTION = {
   completed_at: 1,
   reported_at: 1,
   occurred_at: 1,
+  createdAt: 1,
   updatedAt: 1,
   description: 1,
   is_hazard: 1,
@@ -198,7 +200,7 @@ const INCIDENT_REPORT_PROJECTION = {
   patrol_unit: { _id: 1, code: 1, name: 1 },
   vehicle: { _id: 1, plaque_no: 1, title: 1 },
   police_station: { _id: 1, name: 1, code: 1 },
-  organization: { _id: 1, name: 1, code: 1 },
+  organization: { _id: 1, name: 1, code: 1, organization_type: 1 },
   province: { _id: 1, name: 1 },
   city: { _id: 1, name: 1 },
   road: { _id: 1, name: 1, origin: 1, destination: 1 },

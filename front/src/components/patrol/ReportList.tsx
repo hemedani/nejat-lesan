@@ -5,10 +5,15 @@ import type { PatrolReport } from "@/types/patrol";
 import { StatusBadge } from "@/components/patrol/StatusBadge";
 import { EmptyState } from "@/components/patrol/ui";
 import { INCIDENT_TYPE_LABELS } from "@/utils/org";
+import { TEHRAN_TIME_ZONE } from "@/utils/tehran-time";
 
 export const formatDate = (value?: string) =>
   value
-    ? new Date(value).toLocaleString("fa-IR", { dateStyle: "short", timeStyle: "short" })
+    ? new Date(value).toLocaleString("fa-IR", {
+        dateStyle: "short",
+        timeStyle: "short",
+        timeZone: TEHRAN_TIME_ZONE,
+      })
     : "ثبت نشده";
 
 export const fullName = (user?: { first_name?: string; last_name?: string }) =>

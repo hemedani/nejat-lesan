@@ -58,6 +58,34 @@ describe('client_report_uuid preservation', () => {
     expect(updated?.server_id).toBe('server-1');
   });
 
+  it('stamps reported_at on the first submission and keeps it on retries', async () => {
+    const created = await createAccidentDraft();
+    await requeueDraft(created.client_report_uuid);
+    const first = (drafts.get(created.client_report_uuid)?.data as Record<string, unknown>)[
+      'reported_at'
+    ];
+    expect(typeof first).toBe('string');
+
+    // A retry of the same queued report must not move the filing instant.
+    await requeueDraft(created.client_report_uuid);
+    const second = (drafts.get(created.client_report_uuid)?.data as Record<string, unknown>)[
+      'reported_at'
+    ];
+    expect(second).toBe(first);
+
+    // A correction of a report the server already owns keeps the original time.
+    drafts.set(created.client_report_uuid, {
+      ...drafts.get(created.client_report_uuid),
+      server_id: 'server-1',
+      sync_status: 'draft',
+    });
+    await requeueDraft(created.client_report_uuid);
+    const third = (drafts.get(created.client_report_uuid)?.data as Record<string, unknown>)[
+      'reported_at'
+    ];
+    expect(third).toBe(first);
+  });
+
   it('requeue keeps the uuid and resets the retry budget', async () => {
     const created = await createAccidentDraft();
     const queueId = `queue-${created.client_report_uuid}`;

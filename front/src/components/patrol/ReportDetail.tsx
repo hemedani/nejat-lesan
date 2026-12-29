@@ -20,7 +20,7 @@ import { AttachmentGallery } from "@/components/report/AttachmentGallery";
 import { AnswerFileList } from "@/components/report/attachment-viewer";
 import { ReviewTimeline } from "@/components/report/ReviewTimeline";
 import { attachmentIndex, resolveFileAnswer } from "@/services/answer-files";
-import { labelForQuestion, labelForStep } from "@/services/process-labels";
+import { labelForQuestion, labelForStep, optionLabelFor } from "@/services/process-labels";
 import { Field } from "@/components/report/kit";
 import { Notice } from "@/components/patrol/ui";
 import { BasicFieldsEditor } from "@/components/patrol/editor/BasicFieldsEditor";
@@ -95,6 +95,7 @@ export function ReportDetail({
   editor?: ReviewEditorController;
 }) {
   const isAccident = source === "accident";
+  const interCity = report.organization?.organization_type === "inter_city";
   const notice = caseNotice(report);
 
   return (
@@ -109,7 +110,11 @@ export function ReportDetail({
 
       <div className="mt-4 grid grid-cols-1 items-start gap-4 lg:grid-cols-[16rem_1fr]">
         <div className="space-y-3 lg:sticky lg:top-4">
-          <ReportSummaryCard report={report} source={source} />
+          <ReportSummaryCard
+            report={report}
+            source={source}
+            interCity={interCity}
+          />
 
           <section className="rounded-2xl border border-line bg-surface/75 p-4">
             <h2 className="mb-3 text-sm font-semibold text-fg">
@@ -170,6 +175,7 @@ export function ReportDetail({
                   draft={editor.draft}
                   canEdit={editor.canEditFields}
                   lookups={editor.lookups}
+                  interCity={interCity}
                   onChange={editor.update}
                 />
                 <OfficeEditor
@@ -236,7 +242,7 @@ export function ReportDetail({
             )
           ) : (
             <>
-              <ReportContext report={report} />
+              <ReportContext report={report} interCity={interCity} />
               {editor ? (
                 <>
                   <BasicFieldsEditor
@@ -244,6 +250,7 @@ export function ReportDetail({
                     draft={editor.draft}
                     canEdit={editor.canEditFields}
                     lookups={editor.lookups}
+                    interCity={interCity}
                     onChange={editor.update}
                   />
                   <OfficeEditor
@@ -332,7 +339,12 @@ function Header({
           {[
             officerName(report),
             report.patrol_unit?.name || report.patrol_unit?.code,
-            when(report.reported_at ?? report.occurred_at),
+            when(
+              report.reported_at ??
+                report.occurred_at ??
+                report.synced_at ??
+                report.date_of_accident,
+            ),
             lastEdit ? `آخرین ویرایش: ${lastEdit}` : undefined,
           ]
             .filter(Boolean)
@@ -400,7 +412,17 @@ function AccidentContext({ report }: { report: ReportDetailDoc }) {
 }
 
 /** The blocks both models share. */
-function ReportContext({ report }: { report: ReportDetailDoc }) {
+function ReportContext({
+  report,
+  interCity = false,
+}: {
+  report: ReportDetailDoc;
+  interCity?: boolean;
+}) {
+  const location = interCity
+    ? report.province?.name
+    : [report.province?.name, report.city?.name].filter(Boolean).join("، ");
+
   return (
     <section className="rounded-2xl border border-line bg-surface/75 p-4">
       <h2 className="mb-3 text-sm font-semibold text-fg">زمینه گزارش</h2>
@@ -408,7 +430,7 @@ function ReportContext({ report }: { report: ReportDetailDoc }) {
         <Field label="واحد گشت" value={report.patrol_unit?.name ?? report.patrol_unit?.code} />
         <Field label="خودرو" value={report.vehicle?.plaque_no} ltr />
         <Field label="جهت حرکت" value={report.travel_direction} />
-        <Field label="استان / شهر" value={[report.province?.name, report.city?.name].filter(Boolean).join("، ")} />
+        <Field label={interCity ? "استان" : "استان / شهر"} value={location} />
         <Field label="ایستگاه پلیس" value={report.police_station?.name} />
         <Field label="سازمان" value={report.organization?.name} />
       </div>
@@ -569,7 +591,9 @@ const repeatLabel = (resolved: ReturnType<typeof labelForQuestion>): string | un
 function answerText(answer: DynamicAnswerRow): string {
   if (answer.answer_names?.length) return answer.answer_names.join("، ");
   if (answer.answer_name) return answer.answer_name;
-  if (answer.value) return answer.value;
+  if (answer.value) {
+    return optionLabelFor(answer.question_key, answer.value) ?? answer.value;
+  }
   if (answer.answer_ids?.length) return answer.answer_ids.join("، ");
   if (answer.answer_id) return answer.answer_id;
   return "—";

@@ -19,6 +19,55 @@ import {
 	findCityZoneForPoint,
 	type PointGeometry,
 } from "../../shared/cityZoneLookup.ts";
+import {
+	combineTehranDateTime,
+	parseClockTime,
+	TEHRAN_OFFSET_MS,
+} from "../../shared/reportBackfillMapping.ts";
+
+const DATE_ONLY_PATTERN = /^(\d{4})-(\d{1,2})-(\d{1,2})$/;
+const LOCAL_DATE_TIME_PATTERN =
+	/^(\d{4})-(\d{1,2})-(\d{1,2})[T ](\d{1,2}):(\d{1,2})(?::\d{1,2}(?:\.\d+)?)?$/;
+
+/**
+ * The form's own clock answer (`time_of_accident`), wherever the filing build
+ * put it: top-level (legacy wizard), `form_answers`, or `dynamic_answers`.
+ */
+const accidentTimeAnswer = (doc: Record<string, any>): string | undefined => {
+	const read = (candidate: unknown): string | undefined => {
+		if (typeof candidate === "string" && parseClockTime(candidate)) {
+			return candidate;
+		}
+		if (candidate && typeof candidate === "object") {
+			const value = (candidate as { value?: unknown }).value;
+			if (typeof value === "string" && parseClockTime(value)) return value;
+		}
+		return undefined;
+	};
+	const direct = read(doc.time_of_accident);
+	if (direct) return direct;
+	const flat = doc.form_answers;
+	if (flat && typeof flat === "object") {
+		const fromFlat = read((flat as Record<string, unknown>)["time_of_accident"]);
+		if (fromFlat) return fromFlat;
+	}
+	const dynamic = doc.dynamic_answers;
+	if (Array.isArray(dynamic)) {
+		for (const row of dynamic) {
+			if (!row || typeof row !== "object") continue;
+			if (
+				(row as { question_key?: unknown }).question_key !==
+					"time_of_accident"
+			) {
+				continue;
+			}
+			const fromRow = read(row) ??
+				read((row as { answer_name?: unknown }).answer_name);
+			if (fromRow) return fromRow;
+		}
+	}
+	return undefined;
+};
 
 export const addFn: ActFn = async (body) => {
 	const { set, get } = body.details;
@@ -237,6 +286,63 @@ export const addFn: ActFn = async (body) => {
 	}
 	if (client_report_uuid && doc.review_status === undefined) {
 		doc.review_status = "submitted";
+	}
+
+	// --- 1e. Server-owned timestamps and occurrence-instant normalization ------
+	// `insertOne` bypasses model defaults, so a row inserted here carries no
+	// `createdAt`/`updatedAt` unless stamped explicitly. `reported_at` is the
+	// filing instant: the app stamps it when the officer submits (and keeps it
+	// across retries/corrections), while an older client that omits it falls back
+	// to the arrival instant so the console's "زمان ارسال" column is never empty.
+	const now = new Date();
+	if (!doc.createdAt) doc.createdAt = now;
+	if (!doc.updatedAt) doc.updatedAt = now;
+	if (!doc.reported_at) doc.reported_at = now;
+
+	// `date_of_accident` must be a real instant, not a bare calendar day. A
+	// date-only answer (`YYYY-MM-DD`) or a naive `YYYY-MM-DDTHH:mm` from an older
+	// build would otherwise be coerced to UTC midnight — 03:30 Tehran on the
+	// wrong side of the day boundary. Combine the date with `time_of_accident` in
+	// Tehran wall time so the stored instant is the moment the officer meant.
+	const rawOccurrence = doc.date_of_accident;
+	const occurrenceTime = accidentTimeAnswer(doc);
+	if (typeof rawOccurrence === "string" && rawOccurrence.trim()) {
+		const text = rawOccurrence.trim();
+		const dateOnly = DATE_ONLY_PATTERN.exec(text);
+		const localDateTime = dateOnly ? null : LOCAL_DATE_TIME_PATTERN.exec(text);
+		if (dateOnly) {
+			const [, year, month, day] = dateOnly;
+			const clock = parseClockTime(occurrenceTime);
+			doc.date_of_accident = new Date(
+				Date.UTC(
+					Number(year),
+					Number(month) - 1,
+					Number(day),
+					clock?.hours ?? 0,
+					clock?.minutes ?? 0,
+				) - TEHRAN_OFFSET_MS,
+			);
+		} else if (localDateTime) {
+			const [, year, month, day, hours, minutes] = localDateTime;
+			doc.date_of_accident = new Date(
+				Date.UTC(
+					Number(year),
+					Number(month) - 1,
+					Number(day),
+					Number(hours),
+					Number(minutes),
+				) - TEHRAN_OFFSET_MS,
+			);
+		} else {
+			const parsed = new Date(text);
+			if (Number.isFinite(parsed.getTime())) {
+				doc.date_of_accident = combineTehranDateTime(parsed, occurrenceTime) ??
+					parsed;
+			}
+		}
+	} else if (rawOccurrence instanceof Date) {
+		const combined = combineTehranDateTime(rawOccurrence, occurrenceTime);
+		if (combined) doc.date_of_accident = combined;
 	}
 
 	// --- 2. Build the `relations` object for Lesan ---

@@ -115,6 +115,19 @@ const matchNothing = { _id: { $in: [] as ObjectId[] } };
 const escapeRegex = (term: string): string =>
 	term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+/**
+ * When a row reached the control centre.
+ *
+ * `reported_at` is stamped by the app at submit time; rows filed before that
+ * existed (or by a client that omitted it) still carry `synced_at` — the
+ * arrival instant the server itself observed — so the chain falls through to it
+ * before `createdAt`. Without `synced_at` in the chain those rows would show an
+ * empty "زمان ارسال" and sort to the bottom of the queue.
+ */
+const REPORTED_AT_EXPR: Document = {
+	$ifNull: ["$reported_at", { $ifNull: ["$synced_at", "$createdAt"] }],
+};
+
 const REPORT_SHAPE: Document = {
 	// Occurrence first, exactly as the accident branch keys off
 	// `date_of_accident`. One date filter over a merged list has to mean one thing:
@@ -128,10 +141,10 @@ const REPORT_SHAPE: Document = {
 	// row still lands on `reported_at` — but it makes the filter mean one thing the
 	// day forms start asking for it.
 	sort_at: {
-		$ifNull: ["$occurred_at", { $ifNull: ["$reported_at", "$createdAt"] }],
+		$ifNull: ["$occurred_at", REPORTED_AT_EXPR],
 	},
 	occurred_at: "$occurred_at",
-	reported_at: { $ifNull: ["$reported_at", "$createdAt"] },
+	reported_at: REPORTED_AT_EXPR,
 	source: "incident_report",
 	// A report always has a form, but `$toString` on a missing value errors, so the
 	// conditional keeps a hand-inserted legacy row from failing the whole pipeline.
@@ -147,9 +160,11 @@ const REPORT_SHAPE: Document = {
 };
 
 const ACCIDENT_SHAPE: Document = {
-	sort_at: { $ifNull: ["$date_of_accident", "$createdAt"] },
+	sort_at: {
+		$ifNull: ["$date_of_accident", { $ifNull: ["$synced_at", "$createdAt"] }],
+	},
 	occurred_at: "$date_of_accident",
-	reported_at: { $ifNull: ["$reported_at", "$createdAt"] },
+	reported_at: REPORTED_AT_EXPR,
 	source: "accident",
 	group_key: ACCIDENT_GROUP_KEY,
 	group_title: "تصادف",
@@ -517,14 +532,12 @@ const queueOrderStage: Document = {
 						QUEUE_WAITING_STATUSES,
 					],
 				},
-				{ $toLong: { $ifNull: ["$reported_at", "$createdAt"] } },
+				{ $toLong: REPORTED_AT_EXPR },
 				{
 					$subtract: [
 						QUEUE_DONE_BASE,
 						{
-							$toLong: {
-								$ifNull: ["$reported_at", "$createdAt"],
-							},
+							$toLong: REPORTED_AT_EXPR,
 						},
 					],
 				},

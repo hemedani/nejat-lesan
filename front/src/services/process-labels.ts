@@ -1,5 +1,5 @@
 import type { ContentNode, FormDefinition } from "@forms";
-import { qaAccidentFormDefinition } from "@forms";
+import { equipmentComponentById, qaAccidentFormDefinition } from "@forms";
 
 /**
  * Persian labels for the questions behind `accident.dynamic_answers`.
@@ -61,6 +61,8 @@ export type QuestionLabel = {
 
 const byNodeKey = new Map<string, QuestionLabel>();
 const byTemplatedPath = new Map<string, QuestionLabel>();
+const optionsByNodeKey = new Map<string, Map<string, string>>();
+const optionsByTemplatedPath = new Map<string, Map<string, string>>();
 
 const definition = qaAccidentFormDefinition as FormDefinition | undefined;
 
@@ -102,6 +104,12 @@ function visit(
       // generated, so a genuine collision means the form is malformed rather than that
       // either instance is the right one.
       byTemplatedPath.set(path, entry);
+      if (node.options?.kind === "literal") {
+        const labels = new Map<string, string>();
+        for (const item of node.options.items) labels.set(item.value, item.label);
+        optionsByNodeKey.set(node.key, labels);
+        optionsByTemplatedPath.set(path, labels);
+      }
       continue;
     }
 
@@ -155,6 +163,32 @@ function rowIndexOf(key: string): number | undefined {
   let last: RegExpMatchArray | undefined;
   for (const match of matches) last = match;
   return last ? Number(last[1]) : undefined;
+}
+
+/**
+ * The Persian label of a stored option *value* for a question.
+ *
+ * Literal choice fields carry their value→label map in the definition, so
+ * `severity: "property"` renders as «خسارتی» rather than the raw slug. Catalog
+ * equipment components (`guardrail`, `guardrail.other`) resolve through the
+ * bundled catalog; custom components already store the officer's own text as
+ * their value and are returned as-is by the caller's fallback.
+ */
+export function optionLabelFor(
+  questionKey: string,
+  value: string,
+): string | undefined {
+  const options =
+    optionsByTemplatedPath.get(questionKey) ??
+    optionsByTemplatedPath.get(toTemplate(questionKey)) ??
+    optionsByNodeKey.get(leafSegment(questionKey));
+  const literal = options?.get(value);
+  if (literal !== undefined) return literal;
+  const component = equipmentComponentById(value);
+  if (component && !component.component.requires_custom_label) {
+    return component.component.label;
+  }
+  return undefined;
 }
 
 /** `vehiclesPage` → «وسایل نقلیه», or `undefined` when the page is unknown. */

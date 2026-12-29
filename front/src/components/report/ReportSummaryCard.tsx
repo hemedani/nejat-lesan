@@ -2,6 +2,13 @@
 
 import type { ReportDetailDoc, ReportSource } from "@/types/report-detail";
 import { Field, MetricTile, Pill } from "@/components/report/kit";
+import {
+  accidentFormAnswers,
+  formCasualties,
+  formOptionLabel,
+  formPeopleCount,
+  formVehicles,
+} from "@/services/accident-form-values";
 
 /**
  * The summary rail's top block: four counts, then the facts a reviewer reads
@@ -17,10 +24,27 @@ import { Field, MetricTile, Pill } from "@/components/report/kit";
 export function ReportSummaryCard({
   report,
   source,
+  interCity = false,
 }: {
   report: ReportDetailDoc;
   source: ReportSource;
+  /** Inter-city organizations have no city; the location fallback shows province only. */
+  interCity?: boolean;
 }) {
+  const answers = accidentFormAnswers(report);
+  const derivedCasualties = formCasualties(answers);
+  const deadCount = report.dead_count ?? derivedCasualties.dead;
+  const injuredCount = report.injured_count ?? derivedCasualties.injured;
+  const vehicleCount = report.vehicle_dtos?.length ?? formVehicles(answers).length;
+  const peopleCount =
+    report.people_dtos != null || report.pedestrian_dtos != null
+      ? (report.people_dtos?.length ?? 0) + (report.pedestrian_dtos?.length ?? 0)
+      : formPeopleCount(answers);
+  const locationText = interCity
+    ? report.road?.name ?? report.province?.name
+    : report.road?.name ??
+      [report.province?.name, report.city?.name].filter(Boolean).join("، ");
+
   return (
     <section className="rounded-2xl border border-line bg-surface/75 p-4">
       <h2 className="mb-3 text-sm font-semibold text-fg">
@@ -32,32 +56,20 @@ export function ReportSummaryCard({
           <div className="grid grid-cols-2 gap-1.5">
             <MetricTile
               label="فوتی"
-              value={report.dead_count ?? 0}
-              tone={(report.dead_count ?? 0) > 0 ? "rose" : "neutral"}
+              value={deadCount}
+              tone={deadCount > 0 ? "rose" : "neutral"}
             />
             <MetricTile
               label="مجروح"
-              value={report.injured_count ?? 0}
-              tone={(report.injured_count ?? 0) > 0 ? "amber" : "neutral"}
+              value={injuredCount}
+              tone={injuredCount > 0 ? "amber" : "neutral"}
             />
-            <MetricTile label="خودرو" value={report.vehicle_dtos?.length ?? 0} />
-            <MetricTile
-              label="افراد"
-              value={
-                (report.people_dtos?.length ?? 0) +
-                (report.pedestrian_dtos?.length ?? 0)
-              }
-            />
+            <MetricTile label="خودرو" value={vehicleCount} />
+            <MetricTile label="افراد" value={peopleCount} />
           </div>
 
           <div className="mt-3 space-y-1.5 border-t border-line pt-3">
-            <Field
-              label="راه"
-              value={
-                report.road?.name ??
-                [report.province?.name, report.city?.name].filter(Boolean).join("، ")
-              }
-            />
+            <Field label="راه" value={locationText} />
             <Field
               label="کیلومتر"
               value={
@@ -68,10 +80,37 @@ export function ReportSummaryCard({
                     }`
               }
             />
-            <Field label="نوع برخورد" value={report.collision_type?.name} />
-            <Field label="شدت" value={report.incident_severity?.name} />
+            <Field
+              label="نوع برخورد"
+              value={
+                report.collision_type?.name ??
+                formOptionLabel(answers, "collision")
+              }
+            />
+            <Field
+              label="شدت"
+              value={
+                report.incident_severity?.name ??
+                formOptionLabel(answers, "severity")
+              }
+            />
             <Field label="نوع رخداد" value={report.type?.name} />
-            <Field label="روشنایی" value={report.light_status?.name} />
+            <Field
+              label="روشنایی"
+              value={
+                report.light_status?.name ??
+                formOptionLabel(answers, "lighting")
+              }
+            />
+            <Field label="وضع هوا" value={formOptionLabel(answers, "weather")} />
+            <Field
+              label="جهت حرکت"
+              value={report.travel_direction ?? formOptionLabel(answers, "direction")}
+            />
+            <Field
+              label="خط / باند"
+              value={report.lane?.name ?? formOptionLabel(answers, "lane")}
+            />
             <Field
               label="دقت GPS"
               value={
@@ -91,13 +130,7 @@ export function ReportSummaryCard({
           </div>
 
           <div className="mt-3 space-y-1.5 border-t border-line pt-3">
-            <Field
-              label="راه"
-              value={
-                report.road?.name ??
-                [report.province?.name, report.city?.name].filter(Boolean).join("، ")
-              }
-            />
+            <Field label="راه" value={locationText} />
             <Field
               label="کیلومتر"
               value={

@@ -10,6 +10,36 @@ import type {
 } from "@forms";
 import { isNodeVisible, validateForm, visiblePages } from "@forms";
 import { findNodeIn } from "./form-types";
+import { PatrolDateField } from "@/components/patrol/PatrolDateField";
+import { PatrolDateTimeField } from "@/components/patrol/PatrolDateTimeField";
+import { formatJalaliInput, parseJalaliInput } from "@/utils/review-queue";
+
+const pad2 = (value: number): string => String(value).padStart(2, "0");
+const pad4 = (value: number): string => String(value).padStart(4, "0");
+
+/** A stored Gregorian date (`YYYY-MM-DD…`) → Jalali input text (`YYYY/MM/DD`). */
+function toJalaliDateText(value: unknown): string {
+	if (typeof value !== "string" || !value.trim()) return "";
+	const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value.trim());
+	if (!match) return value;
+	try {
+		return formatJalaliInput({
+			year: Number(match[1]),
+			month: Number(match[2]),
+			day: Number(match[3]),
+		});
+	} catch {
+		return value;
+	}
+}
+
+/** Jalali input text (`YYYY/MM/DD`) → the stored Gregorian date (`YYYY-MM-DD`). */
+function fromJalaliDateText(text?: string): string | undefined {
+	if (!text) return undefined;
+	const civil = parseJalaliInput(text);
+	if (!civil) return text;
+	return `${pad4(civil.year)}-${pad2(civil.month)}-${pad2(civil.day)}`;
+}
 
 export type ReferenceOptionMap = Record<
 	string,
@@ -303,11 +333,37 @@ function RenderNode({
 					onChange={(event) =>
 						onChange({ ...answers, [node.key]: event.target.value })}
 				/>
-			) : node.type === "date" || node.type === "time" ||
-				node.type === "datetime" ? (
+			) : node.type === "date" ? (
+				<PatrolDateField
+					name={node.key}
+					label=""
+					value={toJalaliDateText(value)}
+					disabled={disabled}
+					onChange={(next) => {
+						const updated: AnswerTree = { ...answers };
+						const text = fromJalaliDateText(next);
+						if (text === undefined) delete updated[node.key];
+						else updated[node.key] = text;
+						onChange(updated);
+					}}
+				/>
+			) : node.type === "datetime" ? (
+				<PatrolDateTimeField
+					name={node.key}
+					label=""
+					value={typeof value === "string" ? value : undefined}
+					disabled={disabled}
+					onChange={(next) => {
+						const updated: AnswerTree = { ...answers };
+						if (next === undefined) delete updated[node.key];
+						else updated[node.key] = next;
+						onChange(updated);
+					}}
+				/>
+			) : node.type === "time" ? (
 				<input
 					disabled={disabled}
-					type={node.type === "datetime" ? "datetime-local" : node.type}
+					type="time"
 					className="w-full rounded-lg border border-line p-2 text-sm"
 					value={String(value ?? "")}
 					onChange={(event) =>

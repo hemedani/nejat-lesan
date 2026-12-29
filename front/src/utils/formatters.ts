@@ -1,3 +1,5 @@
+import { TEHRAN_TIME_ZONE } from "@/utils/tehran-time";
+
 /**
  * Formats a file size in bytes to human-readable format (B, KB, MB)
  * @param bytes - File size in bytes
@@ -24,6 +26,7 @@ export const formatDate = (dateString: string | Date): string => {
       year: "numeric",
       month: "long",
       day: "numeric",
+      timeZone: TEHRAN_TIME_ZONE,
     });
   } catch {
     return "";
@@ -46,16 +49,22 @@ export const formatNumber = (num: number): string => {
  */
 export const formatJalaliDateTime = (date: Date): string => {
   try {
-    const dayName = date.toLocaleDateString("fa-IR", { weekday: "long" });
+    if (Number.isNaN(date.getTime())) return "";
+    const dayName = date.toLocaleDateString("fa-IR", {
+      weekday: "long",
+      timeZone: TEHRAN_TIME_ZONE,
+    });
     const dateString = date.toLocaleDateString("fa-IR", {
       year: "numeric",
       month: "long",
       day: "numeric",
+      timeZone: TEHRAN_TIME_ZONE,
     });
     const timeString = date.toLocaleTimeString("fa-IR", {
       hour: "2-digit",
       minute: "2-digit",
       second: "2-digit",
+      timeZone: TEHRAN_TIME_ZONE,
     });
 
     return `${dayName} ${dateString} - ${timeString}`;
