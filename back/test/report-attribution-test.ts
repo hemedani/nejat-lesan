@@ -2,10 +2,48 @@ import "./patrol_ops_env.ts";
 import { assertExists, assertEquals, assertRejects } from "https://deno.land/std@0.208.0/testing/asserts.ts";
 import { type Document, jwt, ObjectId } from "@deps";
 import { assert as structAssert } from "@deps";
-import { city, coreApp, form_definition, getAtcsWithServices, organization, province, road, unit, user } from "../mod.ts";
+import { city, collision_type, coreApp, form_definition, getAtcsWithServices, organization, province, road, unit, user } from "../mod.ts";
 import { jwtTokenKey } from "@lib";
 
 const RUN = `${Date.now()}_${Math.floor(Math.random() * 1_000_000)}`;
+
+const manualReferenceDefinition = (
+	model: string,
+	value: string,
+	label: string,
+	bindingPath?: string,
+) => ({
+	pages: [{
+		key: "page-1",
+		title: "صفحه یک",
+		order: 1,
+		sections: [{
+			key: "sec-1",
+			title: "بخش",
+			order: 1,
+			nodes: [{
+				kind: "field",
+				key: "collisionTypeId",
+				type: "reference",
+				label: "نوع برخورد",
+				order: 1,
+				options: {
+					kind: "reference",
+					model,
+					manualItems: [{ value, label }],
+				},
+				...(bindingPath
+					? {
+						binding: {
+							kind: "relation",
+							path: bindingPath,
+						},
+					}
+					: {}),
+			}],
+		}],
+	}],
+});
 const makeToken = async (userId: string) => await jwt.create({ alg: "HS512", typ: "JWT" }, { _id: userId, exp: jwt.getNumericDate(3600) }, jwtTokenKey);
 const runAct = async (schema: string, actName: string, details: { set: Document; get: Document }, userId?: ObjectId) => {
 	const headers = new Headers();
@@ -33,8 +71,12 @@ Deno.test("report add derives attribution and snapshots form provenance", async 
 	const orgRow = await organization.insertOne({ doc: { code: `Z${RUN.slice(-6)}${seq++}`, name: `org ${RUN}`, description: "", is_active: true, createdAt: new Date(), updatedAt: new Date() } as never, relations: { road: { _ids: roadId, relatedRelations: { organization: true } }, province: { _ids: provinceId, relatedRelations: {} }, city: { _ids: cityId, relatedRelations: {} } }, projection: { _id: 1 } });
 	const orgId = orgRow!._id as ObjectId;
 
-	const accidentForm = await form_definition.insertOne({ doc: { name: `فرم تصادف ${RUN}`, icon: "car", form_kind: "accident", status: "active", version: 2, schema_version: 1, definition: { pages: [] }, createdAt: new Date(), updatedAt: new Date() } as never, relations: { organization: { _ids: orgId } }, projection: { _id: 1 } });
-	const incidentForm = await form_definition.insertOne({ doc: { name: `فرم خرابی ${RUN}`, form_kind: "incident_report", status: "active", version: 3, schema_version: 1, definition: { pages: [] }, createdAt: new Date(), updatedAt: new Date() } as never, relations: { organization: { _ids: orgId } }, projection: { _id: 1 } });
+	const accidentTemp = new ObjectId().toString();
+	const accidentManualLabel = `برخورد دستی ${RUN}`;
+	const accidentForm = await form_definition.insertOne({ doc: { name: `فرم تصادف ${RUN}`, icon: "car", form_kind: "accident", status: "active", version: 2, schema_version: 1, definition: manualReferenceDefinition("collision_type", accidentTemp, accidentManualLabel, "collision_type"), createdAt: new Date(), updatedAt: new Date() } as never, relations: { organization: { _ids: orgId } }, projection: { _id: 1 } });
+	const incidentTemp = new ObjectId().toString();
+	const incidentManualLabel = `برخورد دستی رخداد ${RUN}`;
+	const incidentForm = await form_definition.insertOne({ doc: { name: `فرم خرابی ${RUN}`, form_kind: "incident_report", status: "active", version: 3, schema_version: 1, definition: manualReferenceDefinition("collision_type", incidentTemp, incidentManualLabel), createdAt: new Date(), updatedAt: new Date() } as never, relations: { organization: { _ids: orgId } }, projection: { _id: 1 } });
 
 	const created = await runAct("accident", "add", { set: { roadId: roadId.toString(), form_definition_id: accidentForm!._id.toString(), form_version: 2, form_answers: { severity: "injury" } }, get: { _id: 1, organization: { _id: 1 }, road: { _id: 1 }, province: { _id: 1 }, city: { _id: 1 }, form_definition_id: 1, form_title: 1, form_icon: 1, form_version: 1, form_answers: 1 } }, managerId);
 	assertEquals((created as any).organization._id.toString(), orgId.toString());
@@ -56,4 +98,19 @@ Deno.test("report add derives attribution and snapshots form provenance", async 
 	assertEquals((incident as any).province._id.toString(), provinceId.toString());
 	assertEquals((incident as any).city._id.toString(), cityId.toString());
 	assertEquals((incident as any).form_version, 3);
+
+	const manualAccident = await runAct("accident", "add", { set: { roadId: roadId.toString(), form_definition_id: accidentForm!._id.toString(), form_version: 2, client_report_uuid: `manual-${RUN}`, collisionTypeId: accidentTemp, form_answers: { collisionTypeId: accidentTemp }, dynamic_answers: [{ question_key: "collisionTypeId", model_name: "collision_type", answer_id: accidentTemp }] }, get: { _id: 1, collision_type: { _id: 1, name: 1 }, form_answers: 1, dynamic_answers: 1 } }, managerId);
+	const collisionRow = await collision_type.findOne({ filters: { name: accidentManualLabel }, projection: { _id: 1, name: 1 } }) as { _id?: ObjectId; name?: string } | null;
+	assertExists(collisionRow);
+	const collisionId = collisionRow!._id!.toString();
+	assertEquals((manualAccident as any).collision_type._id.toString(), collisionId);
+	assertEquals((manualAccident as any).form_answers.collisionTypeId, collisionId);
+	assertEquals(String((manualAccident as any).dynamic_answers[0].answer_id), collisionId);
+
+	const manualIncident = await runAct("incident_report", "add", { set: { roadId: roadId.toString(), form_definition_id: incidentForm!._id.toString(), client_report_uuid: `manual-inc-${RUN}`, form_answers: { collisionTypeId: incidentTemp }, dynamic_answers: [{ question_key: "collisionTypeId", model_name: "collision_type", answer_id: incidentTemp }], submitted_from: { app_version: "1.0.0", platform: "android" } }, get: { _id: 1, form_answers: 1, dynamic_answers: 1 } }, patrolId);
+	const incidentCollisionRow = await collision_type.findOne({ filters: { name: incidentManualLabel }, projection: { _id: 1, name: 1 } }) as { _id?: ObjectId; name?: string } | null;
+	assertExists(incidentCollisionRow);
+	const incidentCollisionId = incidentCollisionRow!._id!.toString();
+	assertEquals((manualIncident as any).form_answers.collisionTypeId, incidentCollisionId);
+	assertEquals(String((manualIncident as any).dynamic_answers[0].answer_id), incidentCollisionId);
 });

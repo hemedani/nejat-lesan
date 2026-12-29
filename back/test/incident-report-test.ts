@@ -28,6 +28,7 @@ import {
 	getAtcsWithServices,
 	incident_report,
 	organization,
+	road_defect,
 	unit,
 	user,
 } from "../mod.ts";
@@ -731,7 +732,13 @@ Deno.test("references — the act reports hasRecords so the builder can warn", a
 	const payload = await runAct("form_definition", "getReferenceModels", {
 		set: {},
 		get: { models: 1 },
-	}, managerId) as { models: Array<{ model: string; hasRecords: boolean }> };
+	}, managerId) as {
+		models: Array<{
+			model: string;
+			hasRecords: boolean;
+			manualAllowed: boolean;
+		}>;
+	};
 
 	const roadSurface = payload.models.find((m) =>
 		m.model === "road_surface_condition"
@@ -744,6 +751,19 @@ Deno.test("references — the act reports hasRecords so the builder can warn", a
 		roadSurface.hasRecords,
 		true,
 		"it is seeded, so a form may use it",
+	);
+	assertEquals(
+		roadSurface.manualAllowed,
+		true,
+		"catalog models may receive manual options",
+	);
+
+	const city = payload.models.find((m) => m.model === "city");
+	assertExists(city, "city is a permitted reference source");
+	assertEquals(
+		city.manualAllowed,
+		false,
+		"geographic models may not receive manual options",
 	);
 });
 
@@ -1073,6 +1093,107 @@ Deno.test("reports — a bound answer becomes a real Lesan relation", async () =
 		(created.road_defects ?? []).map((d) => d.name),
 		[`عیب ${RUN}`],
 		"the bound answer is a real relation, not only a dynamic_answers row",
+	);
+});
+
+Deno.test("reports — a manual reference option is materialized and rewritten on submit", async () => {
+	const orgId = await insertOrg(`سازمان دستی ${RUN}`);
+	const officer = await insertUser("Patrol", [orgRole(orgId, "Patrol")]);
+	await insertUnit(`واحد دستی ${RUN}`, orgId, [officer]);
+
+	const tempId = new ObjectId().toString();
+	const manualLabel = `عیب دستی ${RUN}`;
+	const definition: FormDefinition = {
+		schemaVersion: 1,
+		name: "فرم دستی",
+		pages: [{
+			key: "scene",
+			title: "وضعیت",
+			order: 1,
+			sections: [{
+				key: "sceneSection",
+				title: "وضعیت",
+				order: 1,
+				nodes: [{
+					kind: "field",
+					key: "defects",
+					type: "reference",
+					label: "عیب راه",
+					order: 1,
+					options: {
+						kind: "reference",
+						model: "road_defect",
+						manualItems: [{ value: tempId, label: manualLabel }],
+					},
+					binding: {
+						kind: "relation",
+						path: "road_defects",
+						multi: true,
+					},
+				}],
+			}],
+		}],
+	};
+	const form = await addForm(
+		orgId,
+		`فرم دستی ${RUN}`,
+		"incident_report",
+		definition,
+	);
+	await activate(form._id);
+
+	const created = await runAct("incident_report", "add", {
+		set: {
+			form_definition_id: form._id.toString(),
+			client_report_uuid: `uuid-${RUN}-manual`,
+			form_answers: { defects: [tempId] },
+			roadDefectsIds: [tempId],
+			dynamic_answers: [{
+				step_key: "scene",
+				question_key: "defects",
+				model_name: "road_defect",
+				answer_ids: [tempId],
+				answer_names: [manualLabel],
+			}],
+			location: { type: "Point", coordinates: [51.4, 35.7] },
+		},
+		get: { _id: 1 },
+	}, officer) as { _id: ObjectId };
+
+	const row = await road_defect.findOne({
+		filters: { name: manualLabel },
+		projection: { _id: 1, name: 1 },
+	}) as { _id?: ObjectId; name?: string } | null;
+	assertExists(row, "manual road defect row should be created");
+	const realId = row!._id!.toString();
+
+	const stored = await incident_report.findOne({
+		filters: { _id: created._id },
+		projection: {
+			_id: 1,
+			form_answers: 1,
+			dynamic_answers: 1,
+			road_defects: { _id: 1, name: 1 },
+		},
+	}) as {
+		form_answers?: Record<string, unknown>;
+		dynamic_answers?: Array<Record<string, unknown>>;
+		road_defects?: Array<{ _id?: ObjectId; name?: string }>;
+	} | null;
+	assertEquals(row?.name, manualLabel);
+	assertEquals(
+		(stored?.form_answers as { defects?: string[] } | undefined)?.defects,
+		[realId],
+	);
+	assertEquals(
+		(stored?.road_defects ?? []).map((d) => String(d._id)),
+		[realId],
+	);
+	assertEquals(
+		(
+			stored?.dynamic_answers?.[0]?.answer_ids as unknown[] | undefined
+		)?.map(String),
+		[realId],
 	);
 });
 

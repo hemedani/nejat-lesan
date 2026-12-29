@@ -193,7 +193,7 @@ const insertDefinition = async (input: {
 			status: "active",
 			version: 1,
 			form_kind: input.kind ?? "accident",
-			definition: makeDefinition(input),
+			definition: makeDefinition(input) as never,
 			createdAt: new Date(),
 			updatedAt: new Date(),
 		},
@@ -221,7 +221,7 @@ const insertOrganization = async () => {
 const seedAccident = async (input: {
 	formId?: ObjectId | null;
 	sketchSeries?: string;
-	org?: ObjectId;
+	org?: ObjectId | null;
 	reviewStatus?: string;
 	updatedAt?: Date;
 	dynamicAnswers?: Array<Record<string, unknown>>;
@@ -241,12 +241,12 @@ const seedAccident = async (input: {
 			injured_count: 0,
 			completion_date: new Date(),
 			sync_status: "synced",
-			review_status: input.reviewStatus ?? "under_review",
+			review_status: (input.reviewStatus ?? "under_review") as never,
 			...(input.formId !== null && input.formId !== undefined
 				? { form_definition_id: input.formId }
 				: {}),
 			...(input.dynamicAnswers
-				? { dynamic_answers: input.dynamicAnswers }
+				? { dynamic_answers: input.dynamicAnswers as never }
 				: {}),
 			...(input.formAnswers ? { form_answers: input.formAnswers } : {}),
 			...(input.sketchSeries
@@ -257,7 +257,9 @@ const seedAccident = async (input: {
 		},
 		relations: {
 			officer: { _ids: patrolId },
-			organization: { _ids: input.org ?? orgId },
+			...(input.org === null
+				? {}
+				: { organization: { _ids: input.org ?? orgId } }),
 		},
 		projection: { _id: 1 },
 	}))!._id as ObjectId;
@@ -282,13 +284,13 @@ const seedIncidentReport = async (input: {
 			description: "توضیح اولیه",
 			form_title: `فرم ${RUN}-${seq}`,
 			sync_status: "synced",
-			review_status: input.reviewStatus ?? "under_review",
+			review_status: (input.reviewStatus ?? "under_review") as never,
 			location: { type: "Point", coordinates: [51.4, 35.7] },
 			...(input.formId !== null && input.formId !== undefined
 				? { form_definition_id: input.formId }
 				: {}),
 			...(input.dynamicAnswers
-				? { dynamic_answers: input.dynamicAnswers }
+				? { dynamic_answers: input.dynamicAnswers as never }
 				: {}),
 			createdAt: new Date(),
 			updatedAt,
@@ -594,7 +596,7 @@ Deno.test("reviewUpdateFormAnswers enforces validation, locks, locks and data er
 		"You cant do this",
 	);
 
-	const noForm = await seedAccident({ formId: null });
+	const noForm = await seedAccident({ formId: null, org: null });
 	await assertRejects(
 		() =>
 			callAct("accident", "reviewUpdateFormAnswers", {
@@ -877,6 +879,76 @@ Deno.test("reviewUpdateFormAnswers keeps file dynamic rows joinable with readabl
 	const fileRow = rows.find((row) => row.question_key === "attachments");
 	assertEquals(fileRow?.answer_ids, [fileId]);
 	assertEquals(fileRow?.answer_names, ["doc.jpg"]);
+});
+
+Deno.test("reviewUpdateFormAnswers materializes manual reference choices and dedupes on repeat", async () => {
+	const tempId = new ObjectId().toString();
+	const manualLabel = `برخورد دستی ${RUN}`;
+	const { formId, org } = await insertDefinition({
+		nodes: [
+			{
+				kind: "field",
+				key: "collision",
+				type: "reference",
+				label: "نوع برخورد",
+				order: 1,
+				options: {
+					kind: "reference",
+					model: "collision_type",
+					manualItems: [{ value: tempId, label: manualLabel }],
+				},
+				binding: { kind: "relation", path: "collision_type" },
+			},
+		],
+	});
+	const seeded = await seedAccident({ formId, org });
+	const first = await callAct(
+		"accident",
+		"reviewUpdateFormAnswers",
+		{
+			_id: seeded.id.toString(),
+			expectedUpdatedAt: seeded.updatedAt.toISOString(),
+			answers: { collision: tempId },
+		},
+		managerId,
+		{
+			_id: 1,
+			updatedAt: 1,
+			form_answers: 1,
+			collision_type: { _id: 1, name: 1 },
+		},
+	);
+	const rows = await collision_type.find({
+		filters: { name: manualLabel },
+		projection: { _id: 1, name: 1 },
+	}).toArray() as Array<{ _id?: ObjectId; name?: string }>;
+	assertEquals(rows.length, 1);
+	const realId = rows[0]._id!.toString();
+	assertEquals(first.form_answers, { collision: realId });
+	const stored = await readAccident(seeded.id, {
+		_id: 1,
+		form_answers: 1,
+		collision_type: { _id: 1, name: 1 },
+	});
+	assertEquals(stored.form_answers, { collision: realId });
+	assertEquals(String(stored.collision_type?._id), realId);
+
+	const second = await callAct(
+		"accident",
+		"reviewUpdateFormAnswers",
+		{
+			_id: seeded.id.toString(),
+			expectedUpdatedAt: (first.updatedAt as Date).toISOString(),
+			answers: { collision: tempId },
+		},
+		managerId,
+		{ _id: 1, form_answers: 1 },
+	);
+	assertEquals(second.form_answers, { collision: realId });
+	assertEquals(
+		await collision_type.countDocument({ filter: { name: manualLabel } }),
+		1,
+	);
 });
 
 Deno.test("cleanup review form answers database", async () => {

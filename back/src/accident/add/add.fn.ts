@@ -9,12 +9,14 @@
  */
 import { type ActFn, ObjectId, TInsertRelations } from "@deps";
 import { accident, coreApp, form_definition } from "../../../mod.ts";
+import type { FormDefinition } from "@forms";
 import type { MyContext } from "@lib";
 import { accident_relations } from "@model";
 import { throwError } from "@lib";
 import { resolveFilingOrgId } from "../reportScope.ts";
 import { resolveUserOrgId } from "../../form_definition/helpers.ts";
 import { resolveReportGeography } from "../../shared/reportGeography.ts";
+import { resolveManualReferences } from "../../shared/manualReferenceAnswers.ts";
 import {
 	findCityZoneForPoint,
 	type PointGeometry,
@@ -77,7 +79,7 @@ export const addFn: ActFn = async (body) => {
 	// --- 0. Sync-status claim and officer attribution --------------------------
 	// A client may *assert* `draft` or `queued` — those are its own queue states —
 	// but never a state only the server can witness. What the server actually
-	// records for an app submission is decided in 1d below, where the arrival is.
+	// records for an app submission is decided in 1c below, where the arrival is.
 	if (user.level === "Patrol") {
 		const requestedStatus = set.sync_status || "queued";
 		if (!["draft", "queued"].includes(requestedStatus)) {
@@ -117,6 +119,63 @@ export const addFn: ActFn = async (body) => {
 		}
 	}
 
+	// --- 0c. Idempotency by client_report_uuid ---
+	// A retried submission must return the existing report before manual
+	// reference choices are materialized into catalog rows.
+	const clientReportUuid = set.client_report_uuid as string | undefined;
+	if (clientReportUuid) {
+		const existing = await accident.findOne({
+			filters: { client_report_uuid: clientReportUuid },
+			projection: get,
+		});
+		if (existing) return existing;
+	}
+
+	// --- 0d. Resolve form + manual reference choices ---
+	type FormRecord = {
+		_id?: ObjectId;
+		name?: string;
+		icon?: string;
+		form_kind?: string;
+		version?: number;
+		definition?: FormDefinition;
+	};
+	let formRecord: FormRecord | null = null;
+	if (set.form_definition_id) {
+		const actorOrgId = user.level === "Patrol"
+			? await resolveUserOrgId(user._id)
+			: null;
+		const found = await form_definition.findOne({
+			filters: {
+				_id: new ObjectId(set.form_definition_id as string),
+				status: "active",
+				...(actorOrgId
+					? { "organization._id": new ObjectId(actorOrgId) }
+					: {}),
+			},
+			projection: {
+				_id: 1,
+				name: 1,
+				icon: 1,
+				form_kind: 1,
+				version: 1,
+				definition: 1,
+			},
+		}) as FormRecord | null;
+		if (!found) return throwError("فرم فعال یافت نشد");
+		if ((found.form_kind ?? "accident") !== "accident") {
+			return throwError("این فرم برای گزارش تصادف نیست");
+		}
+		formRecord = found;
+	}
+	const requestData = formRecord?.definition
+		? (await resolveManualReferences({
+			definition: formRecord.definition,
+			payload: set,
+			user,
+		})).payload
+		: set;
+
 	// --- 1. Separate Relational IDs from the Pure Document Data ---
 	const {
 		officerId,
@@ -152,7 +211,7 @@ export const addFn: ActFn = async (body) => {
 		form_version,
 		form_answers,
 		...restOfDoc
-	} = set;
+	} = requestData;
 
 	// --- Extract image ObjectIds for attachment linking from restOfDoc ---
 	const attachmentIds: string[] = [];
@@ -189,57 +248,16 @@ export const addFn: ActFn = async (body) => {
 
 	// --- 1a. Form provenance snapshot (only when filed through a form) ---
 	let formSnapshot: Record<string, unknown> = {};
-	if (form_definition_id) {
-		const actorOrgId = user.level === "Patrol"
-			? await resolveUserOrgId(user._id)
-			: null;
-		const form = await form_definition.findOne({
-			filters: {
-				_id: new ObjectId(form_definition_id as string),
-				status: "active",
-				...(actorOrgId
-					? { "organization._id": new ObjectId(actorOrgId) }
-					: {}),
-			},
-			projection: {
-				_id: 1,
-				name: 1,
-				icon: 1,
-				form_kind: 1,
-				version: 1,
-			},
-		}) as {
-			_id?: ObjectId;
-			name?: string;
-			icon?: string;
-			form_kind?: string;
-			version?: number;
-		} | null;
-		if (!form) return throwError("فرم فعال یافت نشد");
-		if ((form.form_kind ?? "accident") !== "accident") {
-			return throwError("این فرم برای گزارش تصادف نیست");
-		}
+	if (formRecord) {
 		formSnapshot = {
 			form_definition_id: new ObjectId(form_definition_id as string),
-			form_title: form.name,
-			...(form.icon ? { form_icon: form.icon } : {}),
-			form_version: form_version ?? form.version,
+			form_title: formRecord.name,
+			...(formRecord.icon ? { form_icon: formRecord.icon } : {}),
+			form_version: form_version ?? formRecord.version,
 		};
 	}
 
-	// --- 1b. Idempotency by client_report_uuid ---
-	// If the app already synced this report, return the existing record
-	// instead of inserting a duplicate. Also avoids the dangling reverse
-	// relation Lesan leaves behind on a failed duplicate-key insert.
-	if (client_report_uuid) {
-		const existing = await accident.findOne({
-			filters: { client_report_uuid },
-			projection: get,
-		});
-		if (existing) return existing;
-	}
-
-	// --- 1c. Auto-generate serial + report_id when not provided ---
+	// --- 1b. Auto-generate serial + report_id when not provided ---
 	const doc: Record<string, any> = {
 		...restOfDoc,
 		...(form_answers !== undefined ? { form_answers } : {}),
@@ -265,7 +283,7 @@ export const addFn: ActFn = async (body) => {
 			: "REP";
 		doc.report_id = `${prefix}-${year}-${String(doc.serial).padStart(6, "0")}`;
 	}
-	// --- 1d. The arrival *is* the sync ---------------------------------------
+	// --- 1c. The arrival *is* the sync ---------------------------------------
 	// A report carrying a `client_report_uuid` was filed by the app, and this
 	// request is its arrival: the document cannot exist on the server before it
 	// arrives, so a record that exists has — by definition — synced. Recording it
@@ -288,7 +306,7 @@ export const addFn: ActFn = async (body) => {
 		doc.review_status = "submitted";
 	}
 
-	// --- 1e. Server-owned timestamps and occurrence-instant normalization ------
+	// --- 1d. Server-owned timestamps and occurrence-instant normalization ------
 	// `insertOne` bypasses model defaults, so a row inserted here carries no
 	// `createdAt`/`updatedAt` unless stamped explicitly. `reported_at` is the
 	// filing instant: the app stamps it when the officer submits (and keeps it

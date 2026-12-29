@@ -1,4 +1,5 @@
 import { type ActFn, ObjectId } from "@deps";
+import type { FormDefinition } from "@forms";
 import { coreApp, form_definition, incident_report } from "../../../mod.ts";
 import { resolveUserOrgId } from "../../form_definition/helpers.ts";
 import { resolveFilingOrgId } from "../../accident/reportScope.ts";
@@ -9,6 +10,7 @@ import {
 	type PointGeometry,
 } from "../../shared/cityZoneLookup.ts";
 import { resolveReportGeography } from "../../shared/reportGeography.ts";
+import { resolveManualReferences } from "../../shared/manualReferenceAnswers.ts";
 
 /**
  * Create a report from one of the organization's active forms.
@@ -75,6 +77,7 @@ export const addFn: ActFn = async (body) => {
 			icon: 1,
 			form_kind: 1,
 			version: 1,
+			definition: 1,
 			"organization._id": 1,
 		},
 	});
@@ -85,16 +88,22 @@ export const addFn: ActFn = async (body) => {
 		icon?: string;
 		form_kind?: string;
 		version?: number;
+		definition?: FormDefinition;
 		organization?: { _id?: ObjectId };
 	};
 	if ((definition.form_kind ?? "accident") !== "incident_report") {
 		return throwError("این فرم برای گزارش رخداد نیست");
 	}
 
+	const resolved = await resolveManualReferences({
+		definition: (definition.definition ?? { pages: [] }) as FormDefinition,
+		payload: set as Record<string, unknown>,
+		user,
+	});
+	const resolvedSet = resolved.payload as Record<string, unknown>;
+
 	// --- 3. Split relation ids from the document body --------------------------
-	const { doc: body_, relations } = splitRelationIds(
-		set as Record<string, unknown>,
-	);
+	const { doc: body_, relations } = splitRelationIds(resolvedSet);
 
 	// Form provenance is server-derived, never client-supplied.
 	delete body_.form_definition_id;

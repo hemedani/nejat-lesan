@@ -23,6 +23,7 @@ import { applyReviewRelations } from "./reviewRelationsApply.ts";
 import { ADMIN_MESSAGES } from "./reviewAdminPolicy.ts";
 import { reviewScopeFor } from "../incident_report/oversight/reviewTransition.ts";
 import { isReportArchived } from "../incident_report/oversight/admin/store.ts";
+import { resolveManualReferences } from "./manualReferenceAnswers.ts";
 
 const NOT_FOUND = "گزارش یافت نشد یا دسترسی ندارید";
 const STALE =
@@ -297,7 +298,14 @@ export const applyReviewFormAnswers = async ({
 		return throwError(`${INVALID_ANSWERS}: ${messages}`);
 	}
 
-	const bindingPatch = buildBindings(definition, tree);
+	const resolved = await resolveManualReferences({
+		definition,
+		payload: tree,
+		user,
+	});
+	const boundTree = resolved.payload as AnswerTree;
+
+	const bindingPatch = buildBindings(definition, boundTree);
 	const allowedFieldKeys = new Set(REVIEW_EDITABLE_KEYS[source].field);
 	for (const key of Object.keys(bindingPatch)) {
 		if (!allowedFieldKeys.has(key)) return throwError(NON_EDITABLE_BINDING);
@@ -317,7 +325,7 @@ export const applyReviewFormAnswers = async ({
 	// The form's date + time answers are Tehran wall-clock values; the typed
 	// column stores the instant they name.
 	if (source === "accident") {
-		const treeValues = tree as Record<string, unknown>;
+		const treeValues = boundTree as Record<string, unknown>;
 		const instant = toAccidentInstant(
 			treeValues.date_of_accident,
 			treeValues.time_of_accident,
@@ -346,7 +354,7 @@ export const applyReviewFormAnswers = async ({
 	const sameIds = (stored: unknown, ids: string[]): boolean =>
 		Array.isArray(stored) && stored.length === ids.length &&
 		stored.every((entry, index) => String(entry) === ids[index]);
-	const built = buildDynamicAnswers(definition, tree).map((row) => {
+	const built = buildDynamicAnswers(definition, boundTree).map((row) => {
 		if (!filePatterns.has(patternOfQuestionKey(row.question_key))) return row;
 		const ids = (row.answer_ids ?? row.answer_names ?? []).filter(
 			(entry): entry is string => typeof entry === "string",
@@ -361,7 +369,7 @@ export const applyReviewFormAnswers = async ({
 
 	const updateSet: Record<string, unknown> = {
 		...doc,
-		form_answers: tree,
+		form_answers: boundTree,
 		dynamic_answers: nextDynamic,
 		updatedAt: new Date(),
 	};
