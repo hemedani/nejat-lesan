@@ -19,6 +19,11 @@ export const getForPatrolValidator = () =>
 			/** Which kind of report is being filed. */
 			formKind: optional(form_definition_kind_emums),
 			orgId: optional(objectIdValidation),
+			/**
+			 * Owning road, used to resolve the organization for a global reviewer
+			 * reading a legacy report that carries no `organization` snapshot.
+			 */
+			roadId: optional(objectIdValidation),
 			/** Re-validate a draft against a specific definition version. */
 			definitionId: optional(objectIdValidation),
 		}),

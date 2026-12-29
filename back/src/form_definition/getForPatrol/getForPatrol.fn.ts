@@ -1,6 +1,6 @@
 import { type ActFn, ObjectId } from "@deps";
 import * as models from "../../../mod.ts";
-import { coreApp, form_definition, unit } from "../../../mod.ts";
+import { coreApp, form_definition, organization, unit } from "../../../mod.ts";
 import { type MyContext, throwError } from "@lib";
 import type { FormDefinition } from "@forms";
 import {
@@ -74,7 +74,7 @@ const resolveReferenceOptions = async (
  */
 export const getForPatrolFn: ActFn = async (body) => {
 	const { set } = body.details;
-	const { formKind, orgId, definitionId } = set;
+	const { formKind, orgId, roadId, definitionId } = set;
 	const { user }: MyContext = coreApp.contextFns
 		.getContextModel() as MyContext;
 
@@ -82,8 +82,23 @@ export const getForPatrolFn: ActFn = async (body) => {
 	let targetOrgId: string | null = null;
 
 	if (user.level === "Ghost" || user.level === "Manager") {
-		if (!orgId) return throwError("سازمان مورد نظر مشخص نشده است");
-		targetOrgId = orgId as string;
+		if (orgId) {
+			targetOrgId = orgId as string;
+		} else if (roadId) {
+			// Legacy reports may lack an organization snapshot; the road they
+			// sit on belongs to exactly one organization.
+			const owner = await organization.findOne({
+				filters: { "road._id": new ObjectId(roadId as string) },
+				projection: { _id: 1 },
+			});
+			targetOrgId = (owner as { _id?: ObjectId } | null)?._id?.toString() ??
+				null;
+			if (!targetOrgId) {
+				return throwError("سازمان مورد نظر مشخص نشده است");
+			}
+		} else {
+			return throwError("سازمان مورد نظر مشخص نشده است");
+		}
 	} else {
 		for (const role of user.roles ?? []) {
 			if (role.scopeType === "organization" && role.scopeId) {

@@ -9,7 +9,7 @@ import {
 	validateForm,
 } from "@forms";
 import { getAllowedManagerOrgIds, type MyContext, throwError } from "@lib";
-import { form_definition } from "../../mod.ts";
+import { form_definition, organization } from "../../mod.ts";
 import {
 	isReviewEditorLevel,
 	normalizeReviewSketchPatch,
@@ -35,6 +35,59 @@ const INVALID_ANSWERS = "پاسخ‌های فرم معتبر نیستند";
 const NON_EDITABLE_BINDING = "این فیلد در ویرایش بررسی قابل تغییر نیست";
 
 type ReviewFormAnswersSource = "accident" | "incident_report";
+
+/** Iran has observed no daylight saving since 2022 — a fixed +03:30 offset. */
+const TEHRAN_OFFSET_MS = (3 * 60 + 30) * 60_000;
+const ABSOLUTE_INSTANT_RE = /(?:Z|[+-]\d{2}:?\d{2})$/i;
+
+/**
+ * The accident form stores a Tehran wall-clock `date_of_accident` (`YYYY-MM-DD`)
+ * and `time_of_accident` (`HH:mm`) as separate answers, while the typed column
+ * is an instant. Mirrors `toTehranIsoInstant` in the mobile mapper so a review
+ * save keeps the stored instant aligned with the date/time the officer picked.
+ */
+const toAccidentInstant = (
+	dateValue: unknown,
+	timeValue: unknown,
+): Date | undefined => {
+	if (typeof dateValue !== "string") return undefined;
+	const text = dateValue.trim();
+	if (!text) return undefined;
+	if (ABSOLUTE_INSTANT_RE.test(text)) {
+		const instant = new Date(text);
+		return Number.isNaN(instant.getTime()) ? undefined : instant;
+	}
+	const dateOnly = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(text);
+	const dateTime = dateOnly
+		? null
+		: /^(\d{4})-(\d{1,2})-(\d{1,2})[T ](\d{1,2}):(\d{1,2})(?::(\d{1,2}))?$/
+			.exec(text);
+	const match = dateOnly ?? dateTime;
+	if (!match) return undefined;
+	let hours = dateTime ? Number(dateTime[4]) : 0;
+	let minutes = dateTime ? Number(dateTime[5]) : 0;
+	const seconds = dateTime?.[6] ? Number(dateTime[6]) : 0;
+	if (typeof timeValue === "string") {
+		const timeMatch = /^(\d{1,2}):(\d{1,2})$/.exec(timeValue.trim());
+		if (timeMatch) {
+			hours = Number(timeMatch[1]);
+			minutes = Number(timeMatch[2]);
+		}
+	}
+	const year = Number(match[1]);
+	const month = Number(match[2]);
+	const day = Number(match[3]);
+	if (
+		month < 1 || month > 12 || day < 1 || day > 31 || hours > 23 ||
+		minutes > 59 || seconds > 59
+	) {
+		return undefined;
+	}
+	return new Date(
+		Date.UTC(year, month - 1, day, hours, minutes, seconds) -
+			TEHRAN_OFFSET_MS,
+	);
+};
 
 type NodeLike = {
 	key?: string;
@@ -80,6 +133,17 @@ type ExistingRow = {
 	form_definition_id?: ObjectId;
 	dynamic_answers?: Array<Record<string, unknown>>;
 	organization?: { _id?: ObjectId };
+	road?: { _id?: ObjectId };
+};
+
+type DefinitionRecord = {
+	_id?: ObjectId;
+	name?: string;
+	icon?: string;
+	version?: number;
+	form_kind?: string;
+	definition?: FormDefinition;
+	organization?: { _id?: ObjectId };
 };
 
 export const applyReviewFormAnswers = async ({
@@ -123,6 +187,7 @@ export const applyReviewFormAnswers = async ({
 			form_definition_id: 1,
 			dynamic_answers: 1,
 			"organization._id": 1,
+			"road._id": 1,
 		},
 	})) as ExistingRow | null;
 	if (!existing) return throwError(NOT_FOUND);
@@ -147,25 +212,57 @@ export const applyReviewFormAnswers = async ({
 	if (!reviewFormAnswersEditable(existing.review_status)) {
 		return throwError(REVIEW_FIELD_LOCK_MESSAGE);
 	}
-	if (!existing.form_definition_id) return throwError(NO_FORM);
 
-	const definitionRecord = (await form_definition.findOne({
-		filters: { _id: new ObjectId(existing.form_definition_id) },
-		projection: {
-			_id: 1,
-			version: 1,
-			form_kind: 1,
-			definition: 1,
-			"organization._id": 1,
-		},
-	})) as {
-		_id?: ObjectId;
-		version?: number;
-		form_kind?: string;
-		definition?: FormDefinition;
-		organization?: { _id?: ObjectId };
-	} | null;
-	if (!definitionRecord) return throwError(FORM_NOT_FOUND);
+	// A report filed through the form engine already points at its definition.
+	// A legacy report has none: bind it to the organization's active form for
+	// this kind (its organization snapshot, or the owner of its road when the
+	// snapshot is missing) and stamp that definition onto the report on save.
+	let definitionRecord: DefinitionRecord | null = null;
+	let bindLegacyForm = false;
+	if (existing.form_definition_id) {
+		definitionRecord = (await form_definition.findOne({
+			filters: { _id: new ObjectId(existing.form_definition_id) },
+			projection: {
+				_id: 1,
+				name: 1,
+				icon: 1,
+				version: 1,
+				form_kind: 1,
+				definition: 1,
+				"organization._id": 1,
+			},
+		})) as DefinitionRecord | null;
+		if (!definitionRecord) return throwError(FORM_NOT_FOUND);
+	} else {
+		let orgId = existing.organization?._id?.toString() ?? null;
+		if (!orgId && existing.road?._id) {
+			const owner = await organization.findOne({
+				filters: { "road._id": new ObjectId(existing.road._id) },
+				projection: { _id: 1 },
+			});
+			orgId = (owner as { _id?: ObjectId } | null)?._id?.toString() ?? null;
+		}
+		if (!orgId) return throwError(NO_FORM);
+		definitionRecord = (await form_definition.findOne({
+			filters: {
+				"organization._id": new ObjectId(orgId),
+				status: "active",
+				form_kind: { $in: [source, null] },
+			},
+			projection: {
+				_id: 1,
+				name: 1,
+				icon: 1,
+				version: 1,
+				form_kind: 1,
+				definition: 1,
+				"organization._id": 1,
+			},
+			options: { sort: { _id: -1 } },
+		})) as DefinitionRecord | null;
+		if (!definitionRecord) return throwError(FORM_NOT_FOUND);
+		bindLegacyForm = true;
+	}
 
 	const definition = (definitionRecord.definition ?? {
 		pages: [],
@@ -173,15 +270,17 @@ export const applyReviewFormAnswers = async ({
 	const kind = definitionRecord.form_kind ?? "accident";
 	if (kind !== source) return throwError(FORM_NOT_FOUND);
 
-	const reportOrgId = existing.organization?._id?.toString() ?? null;
-	const definitionOrgId = definitionRecord.organization?._id?.toString() ??
-		null;
-	if (reportOrgId) {
-		if (definitionOrgId !== reportOrgId) return throwError(FORM_NOT_FOUND);
-	} else if (definitionOrgId) {
-		const allowed = await getAllowedManagerOrgIds(user as never);
-		if (allowed !== null && !allowed.includes(definitionOrgId)) {
-			return throwError(FORM_NOT_FOUND);
+	if (!bindLegacyForm) {
+		const reportOrgId = existing.organization?._id?.toString() ?? null;
+		const definitionOrgId = definitionRecord.organization?._id?.toString() ??
+			null;
+		if (reportOrgId) {
+			if (definitionOrgId !== reportOrgId) return throwError(FORM_NOT_FOUND);
+		} else if (definitionOrgId) {
+			const allowed = await getAllowedManagerOrgIds(user as never);
+			if (allowed !== null && !allowed.includes(definitionOrgId)) {
+				return throwError(FORM_NOT_FOUND);
+			}
 		}
 	}
 
@@ -214,6 +313,17 @@ export const applyReviewFormAnswers = async ({
 		return throwError(`${INVALID_ANSWERS}: شناسه گزینه نامعتبر است`);
 	}
 	const { doc, relations } = split;
+
+	// The form's date + time answers are Tehran wall-clock values; the typed
+	// column stores the instant they name.
+	if (source === "accident") {
+		const treeValues = tree as Record<string, unknown>;
+		const instant = toAccidentInstant(
+			treeValues.date_of_accident,
+			treeValues.time_of_accident,
+		);
+		if (instant) doc.date_of_accident = instant;
+	}
 
 	const { owned, files: filePatterns } = fieldPatterns(definition);
 	const existingRows = Array.isArray(existing.dynamic_answers)
@@ -255,6 +365,14 @@ export const applyReviewFormAnswers = async ({
 		dynamic_answers: nextDynamic,
 		updatedAt: new Date(),
 	};
+	if (bindLegacyForm && definitionRecord._id) {
+		updateSet.form_definition_id = definitionRecord._id;
+		if (definitionRecord.name) updateSet.form_title = definitionRecord.name;
+		if (definitionRecord.icon) updateSet.form_icon = definitionRecord.icon;
+		if (typeof definitionRecord.version === "number") {
+			updateSet.form_version = definitionRecord.version;
+		}
+	}
 	const updateUnset: Record<string, unknown> = {};
 	for (const [key, value] of Object.entries(updateSet)) {
 		if (value === null) {

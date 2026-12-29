@@ -9,7 +9,12 @@ import type {
 	FormDefinition,
 	OptionItem,
 } from "@forms";
-import { isNodeVisible, validateForm, visiblePages } from "@forms";
+import {
+	isNodeVisible,
+	resolveOptions,
+	validateForm,
+	visiblePages,
+} from "@forms";
 import { PatrolDateField } from "@/components/patrol/PatrolDateField";
 import { PatrolDateTimeField } from "@/components/patrol/PatrolDateTimeField";
 import { AnswerFileList } from "@/components/report/attachment-viewer";
@@ -55,23 +60,28 @@ type Row = Record<string, AnswerValue>;
 export function referenceOptionsFor(
 	node: ContentNode,
 	referenceOptions?: ReferenceOptionMap,
+	answers?: AnswerTree,
+	scope: AnswerValue[] = [],
 ): OptionItem[] {
 	if (node.kind !== "field") return [];
 	if (node.options?.kind === "literal") return node.options.items ?? [];
-	if (node.options?.kind !== "reference") {
-		return node.type === "boolean"
-			? [{ value: "بله", label: "بله" }, { value: "خیر", label: "خیر" }]
-			: [];
+	if (node.options?.kind === "reference") {
+		const all = referenceOptions?.[node.options.model] ?? [];
+		const allowed = node.options.allowedIds;
+		const narrowed = allowed && allowed.length > 0
+			? all.filter((option) => allowed.includes(option._id))
+			: all;
+		return narrowed.map((option) => ({
+			value: option._id,
+			label: option.name,
+		}));
 	}
-	const all = referenceOptions?.[node.options.model] ?? [];
-	const allowed = node.options.allowedIds;
-	const narrowed = allowed && allowed.length > 0
-		? all.filter((option) => allowed.includes(option._id))
-		: all;
-	return narrowed.map((option) => ({
-		value: option._id,
-		label: option.name,
-	}));
+	if (node.type === "boolean") {
+		return [{ value: "بله", label: "بله" }, { value: "خیر", label: "خیر" }];
+	}
+	// Catalog-backed sources (`catalog_components`) read a sibling field from
+	// the current scope, so they need the live answers to resolve.
+	return resolveOptions(node, answers ?? {}, scope);
 }
 
 export function FormRenderer({
@@ -82,6 +92,7 @@ export function FormRenderer({
 	attachments,
 	disabled,
 	showStatus = true,
+	showErrors = true,
 }: {
 	definition: FormDefinition;
 	answers: AnswerTree;
@@ -90,6 +101,8 @@ export function FormRenderer({
 	attachments?: AttachmentDto[];
 	disabled?: boolean;
 	showStatus?: boolean;
+	/** Hide per-field validation messages (read-only views, unsaved legacy data). */
+	showErrors?: boolean;
 }) {
 	const [pageIndex, setPageIndex] = useState(0);
 	const pages = useMemo(
@@ -119,9 +132,9 @@ export function FormRenderer({
 	}
 
 	const errorsFor = (nodeKey: string) =>
-		result.errors.filter((issue) => issue.nodeKey === nodeKey);
+		showErrors ? result.errors.filter((issue) => issue.nodeKey === nodeKey) : [];
 	const warningsFor = (nodeKey: string) =>
-		result.warnings.filter((issue) => issue.nodeKey === nodeKey);
+		showErrors ? result.warnings.filter((issue) => issue.nodeKey === nodeKey) : [];
 
 	return (
 		<div className="space-y-4" dir="rtl">
@@ -130,7 +143,6 @@ export function FormRenderer({
 					<button
 						key={candidate.key}
 						type="button"
-						disabled={disabled}
 						onClick={() => setPageIndex(index)}
 						className={[
 							"flex-1 rounded-md px-3 py-1.5 text-xs",
@@ -272,7 +284,7 @@ function RenderNode({
 		);
 	}
 
-	const options = referenceOptionsFor(node, referenceOptions);
+	const options = referenceOptionsFor(node, referenceOptions, answers, scope);
 	const value = answers[node.key];
 
 	return (
@@ -468,7 +480,7 @@ function RenderRowNode({
 	}
 
 	const field = node as FieldNode;
-	const options = referenceOptionsFor(field, referenceOptions);
+	const options = referenceOptionsFor(field, referenceOptions, answers, scope);
 	const value = row[field.key];
 
 	return (

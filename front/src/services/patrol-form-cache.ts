@@ -12,6 +12,14 @@ import type { ReportSource } from "@/types/report-detail";
  * They mount together on the report page, so without a shared promise the page
  * would ask the server for the very same form twice on every load.
  *
+ * Two lookups share the same cache:
+ * - a report that carries `form_definition_id` asks for that exact definition;
+ * - a legacy report without one asks for the organization's **active** form,
+ *   which is the definition its form tabs are rebuilt against.
+ *
+ * `roadId` lets a global reviewer (Manager/Ghost) resolve the owning
+ * organization of an older report whose `organization` snapshot is missing.
+ *
  * A failed read is evicted rather than cached: a transient error must not turn
  * every later visit into a permanently definition-less report.
  */
@@ -19,18 +27,22 @@ const cache = new Map<string, Promise<PatrolFormPayload | undefined>>();
 
 export function loadPatrolForm(args: {
   formKind: ReportSource;
-  definitionId: string;
+  definitionId?: string;
   orgId?: string;
+  roadId?: string;
 }): Promise<PatrolFormPayload | undefined> {
-  const key = `${args.formKind}:${args.definitionId}:${args.orgId ?? ""}`;
+  const key = `${args.formKind}:${args.definitionId ?? "active"}:${
+    args.orgId ?? ""
+  }:${args.roadId ?? ""}`;
   const cached = cache.get(key);
   if (cached) return cached;
 
   const promise = getPatrolForm({
     set: {
       formKind: args.formKind,
-      definitionId: args.definitionId,
+      ...(args.definitionId ? { definitionId: args.definitionId } : {}),
       ...(args.orgId ? { orgId: args.orgId } : {}),
+      ...(args.roadId ? { roadId: args.roadId } : {}),
     } as never,
   })
     .then((result) => {

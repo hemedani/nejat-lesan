@@ -5,17 +5,17 @@ import {
   useEffect,
   useImperativeHandle,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
-import type { AnswerTree, FormDefinition } from "@forms";
+import type { AnswerTree } from "@forms";
 import {
   findNode,
   LEGACY_ACCIDENT_OPTION_ALIASES,
   normalizeLiteralAnswers,
   validateForm,
 } from "@forms";
-import { loadPatrolForm } from "@/services/patrol-form-cache";
 import { reviewUpdateFormAnswers } from "@/app/actions/accident/reviewUpdateFormAnswers";
 import { reviewUpdateIncidentReportFormAnswers } from "@/app/actions/incident_report/reviewUpdateFormAnswers";
 import {
@@ -23,6 +23,10 @@ import {
   type ReferenceOptionMap,
 } from "@/components/org/forms/FormRenderer";
 import { Notice, PanelCard } from "@/components/patrol/ui";
+import {
+  useReportForm,
+  type ReportFormState,
+} from "@/services/report-form";
 import { getPatrolErrorMessage, unwrapApiResponse } from "@/utils/api-response";
 import type { ReportDetailDoc, ReportSource } from "@/types/report-detail";
 
@@ -51,56 +55,61 @@ export const FormAnswersEditor = forwardRef<
     organizationId?: string;
     canEdit: boolean;
     onDirtyChange: (dirty: boolean) => void;
+    /** Form state already resolved by the page; the editor resolves its own when omitted. */
+    formState?: ReportFormState;
+    /** Non-editor surfaces (patrol / employee views): hide the edit-lock notice. */
+    readOnly?: boolean;
   }
 >(function FormAnswersEditor(
-  { report, source, organizationId, canEdit, onDirtyChange },
+  {
+    report,
+    source,
+    organizationId,
+    canEdit,
+    onDirtyChange,
+    formState,
+    readOnly = false,
+  },
   ref,
 ) {
-  const formDefinitionId = report.form_definition_id;
-  const [definition, setDefinition] = useState<FormDefinition | undefined>();
-  const [referenceOptions, setReferenceOptions] = useState<
-    ReferenceOptionMap | undefined
-  >();
-  const [loading, setLoading] = useState(false);
-  const [loadError, setLoadError] = useState(false);
+  const own = useReportForm(
+    formState ? null : { report, source, organizationId },
+  );
+  const state = formState ?? own;
+  const form = state.form;
+  const definition = form?.definition;
+  const referenceOptions = form?.referenceOptions as
+    | ReferenceOptionMap
+    | undefined;
+
   const [answers, setAnswers] = useState<AnswerTree>(
-    () => (report.form_answers ?? {}) as AnswerTree,
+    () =>
+      (form?.answers ?? report.form_answers ?? {}) as AnswerTree,
   );
   const [savedJson, setSavedJson] = useState(() =>
-    JSON.stringify(report.form_answers ?? {})
+    JSON.stringify(form?.answers ?? report.form_answers ?? {})
   );
   const [saveFailure, setSaveFailure] = useState<FormAnswersSaveFailure | null>(
     null,
   );
   const [saving, setSaving] = useState(false);
+  const [validationShown, setValidationShown] = useState(false);
+  const syncedRef = useRef<string | null>(null);
 
+  // Seed the editor from the resolved form once: stored `form_answers` for a
+  // form-filed report, or the reconstructed tree for a legacy report. Doing it
+  // in one guarded effect keeps a later parent re-render from discarding edits.
+  const syncKey = form
+    ? `${report._id}:${form.meta._id}:${form.meta.version ?? ""}`
+    : null;
   useEffect(() => {
-    if (!formDefinitionId) return;
-    let cancelled = false;
-    setLoading(true);
-    setLoadError(false);
-    const orgId = organizationId ?? report.organization?._id;
-    void loadPatrolForm({
-      formKind: source,
-      definitionId: formDefinitionId,
-      orgId,
-    })
-      .then((payload) => {
-        if (cancelled) return;
-        if (!payload?.form) {
-          setLoadError(true);
-          return;
-        }
-        setDefinition(payload.form.definition as FormDefinition);
-        setReferenceOptions(payload.options);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [formDefinitionId, organizationId, report.organization?._id, source]);
+    if (!form || !syncKey || syncedRef.current === syncKey) return;
+    syncedRef.current = syncKey;
+    setAnswers(form.answers);
+    setSavedJson(JSON.stringify(form.answers));
+    setSaveFailure(null);
+    setValidationShown(false);
+  }, [form, syncKey]);
 
   const dirty = useMemo(
     () => JSON.stringify(answers) !== savedJson,
@@ -153,6 +162,7 @@ export const FormAnswersEditor = forwardRef<
           return { ok: false, failure };
         }
         if (!dirty) return { ok: true, updatedAt: expectedUpdatedAt };
+        setValidationShown(true);
         if (validation.errors.length > 0) {
           const details = validation.errors.map((issue) => {
             const node = findNode(definition, issue.nodeKey);
@@ -205,25 +215,34 @@ export const FormAnswersEditor = forwardRef<
     ],
   );
 
-  if (!formDefinitionId) {
+  if (!form || !definition) {
     return (
       <PanelCard>
         <h2 className="mb-3 text-sm font-semibold text-fg">پاسخ‌های فرم</h2>
-        <p className="text-xs text-fg-faint">
-          این گزارش از طریق فرم ثبت نشده است.
-        </p>
+        {state.loading ? (
+          <p className="text-xs text-fg-faint">در حال دریافت تعریف فرم…</p>
+        ) : (
+          <p className="text-xs text-fg-faint">
+            {report.form_definition_id
+              ? "تعریف فرم این گزارش در دسترس نیست."
+              : "این گزارش از طریق فرم ثبت نشده است."}
+          </p>
+        )}
       </PanelCard>
     );
   }
+
+  const title = report.form_title || form.meta.name || "پاسخ‌های فرم";
+  const version = report.form_version ?? form.meta.version;
 
   return (
     <PanelCard>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-semibold text-fg">
-          {report.form_title || "پاسخ‌های فرم"}
-          {report.form_version ? (
+          {title}
+          {version ? (
             <span className="mr-2 text-[10px] font-normal text-fg-faint">
-              نسخه {report.form_version}
+              نسخه {version}
             </span>
           ) : null}
         </h2>
@@ -232,7 +251,7 @@ export const FormAnswersEditor = forwardRef<
         )}
       </div>
 
-      {!canEdit && (
+      {!canEdit && !readOnly && (
         <div className="mb-3">
           <Notice tone="amber">{FIELD_LOCK_MESSAGE}</Notice>
         </div>
@@ -252,30 +271,19 @@ export const FormAnswersEditor = forwardRef<
         </div>
       )}
 
-      {loading ? (
-        <p className="text-xs text-fg-faint">در حال دریافت تعریف فرم…</p>
-      ) : loadError ? (
-        <p className="text-xs text-fg-faint">
-          تعریف فرم این گزارش در دسترس نیست.
-        </p>
-      ) : !definition ? (
-        <p className="text-xs text-fg-faint">
-          تعریف فرم این گزارش یافت نشد.
-        </p>
-      ) : (
-        <FormRenderer
-          definition={definition}
-          answers={answers}
-          onChange={(next) => {
-            setAnswers(next);
-            setSaveFailure(null);
-          }}
-          referenceOptions={referenceOptions}
-          attachments={report.attachments}
-          disabled={!canEdit || saving}
-          showStatus={false}
-        />
-      )}
+      <FormRenderer
+        definition={definition}
+        answers={answers}
+        onChange={(next) => {
+          setAnswers(next);
+          setSaveFailure(null);
+        }}
+        referenceOptions={referenceOptions}
+        attachments={report.attachments}
+        disabled={!canEdit || saving}
+        showStatus={false}
+        showErrors={canEdit && !readOnly && (!form.derived || validationShown)}
+      />
     </PanelCard>
   );
 });

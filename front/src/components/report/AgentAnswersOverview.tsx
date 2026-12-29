@@ -1,9 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { AnswerTree, FormDefinition } from "@forms";
+import type { AnswerTree } from "@forms";
 import type { ReportDetailDoc, ReportSource } from "@/types/report-detail";
-import { loadPatrolForm } from "@/services/patrol-form-cache";
+import {
+  useReportForm,
+  type ReportFormState,
+} from "@/services/report-form";
 import { attachmentIndex } from "@/services/answer-files";
 import {
   buildDynamicOverview,
@@ -81,19 +84,24 @@ export function AgentAnswersOverview({
   report,
   source,
   organizationId,
+  formState,
 }: {
   report: ReportDetailDoc;
   source: ReportSource;
   organizationId?: string;
+  /** Form state already resolved by the page; resolved here when omitted. */
+  formState?: ReportFormState;
 }) {
-  const formDefinitionId = report.form_definition_id;
-  const orgId = organizationId ?? report.organization?._id;
+  const own = useReportForm(
+    formState ? null : { report, source, organizationId },
+  );
+  const state = formState ?? own;
+  const definition = state.form?.definition;
+  const referenceOptions = state.form?.referenceOptions as
+    | ReferenceOptionMap
+    | undefined;
+  const answers = state.form?.answers as AnswerTree | undefined;
 
-  const [definition, setDefinition] = useState<FormDefinition | undefined>();
-  const [referenceOptions, setReferenceOptions] = useState<
-    ReferenceOptionMap | undefined
-  >();
-  const [loading, setLoading] = useState(false);
   const [query, setQuery] = useState("");
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
   const [copied, setCopied] = useState(false);
@@ -101,36 +109,11 @@ export function AgentAnswersOverview({
   const sectionRefs = useRef<Record<string, HTMLElement | null>>({});
 
   useEffect(() => {
-    if (!formDefinitionId) return;
-    let cancelled = false;
-    setLoading(true);
-    void loadPatrolForm({
-      formKind: source,
-      definitionId: formDefinitionId,
-      orgId,
-    })
-      .then((payload) => {
-        if (cancelled) return;
-        if (payload?.form) {
-          setDefinition(payload.form.definition as FormDefinition);
-          setReferenceOptions(payload.options as ReferenceOptionMap);
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [formDefinitionId, orgId, source]);
-
-  useEffect(() => {
     return () => {
       if (copyTimer.current) clearTimeout(copyTimer.current);
     };
   }, []);
 
-  const answers = report.form_answers as AnswerTree | undefined;
   const hasFormAnswers = Boolean(answers && Object.keys(answers).length > 0);
   const files = useMemo(
     () => attachmentIndex(report.attachments),
@@ -147,8 +130,9 @@ export function AgentAnswersOverview({
     if (report.dynamic_answers && report.dynamic_answers.length > 0) {
       return buildDynamicOverview(report.dynamic_answers, files);
     }
-    if (answers && hasFormAnswers) {
-      return buildRawOverview(answers, files);
+    const raw = report.form_answers as AnswerTree | undefined;
+    if (raw && Object.keys(raw).length > 0) {
+      return buildRawOverview(raw, files);
     }
     return undefined;
   }, [
@@ -158,6 +142,7 @@ export function AgentAnswersOverview({
     hasFormAnswers,
     referenceOptions,
     report.dynamic_answers,
+    report.form_answers,
   ]);
 
   const filtered = useMemo(
@@ -230,7 +215,7 @@ export function AgentAnswersOverview({
     }
   };
 
-  if (loading && formDefinitionId && !definition) {
+  if (state.loading && !definition) {
     return (
       <section className="rounded-2xl border border-line bg-surface/75 p-4 shadow-xl">
         <div className="flex items-center gap-3">

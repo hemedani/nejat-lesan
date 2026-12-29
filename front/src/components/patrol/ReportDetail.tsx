@@ -15,7 +15,8 @@ import { AgentAnswersOverview } from "@/components/report/AgentAnswersOverview";
 import { AttachmentGallery } from "@/components/report/AttachmentGallery";
 import { ReviewTimeline } from "@/components/report/ReviewTimeline";
 import { Field } from "@/components/report/kit";
-import { Notice } from "@/components/patrol/ui";
+import { Notice, PanelCard } from "@/components/patrol/ui";
+import { useReportForm } from "@/services/report-form";
 import { BasicFieldsEditor } from "@/components/patrol/editor/BasicFieldsEditor";
 import { OfficeEditor } from "@/components/patrol/editor/OfficeEditor";
 import { FormAnswersEditor } from "@/components/patrol/editor/FormAnswersEditor";
@@ -89,11 +90,21 @@ export function ReportDetail({
 }) {
   const isAccident = source === "accident";
   const interCity = report.organization?.organization_type === "inter_city";
-  // A report filed through an org form carries its whole body in
-  // `form_answers`; the form's own steps (rendered as tabs) are the single
-  // place to read and edit it, so the typed-field/vehicle/people/damage boxes
-  // are only kept for legacy reports that have no form definition.
-  const hasForm = Boolean(report.form_definition_id);
+  // The saved report is the baseline for reads; `report` is the live draft
+  // while an edit is open. The form definition and the reconstructed legacy
+  // answers are derived from the baseline so edits never refetch the form.
+  const baseline = editor?.baseline ?? report;
+  const formState = useReportForm({
+    report: baseline,
+    source,
+    organizationId,
+  });
+  // A report filed through the form engine carries its own definition id; a
+  // legacy accident resolves the organization's active form and rebuilds its
+  // answer tree, so both render the same tabbed form page.
+  const hasForm = Boolean(report.form_definition_id) || Boolean(formState.form);
+  const formPending = isAccident && !report.form_definition_id &&
+    formState.loading;
   const notice = caseNotice(report);
 
   return (
@@ -166,7 +177,13 @@ export function ReportDetail({
             source={source}
           />
           {isAccident ? (
-            editor ? (
+            formPending ? (
+              <PanelCard>
+                <p className="text-xs text-fg-faint">
+                  در حال دریافت فرم گزارش…
+                </p>
+              </PanelCard>
+            ) : editor ? (
               hasForm ? (
                 <>
                   <FormAnswersEditor
@@ -176,6 +193,7 @@ export function ReportDetail({
                     organizationId={organizationId}
                     canEdit={editor.canEditFields}
                     onDirtyChange={editor.onAnswersDirtyChange}
+                    formState={formState}
                   />
                   <OfficeEditor
                     source={source}
@@ -233,21 +251,35 @@ export function ReportDetail({
                   />
                 </>
               )
+            ) : hasForm ? (
+              <>
+                <FormAnswersEditor
+                  report={baseline}
+                  source={source}
+                  organizationId={organizationId}
+                  canEdit={false}
+                  onDirtyChange={noDirtyChange}
+                  formState={formState}
+                  readOnly
+                />
+                <OfficeEditor
+                  source={source}
+                  draft={report}
+                  canEdit={false}
+                  onChange={() => {}}
+                />
+              </>
             ) : (
               <>
                 <AccidentContext report={report} />
-                {!hasForm && (
-                  <>
-                    <VehicleSection vehicles={report.vehicle_dtos} />
-                    <PeopleSection
-                      people={report.people_dtos}
-                      pedestrians={report.pedestrian_dtos}
-                    />
-                    <FacilityDamageSection
-                      damages={report.facility_damage_dtos}
-                    />
-                  </>
-                )}
+                <VehicleSection vehicles={report.vehicle_dtos} />
+                <PeopleSection
+                  people={report.people_dtos}
+                  pedestrians={report.pedestrian_dtos}
+                />
+                <FacilityDamageSection
+                  damages={report.facility_damage_dtos}
+                />
                 <OfficeEditor
                   source={source}
                   draft={report}
@@ -314,9 +346,10 @@ export function ReportDetail({
           )}
 
           <AgentAnswersOverview
-            report={editor?.baseline ?? report}
+            report={baseline}
             source={source}
             organizationId={organizationId}
+            formState={formState}
           />
 
           <ReviewTimeline history={report.review_history} />
@@ -446,6 +479,8 @@ function ReportContext({
     </section>
   );
 }
+
+const noDirtyChange = () => {};
 
 const officerName = (report: ReportDetailDoc): string | undefined =>
   [report.officer?.first_name, report.officer?.last_name]
