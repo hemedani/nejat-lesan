@@ -111,6 +111,11 @@ export const PANEL_DEFINITIONS: PanelDef[] = [
     description: "صف بررسی گزارش‌های مأموران گشت",
     icon: "reports",
     levels: ["Ghost", "Manager"],
+    // An OrgHead supervises the patrol reports of their own organization: the
+    // backend scopes them through `getOrgReportBase` (their org's road/org
+    // snapshot), so the panel is safe to expose — they see their org's queue,
+    // archive, map and insurance letters, not every organization's.
+    extraLevels: ["OrgHead"],
     requiredModule: "incident_patrol",
     order: 60,
   },

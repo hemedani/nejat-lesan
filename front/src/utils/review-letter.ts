@@ -1,8 +1,15 @@
+import {
+  equipmentComponentById,
+  equipmentTypeById,
+  equipmentUnitById,
+} from "@forms";
 import type {
+  DynamicAnswerRow,
   FacilityDamageDto,
   ReportDetailDoc,
   ReportSource,
 } from "@/types/report-detail";
+import { optionLabelFor } from "@/services/process-labels";
 import { formatJalaliInput, parseJalaliInput } from "@/utils/review-queue";
 
 /**
@@ -606,31 +613,247 @@ const letterDamageDescription = (card: FacilityDamageDto): string => {
 const formDamageText = (value: unknown): string =>
   typeof value === "string" ? value.trim() : "";
 
+const OBJECT_ID_RE = /^[0-9a-f]{24}$/i;
+
+/**
+ * Persian label for a damage row's equipment type.
+ *
+ * Three shapes reach this helper: a catalog slug (`guardrail`) from the
+ * built-in form, a reference name resolved from `equipment_damage` («تجهیزات
+ * عوارضی») for legacy rows, or a raw reference id when the lookup failed. An
+ * unresolved id is never printed — a letter must not carry an ObjectId.
+ */
+const equipmentTypeLabel = (value: string, resolvedName?: string): string => {
+  const raw = value.trim();
+  const resolved = resolvedName?.trim() ?? "";
+  if (resolved) return resolved;
+  if (!raw || OBJECT_ID_RE.test(raw)) return "";
+  const literal = optionLabelFor("equipmentType", raw);
+  if (literal) return literal;
+  const type = equipmentTypeById(raw);
+  if (type) return type.label;
+  return raw;
+};
+
+/** Persian label for one damaged component row. */
+const componentLabel = (
+  component: unknown,
+  customLabel: unknown,
+): string => {
+  const custom = formDamageText(customLabel);
+  if (custom) return custom;
+  const raw = formDamageText(component);
+  if (!raw || OBJECT_ID_RE.test(raw)) return "";
+  const found = equipmentComponentById(raw);
+  if (found) {
+    if (!found.component.requires_custom_label) return found.component.label;
+    // A custom component stores its own title in `customLabel`; without it the
+    // catalog id (`other.other`) would only be noise.
+    return raw === found.component.component_id ? "" : raw;
+  }
+  return raw;
+};
+
+/** Unit for a damaged component: the officer's custom unit or the catalog unit. */
+const componentUnit = (component: unknown, customUnit: unknown): string => {
+  const custom = formDamageText(customUnit);
+  if (custom) return custom;
+  const found = equipmentComponentById(formDamageText(component));
+  const unitId = found?.component.unit_id;
+  if (!unitId) return "";
+  return equipmentUnitById(unitId)?.label ?? "";
+};
+
+/** Positive quantity in canonical form, or empty when it cannot be read. */
+const damageQuantity = (value: unknown): string => {
+  const raw = typeof value === "number" ? String(value) : formDamageText(value);
+  if (!raw) return "";
+  const normalized = normalizeLetterQuantity(raw);
+  return validLetterQuantity(normalized)
+    ? canonicalLetterQuantity(normalized)
+    : "";
+};
+
+const damageItemDescription = (
+  equipment: string,
+  component: string,
+  fallback: string,
+): string => {
+  const parts = [equipment, component].filter(Boolean);
+  const unique = parts.filter((part, index) => parts.indexOf(part) === index);
+  if (unique.length) return unique.join(" — ");
+  return fallback.trim();
+};
+
 /**
  * Damage rows recorded by dynamic forms before the typed `facility_damage_dtos`
- * projection existed. Each repeatable row is keyed by `damage_type`; older form
- * versions also wrote the component into `damage_description` or
- * `damage_vehicleId`. Unit and quantity stay empty so the reviewer fills them.
+ * projection existed.
+ *
+ * Two shapes live in `form_answers.damages`:
+ *
+ * - the built-in accident form's rows (`equipmentType`, `components[]` with
+ *   `component`/`quantity`/`action`/`customLabel`/`customUnit`, `description`),
+ *   where each component is one line of the letter with its own quantity;
+ * - older rows keyed by `damage_type` (sometimes with the component in
+ *   `damage_description` or `damage_vehicleId`), where unit and quantity stay
+ *   empty so the reviewer fills them.
  */
 const letterFormDamageItems = (report: ReportDetailDoc): LetterSourceItem[] => {
   const answers = report.form_answers;
   if (!answers || typeof answers !== "object") return [];
   const damages = (answers as Record<string, unknown>).damages;
   if (!Array.isArray(damages)) return [];
-  return damages.flatMap((entry, index) => {
-    if (!entry || typeof entry !== "object") return [];
+  const items: LetterSourceItem[] = [];
+  damages.forEach((entry, index) => {
+    if (!entry || typeof entry !== "object") return;
     const row = entry as Record<string, unknown>;
-    const description = formDamageText(row.damage_type) ||
-      formDamageText(row.damage_description) ||
-      formDamageText(row.damage_vehicleId);
-    if (!description) return [];
-    return [{
-      sourceId: `form-damage-${index}`,
-      description,
-      unit: "",
-      quantity: "",
-    }];
+    const equipmentValue = formDamageText(row.equipmentType);
+    const description = formDamageText(row.description);
+    const components = Array.isArray(row.components) ? row.components : [];
+
+    if (!equipmentValue && !description && components.length === 0) {
+      const legacy = formDamageText(row.damage_type) ||
+        formDamageText(row.damage_description) ||
+        formDamageText(row.damage_vehicleId);
+      if (!legacy) return;
+      items.push({
+        sourceId: `form-damage-${index}`,
+        description: legacy,
+        unit: "",
+        quantity: "",
+      });
+      return;
+    }
+
+    const equipment = equipmentTypeLabel(equipmentValue);
+    if (components.length === 0) {
+      const text = damageItemDescription(equipment, "", description);
+      if (!text) return;
+      items.push({
+        sourceId: `form-damage-${index}`,
+        description: text,
+        unit: "",
+        quantity: "",
+      });
+      return;
+    }
+    components.forEach((raw, componentIndex) => {
+      if (!raw || typeof raw !== "object") return;
+      const component = raw as Record<string, unknown>;
+      const label = componentLabel(
+        component.component,
+        component.customLabel,
+      );
+      const text = damageItemDescription(equipment, label, description);
+      if (!text) return;
+      items.push({
+        sourceId: `form-damage-${index}-${componentIndex}`,
+        description: text,
+        unit: componentUnit(component.component, component.customUnit),
+        quantity: damageQuantity(component.quantity),
+      });
+    });
   });
+  return items;
+};
+
+/** Text of a legacy dynamic row: the resolved name first, then the literal value. */
+const dynamicRowValue = (row: DynamicAnswerRow): string =>
+  row.answer_name?.trim() || row.value?.trim() || "";
+
+type DynamicDamageDraft = {
+  equipment?: string;
+  description?: string;
+  components: Map<number, Record<string, string>>;
+};
+
+/**
+ * Damage rows recorded in legacy `dynamic_answers`.
+ *
+ * A report filed before `form_answers` existed keeps its damage answers as flat
+ * rows: `hasDamage`, `damages[i].equipmentType`, `damages[i].components[j].
+ * component|quantity|action|customLabel|customUnit` and `damages[i].description`.
+ * The equipment type may be a catalog slug or a reference id whose name the
+ * report detail fetch resolved into `answer_name`.
+ */
+const letterDynamicDamageItems = (
+  report: ReportDetailDoc,
+): LetterSourceItem[] => {
+  const rows = report.dynamic_answers;
+  if (!Array.isArray(rows) || rows.length === 0) return [];
+  const damages = new Map<number, DynamicDamageDraft>();
+  const draftAt = (index: number): DynamicDamageDraft => {
+    const existing = damages.get(index);
+    if (existing) return existing;
+    const created: DynamicDamageDraft = { components: new Map() };
+    damages.set(index, created);
+    return created;
+  };
+
+  for (const row of rows) {
+    const key = row.question_key ?? "";
+    const componentMatch =
+      /^damages\[(\d+)\]\.components\[(\d+)\]\.([A-Za-z0-9_]+)$/.exec(key);
+    if (componentMatch) {
+      const damage = draftAt(Number(componentMatch[1]));
+      const componentIndex = Number(componentMatch[2]);
+      const component = damage.components.get(componentIndex) ?? {};
+      component[componentMatch[3]] = dynamicRowValue(row);
+      damage.components.set(componentIndex, component);
+      continue;
+    }
+    const fieldMatch = /^damages\[(\d+)\]\.([A-Za-z0-9_]+)$/.exec(key);
+    if (!fieldMatch) continue;
+    const damage = draftAt(Number(fieldMatch[1]));
+    if (fieldMatch[2] === "equipmentType") {
+      damage.equipment = dynamicRowValue(row);
+    } else if (fieldMatch[2] === "description") {
+      damage.description = dynamicRowValue(row);
+    }
+  }
+
+  const items: LetterSourceItem[] = [];
+  const ordered = [...damages.entries()].sort((a, b) => a[0] - b[0]);
+  for (const [index, damage] of ordered) {
+    const equipment = equipmentTypeLabel(damage.equipment ?? "");
+    const components = [...damage.components.entries()].sort((a, b) =>
+      a[0] - b[0]
+    );
+    if (components.length === 0) {
+      const text = damageItemDescription(
+        equipment,
+        "",
+        damage.description ?? "",
+      );
+      if (!text) continue;
+      items.push({
+        sourceId: `dynamic-damage-${index}`,
+        description: text,
+        unit: "",
+        quantity: "",
+      });
+      continue;
+    }
+    for (const [componentIndex, component] of components) {
+      const label = componentLabel(
+        component.component,
+        component.customLabel,
+      );
+      const text = damageItemDescription(
+        equipment,
+        label,
+        damage.description ?? "",
+      );
+      if (!text) continue;
+      items.push({
+        sourceId: `dynamic-damage-${index}-${componentIndex}`,
+        description: text,
+        unit: componentUnit(component.component, component.customUnit),
+        quantity: damageQuantity(component.quantity),
+      });
+    }
+  }
+  return items;
 };
 
 /**
@@ -640,9 +863,10 @@ const letterFormDamageItems = (report: ReportDetailDoc): LetterSourceItem[] => {
  * that array: an empty/invalid array must not silently fall back to legacy
  * equipment refs (spec chapter 17). When the typed array is absent, form-answer
  * `damages` rows are the next source because the dynamic incident form stores
- * damage there. Legacy accidents and incident reports fall back to
- * `equipment_damages` refs, which carry names but no unit/quantity — the editor
- * warns and lets the reviewer complete them.
+ * damage there, then legacy `dynamic_answers` damage rows for reports filed
+ * before `form_answers` existed. Legacy accidents and incident reports fall back
+ * to `equipment_damages` refs, which carry names but no unit/quantity — the
+ * editor warns and lets the reviewer complete them.
  */
 export const letterItems = (
   report: ReportDetailDoc,
@@ -668,6 +892,8 @@ export const letterItems = (
   }
   const formItems = letterFormDamageItems(report);
   if (formItems.length) return formItems;
+  const dynamicItems = letterDynamicDamageItems(report);
+  if (dynamicItems.length) return dynamicItems;
   const refs = Array.isArray(report.equipment_damages)
     ? report.equipment_damages
     : [];
@@ -683,16 +909,76 @@ export const letterItems = (
   });
 };
 
+const YES_VALUES = new Set(["yes", "بله", "true", "1"]);
+
+/**
+ * Did the officer answer «آیا به تجهیزات راه آسیب وارد شده است؟» with yes?
+ *
+ * Checked in both storage shapes: the form's `hasDamage` answer and the legacy
+ * `dynamic_answers` row (or any `damages[i]…` row, which is only recorded when
+ * damage was reported). The letter button follows this answer wherever it is
+ * present, even when the damage rows are too thin to prefill a table line.
+ */
+const letterReportsDamage = (report: ReportDetailDoc): boolean => {
+  const answers = report.form_answers;
+  if (answers && typeof answers === "object") {
+    const flag = (answers as Record<string, unknown>).hasDamage;
+    if (flag === true) return true;
+    if (typeof flag === "string" && YES_VALUES.has(flag.trim().toLowerCase())) {
+      return true;
+    }
+    const damages = (answers as Record<string, unknown>).damages;
+    if (Array.isArray(damages) && damages.length > 0) return true;
+  }
+  const rows = report.dynamic_answers ?? [];
+  for (const row of rows) {
+    const key = row.question_key ?? "";
+    if (key === "hasDamage") {
+      const value = (row.answer_name ?? row.value ?? "").trim().toLowerCase();
+      if (YES_VALUES.has(value)) return true;
+    }
+    if (/^damages\[\d+\]/.test(key)) return true;
+  }
+  return false;
+};
+
 const letterHasLegacyDamage = (
   report: ReportDetailDoc,
   source: ReportSource,
 ): boolean => {
   if ((report.equipment_damages?.length ?? 0) > 0) return true;
+  if (letterReportsDamage(report)) return true;
   if (source === "accident") {
     return DAMAGE_INCIDENT_TYPES.has(report.incident_type ?? "") ||
       report.incident_payload?.needs_repair === true;
   }
   return report.needs_repair === true;
+};
+
+/** Equipment-type names recorded on the report, from form or dynamic damage rows. */
+const letterDamageEquipmentNames = (report: ReportDetailDoc): string[] => {
+  const names: string[] = [];
+  const answers = report.form_answers;
+  if (answers && typeof answers === "object") {
+    const damages = (answers as Record<string, unknown>).damages;
+    if (Array.isArray(damages)) {
+      for (const entry of damages) {
+        if (!entry || typeof entry !== "object") continue;
+        const label = equipmentTypeLabel(
+          formDamageText((entry as Record<string, unknown>).equipmentType),
+        );
+        if (label) names.push(label);
+      }
+    }
+  }
+  for (const row of report.dynamic_answers ?? []) {
+    if (!/^damages\[\d+\]\.equipmentType$/.test(row.question_key ?? "")) {
+      continue;
+    }
+    const label = equipmentTypeLabel(dynamicRowValue(row));
+    if (label) names.push(label);
+  }
+  return distinct(names);
 };
 
 /** Can this saved report open the insurance letter editor? */
@@ -745,9 +1031,13 @@ export const letterSourceInfo = (
   const formDamageNames = distinct(
     letterFormDamageItems(report).map((item) => item.description),
   );
-  const causeNames = distinct(
-    (report.equipment_damages ?? []).map((ref) => ref?.name ?? ""),
+  const dynamicDamageNames = distinct(
+    letterDynamicDamageItems(report).map((item) => item.description),
   );
+  const causeNames = distinct([
+    ...(report.equipment_damages ?? []).map((ref) => ref?.name ?? ""),
+    ...letterDamageEquipmentNames(report),
+  ]);
   return {
     reportNumber: letterReportNumber(report),
     type: letterSourceType(report, source),
@@ -759,6 +1049,8 @@ export const letterSourceInfo = (
       ? equipmentNames.join("، ")
       : formDamageNames.length
       ? formDamageNames.join("، ")
+      : dynamicDamageNames.length
+      ? dynamicDamageNames.join("، ")
       : causeNames.join("، "),
     event: description ? `${description}${stamp ? ` (${stamp})` : ""}` : "",
     evidence: [sketch, ...files].filter(Boolean).join("؛ "),

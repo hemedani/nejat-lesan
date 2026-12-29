@@ -17,6 +17,105 @@ import type { ReportDetailDoc, ReportSource } from "@/types/report-detail";
  */
 type AccidentGet = ReqType["main"]["accident"]["get"]["get"];
 type IncidentReportGet = ReqType["main"]["incident_report"]["get"]["get"];
+type ReferenceOptionsAct = ReqType["main"]["form_definition"]["getReferenceOptions"];
+
+const OBJECT_ID_RE = /^[0-9a-f]{24}$/i;
+
+/**
+ * Legacy reports store a reference answer as `{ model_name, answer_id }` with no
+ * `answer_name` (`vehicles[0].vehicleType` → a `vehicle_type` id,
+ * `damages[0].equipmentType` → an `equipment_damage` id), so any reader that
+ * only has the id renders an ObjectId instead of «اتوبوس» / «تجهیزات عوارضی».
+ *
+ * Resolve those ids here — once, server-side, through the allow-listed
+ * `form_definition.getReferenceOptions` act the form builder already uses — and
+ * attach `answer_name` / `answer_names` to the rows. Every consumer (the agent
+ * answers overview, the insurance-letter extractor, the legacy answer list)
+ * then reads a name without knowing about the lookup. A failed lookup leaves the
+ * row untouched rather than failing the whole report page.
+ */
+async function resolveDynamicAnswerNames(
+  doc: ReportDetailDoc,
+  token?: string,
+): Promise<void> {
+  const rows = doc.dynamic_answers;
+  if (!Array.isArray(rows) || rows.length === 0) return;
+
+  const wanted = new Map<string, Set<string>>();
+  const addId = (model: string, id: string | undefined): void => {
+    if (!id || !OBJECT_ID_RE.test(id)) return;
+    const set = wanted.get(model) ?? new Set<string>();
+    set.add(id);
+    wanted.set(model, set);
+  };
+  for (const row of rows) {
+    const model = row.model_name?.trim();
+    if (!model || model === "dynamic") continue;
+    if (row.answer_ids?.length) {
+      if (row.answer_names?.length) continue;
+      row.answer_ids.forEach((id) => addId(model, id));
+    } else if (row.answer_id && !row.answer_name) {
+      addId(model, row.answer_id);
+    }
+  }
+  if (wanted.size === 0) return;
+
+  const lookups = new Map<string, Map<string, string>>();
+  await Promise.all(
+    [...wanted.entries()].map(async ([model, ids]) => {
+      const idList = [...ids];
+      const set: ReferenceOptionsAct["set"] = {
+        model,
+        ids: idList,
+        limit: String(Math.max(idList.length, 1)),
+      };
+      try {
+        const response = await AppApi().send(
+          {
+            service: "main",
+            model: "form_definition",
+            act: "getReferenceOptions",
+            details: { set, get: { model: 1, items: 1 } },
+          },
+          { token },
+        );
+        const envelope = response as {
+          success?: boolean;
+          body?: { items?: Array<{ _id?: string; name?: string }> };
+        };
+        if (!envelope?.success) return;
+        const lookup = new Map<string, string>();
+        for (const item of envelope.body?.items ?? []) {
+          if (item?._id && item.name) lookup.set(item._id, item.name);
+        }
+        lookups.set(model, lookup);
+      } catch {
+        // Leave the raw id in place; a name lookup must not break the page.
+      }
+    }),
+  );
+  if (lookups.size === 0) return;
+
+  doc.dynamic_answers = rows.map((row) => {
+    const model = row.model_name?.trim();
+    const lookup = model ? lookups.get(model) : undefined;
+    if (!lookup) return row;
+    if (row.answer_ids?.length && !row.answer_names?.length) {
+      const names = row.answer_ids.map((id) => lookup.get(id) ?? "");
+      if (names.some(Boolean)) {
+        return {
+          ...row,
+          answer_names: row.answer_ids.map((id, index) => names[index] || id),
+        };
+      }
+    }
+    if (row.answer_id && !row.answer_name) {
+      const name = lookup.get(row.answer_id);
+      if (name) return { ...row, answer_name: name };
+    }
+    return row;
+  });
+}
 
 /**
  * One report, from whichever collection it came from.
@@ -281,5 +380,6 @@ export async function fetchReportDetail(
   if (!doc?._id) {
     throw new Error("گزارش یافت نشد یا دسترسی ندارید.");
   }
+  await resolveDynamicAnswerNames(doc, token?.value);
   return doc;
 }
