@@ -188,6 +188,42 @@ Deno.test("form_content_node_struct — accepts a reference option source", () =
 	);
 });
 
+Deno.test("form_content_node_struct — accepts manual items on a reference option source", () => {
+	valid(
+		node({
+			type: "reference",
+			options: {
+				kind: "reference",
+				model: "collision_type",
+				manualItems: [{
+					value: "64b000000000000000000010",
+					label: "دستی",
+				}],
+			},
+			binding: { kind: "relation", path: "collision_type" },
+		}),
+		form_content_node_struct,
+	);
+});
+
+Deno.test("form_content_node_struct — rejects a manual item missing its label", () => {
+	assert(
+		rejects(
+			node({
+				type: "reference",
+				options: {
+					kind: "reference",
+					model: "collision_type",
+					manualItems: [{
+						value: "64b000000000000000000010",
+					}],
+				},
+			}),
+			form_content_node_struct,
+		),
+	);
+});
+
 Deno.test("form_content_node_struct — accepts each binding kind", () => {
 	for (
 		const binding of [

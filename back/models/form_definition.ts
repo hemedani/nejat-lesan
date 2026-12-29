@@ -72,6 +72,9 @@ export const form_option_source_struct = object({
 	items: optional(array(form_option_item_struct)),
 	// reference source: any Lesan model exposing `{ _id, name }`
 	model: optional(string()),
+	// reference source: authored choices beside the model's records. Values are
+	// temporary lowercase 24-hex ids rewritten to real rows on submit.
+	manualItems: optional(array(form_option_item_struct)),
 	// catalog_components source: sibling field holding the equipment type id
 	typePath: optional(string()),
 	allowedIds: optional(array(objectIdValidation)),

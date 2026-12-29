@@ -4,7 +4,7 @@ import { coreApp, form_definition, organization, unit } from "../../../mod.ts";
 import { type MyContext, throwError } from "@lib";
 import type { FormDefinition } from "@forms";
 import {
-	collectReferenceModels,
+	collectReferenceWhitelists,
 	getReferenceModel,
 	resolveUserOrgId,
 } from "../helpers.ts";
@@ -39,18 +39,25 @@ type ReferenceOption = { _id: string; name: string };
 const resolveReferenceOptions = async (
 	definition: FormDefinition,
 ): Promise<Record<string, ReferenceOption[]>> => {
-	const modelNames = collectReferenceModels(definition);
+	const whitelists = collectReferenceWhitelists(definition);
 	const options: Record<string, ReferenceOption[]> = {};
-	if (modelNames.length === 0) return options;
+	if (whitelists.size === 0) return options;
 
 	// One query per model, so a form referencing the same model twice is free.
 	await Promise.all(
-		modelNames.map(async (model) => {
+		[...whitelists.entries()].map(async ([model, whitelist]) => {
 			const target = getReferenceModel(models, model);
 			if (!target) return;
+			const filters = whitelist.unrestricted ? {} : {
+				_id: {
+					$in: [...whitelist.allowedIds].map((id) =>
+						new ObjectId(id)
+					),
+				},
+			};
 			const rows = await target
 				.find({
-					filters: {},
+					filters,
 					projection: { _id: 1, name: 1 },
 				})
 				.sort({ name: 1 })

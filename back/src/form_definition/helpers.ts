@@ -1,6 +1,11 @@
 import { ObjectId } from "@deps";
 import { getSchemas, unit } from "../../mod.ts";
-import { type FieldNode, type FormDefinition, validateIconNames } from "@forms";
+import {
+	type FieldNode,
+	type FormDefinition,
+	normalizeOptionLabel,
+	validateIconNames,
+} from "@forms";
 import { FORM_KIND_TARGET_MODEL } from "@model";
 import { getAllowedManagerOrgIds, throwError } from "@lib";
 
@@ -120,6 +125,48 @@ export const REFERENCE_MODEL_NAMES = [
 	"vehicle_type",
 ] as const;
 
+/**
+ * Catalog models a reference field may add manual options to.
+ *
+ * Materialization inserts `{ name }` plus provenance, which only the flat
+ * catalog models support. Models carrying geometry, population or parent
+ * relations (`city`, `road`, `traffic_zone`, …) are deliberately excluded.
+ */
+export const MANUAL_OPTION_MODEL_NAMES = [
+	"air_status",
+	"area_usage",
+	"body_insurance_co",
+	"collision_type",
+	"croquis_type",
+	"damage_severity",
+	"driver_status",
+	"equipment_damage",
+	"fault_status",
+	"human_reason",
+	"incident_severity",
+	"injury_status",
+	"light_status",
+	"max_damage_section",
+	"motion_direction",
+	"plaque_type",
+	"plaque_usage",
+	"position",
+	"road_defect",
+	"road_repair_type",
+	"road_situation",
+	"road_surface_condition",
+	"ruling_type",
+	"shoulder_status",
+	"type",
+	"vehicle_final_status",
+	"vehicle_reason",
+	"vehicle_type",
+] as const;
+
+/** Whether a reference model may receive manually authored options. */
+export const supportsManualOptions = (model: string): boolean =>
+	(MANUAL_OPTION_MODEL_NAMES as readonly string[]).includes(model);
+
 /** Rule ops the shared engine understands. Anything else silently evaluates false. */
 const KNOWN_RULE_OPS = new Set([
 	"always",
@@ -202,7 +249,72 @@ const isModelLike = (candidate: unknown): candidate is ModelLike =>
 		"function" &&
 	typeof (candidate as { find?: unknown }).find === "function";
 
-type Collect = { keys: Set<string>; errors: string[] };
+type Collect = {
+	keys: Set<string>;
+	errors: string[];
+	manualValues: Set<string>;
+};
+
+const MANUAL_VALUE_PATTERN = /^[a-f0-9]{24}$/;
+const OBJECT_ID_HEX_PATTERN = /^[0-9a-fA-F]{24}$/;
+
+const validateManualOptions = (
+	options: Record<string, unknown>,
+	state: Collect,
+	key: string,
+): void => {
+	const manualItems = options.manualItems;
+	if (
+		options.kind !== "reference" || !Array.isArray(manualItems) ||
+		manualItems.length === 0
+	) {
+		return;
+	}
+
+	const model = typeof options.model === "string" ? options.model : "";
+	if (!supportsManualOptions(model)) {
+		state.errors.push(
+			`مدل «${model}» امکان افزودن گزینه دستی ندارد.`,
+		);
+	}
+
+	const seenLabels = new Set<string>();
+	for (const raw of manualItems) {
+		if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+			state.errors.push(
+				`گزینه دستی فیلد «${key}» ساختار معتبر ندارد.`,
+			);
+			continue;
+		}
+		const item = raw as Record<string, unknown>;
+		const value = typeof item.value === "string" ? item.value : "";
+		if (!MANUAL_VALUE_PATTERN.test(value)) {
+			state.errors.push(
+				`گزینه دستی فیلد «${key}» مقدار معتبر ندارد.`,
+			);
+		} else if (state.manualValues.has(value)) {
+			state.errors.push(
+				`مقدار گزینه دستی «${value}» در فرم تکراری است.`,
+			);
+		} else {
+			state.manualValues.add(value);
+		}
+
+		const label = typeof item.label === "string" ? item.label.trim() : "";
+		if (!label) {
+			state.errors.push(
+				`گزینه دستی فیلد «${key}» باید عنوان داشته باشد.`,
+			);
+			continue;
+		}
+		const normalized = normalizeOptionLabel(label);
+		if (seenLabels.has(normalized)) {
+			state.errors.push(`گزینه دستی «${label}» تکراری است.`);
+		} else {
+			seenLabels.add(normalized);
+		}
+	}
+};
 
 const walkNodes = (
 	nodes: unknown[] | undefined,
@@ -233,6 +345,11 @@ const walkNodes = (
 		validateRule(node.requiredWhen, state, key, "الزام");
 		validateRule(node.valueFrom, state, key, "مقدار محاسبه‌شده");
 		validateBindingSource(node as FieldNode, state, key);
+
+		const options = node.options as Record<string, unknown> | undefined;
+		if (options && typeof options === "object") {
+			validateManualOptions(options, state, key);
+		}
 
 		const filter = node.optionsFilter as
 			| Record<string, unknown>
@@ -328,7 +445,11 @@ export const validateDefinitionStructure = (
 		throw new Error("فرم باید حداقل یک صفحه داشته باشد");
 	}
 
-	const state: Collect = { keys: new Set<string>(), errors: [] };
+	const state: Collect = {
+		keys: new Set<string>(),
+		errors: [],
+		manualValues: new Set<string>(),
+	};
 
 	for (const page of pages) {
 		if (!page.key) state.errors.push("یک صفحه بدون کلید یافت شد.");
@@ -386,14 +507,50 @@ export const collectReferenceModels = (
 };
 
 /**
- * Assert every declared `reference` model exists and, when the field declares no
- * whitelist, actually has records to choose from. A reference field with zero
- * options would render an empty dropdown in the field.
+ * Reference models that have at least one field without non-empty `manualItems`,
+ * so activation must require catalog records for them.
+ *
+ * The requirement is per field, not per model: a sibling field referencing the
+ * same empty model without manual choices would still render an empty dropdown.
+ */
+export const referenceModelsRequiringRecords = (
+	definition: FormDefinition,
+): Set<string> => {
+	const models = new Set<string>();
+	const visit = (nodes: unknown[] | undefined) => {
+		if (!Array.isArray(nodes)) return;
+		for (const raw of nodes) {
+			if (typeof raw !== "object" || raw === null) continue;
+			const node = raw as Record<string, unknown>;
+			const options = node.options as Record<string, unknown> | undefined;
+			if (
+				options?.kind === "reference" &&
+				typeof options.model === "string"
+			) {
+				const hasManual = Array.isArray(options.manualItems) &&
+					options.manualItems.length > 0;
+				if (!hasManual) models.add(options.model);
+			}
+			visit(node.children as unknown[] | undefined);
+		}
+	};
+	for (const page of definition?.pages ?? []) {
+		for (const section of page.sections ?? []) visit(section.nodes);
+	}
+	return models;
+};
+
+/**
+ * Assert every declared `reference` model exists and actually has records to
+ * choose from, unless every field referencing it declares non-empty
+ * `manualItems`. A reference field with zero options would render an empty
+ * dropdown in the field.
  */
 export const checkReferenceModels = async (
 	definition: FormDefinition,
 	models: Record<string, unknown>,
 ): Promise<string[]> => {
+	const modelsRequiringRecords = referenceModelsRequiringRecords(definition);
 	const missing: string[] = [];
 	for (const model of collectReferenceModels(definition)) {
 		if (!(REFERENCE_MODEL_NAMES as readonly string[]).includes(model)) {
@@ -406,13 +563,74 @@ export const checkReferenceModels = async (
 			continue;
 		}
 		const count = await target.countDocument({ filter: {} });
-		if (count === 0) {
+		if (count === 0 && modelsRequiringRecords.has(model)) {
 			missing.push(
 				`مدل «${model}» هیچ رکوردی ندارد؛ گزینه‌ای برای نمایش وجود ندارد.`,
 			);
 		}
 	}
 	return missing;
+};
+
+export type ReferenceModelWhitelist =
+	| { unrestricted: true }
+	| { unrestricted: false; allowedIds: Set<string> };
+
+/**
+ * Per-model `allowedIds` whitelists collected from every reference field.
+ *
+ * A non-empty whitelist narrows the model; an absent or empty whitelist makes it
+ * unrestricted. A non-empty whitelist keeps only valid 24-hex ObjectId strings,
+ * so an all-invalid whitelist stays narrow with an empty Set rather than
+ * widening to every record. When several fields reference one model, their
+ * whitelists are unioned unless any field is unrestricted — the options map is
+ * keyed by model only, so the widest reference wins.
+ */
+export const collectReferenceWhitelists = (
+	definition: FormDefinition,
+): Map<string, ReferenceModelWhitelist> => {
+	const byModel = new Map<string, ReferenceModelWhitelist>();
+	const visit = (nodes: unknown[] | undefined) => {
+		if (!Array.isArray(nodes)) return;
+		for (const raw of nodes) {
+			if (typeof raw !== "object" || raw === null) continue;
+			const node = raw as Record<string, unknown>;
+			const options = node.options as Record<string, unknown> | undefined;
+			if (
+				options?.kind === "reference" &&
+				typeof options.model === "string"
+			) {
+				const model = options.model;
+				const rawAllowedIds = options.allowedIds;
+				const hasWhitelist = Array.isArray(rawAllowedIds) &&
+					rawAllowedIds.length > 0;
+				const allowedIds = hasWhitelist
+					? rawAllowedIds.filter((id): id is string =>
+						typeof id === "string" &&
+						OBJECT_ID_HEX_PATTERN.test(id)
+					)
+					: [];
+				const existing = byModel.get(model);
+				if (!hasWhitelist) {
+					byModel.set(model, { unrestricted: true });
+				} else if (!existing?.unrestricted) {
+					const ids = existing
+						? existing.allowedIds
+						: new Set<string>();
+					for (const id of allowedIds) ids.add(id);
+					byModel.set(model, {
+						unrestricted: false,
+						allowedIds: ids,
+					});
+				}
+			}
+			visit(node.children as unknown[] | undefined);
+		}
+	};
+	for (const page of definition?.pages ?? []) {
+		for (const section of page.sections ?? []) visit(section.nodes);
+	}
+	return byModel;
 };
 
 // ---------------------------------------------------------------------------
@@ -765,6 +983,13 @@ export const checkIcons = (
 	];
 };
 
+type ReferenceModelSummary = {
+	model: string;
+	hasRecords: boolean;
+	count: number;
+	manualAllowed: boolean;
+};
+
 /**
  * Reference models a `reference` field may draw options from, with whether each
  * has records.
@@ -774,14 +999,18 @@ export const checkIcons = (
  */
 export const referenceModelsFor = async (
 	models: Record<string, unknown>,
-): Promise<Array<{ model: string; hasRecords: boolean; count: number }>> => {
-	const result: Array<{ model: string; hasRecords: boolean; count: number }> =
-		[];
+): Promise<ReferenceModelSummary[]> => {
+	const result: ReferenceModelSummary[] = [];
 	for (const model of REFERENCE_MODEL_NAMES) {
 		const target = getReferenceModel(models, model);
 		if (!target) continue;
 		const count = await target.countDocument({ filter: {} });
-		result.push({ model, hasRecords: count > 0, count });
+		result.push({
+			model,
+			hasRecords: count > 0,
+			count,
+			manualAllowed: supportsManualOptions(model),
+		});
 	}
 	return result;
 };

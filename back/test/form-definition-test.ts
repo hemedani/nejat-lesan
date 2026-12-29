@@ -33,7 +33,12 @@ import {
 } from "../mod.ts";
 import { jwtTokenKey } from "@lib";
 import { applyFormDefinitionMigrations } from "@model";
-import { validateDefinitionStructure } from "../src/form_definition/helpers.ts";
+import {
+	checkReferenceModels,
+	collectReferenceWhitelists,
+	MANUAL_OPTION_MODEL_NAMES,
+	validateDefinitionStructure,
+} from "../src/form_definition/helpers.ts";
 import { validateForm } from "@forms";
 import type { AnswerTree, FormDefinition } from "@forms";
 
@@ -185,6 +190,10 @@ const qaDefinition: FormDefinition = {
 							kind: "reference",
 							model: "collision_type",
 							allowedIds: [],
+							manualItems: [{
+								value: "64b000000000000000000010",
+								label: "دستی",
+							}],
 						},
 						binding: { kind: "relation", path: "collision_type" },
 					},
@@ -429,6 +438,269 @@ Deno.test("validateDefinitionStructure — accepts nested repeatables", () => {
 			}],
 		}],
 	});
+});
+
+const definitionWithFieldNodes = (
+	nodes: Array<Record<string, unknown>>,
+): FormDefinition =>
+	({
+		schemaVersion: 1,
+		name: "x",
+		pages: [{
+			key: "p",
+			title: "p",
+			order: 1,
+			sections: [{
+				key: "s",
+				title: "s",
+				order: 1,
+				nodes,
+			}],
+		}],
+	}) as FormDefinition;
+
+const referenceFieldNode = (
+	key: string,
+	options: Record<string, unknown>,
+): Record<string, unknown> => ({
+	kind: "field",
+	key,
+	type: "reference",
+	label: "مرجع",
+	order: 1,
+	options,
+});
+
+Deno.test("validateDefinitionStructure — rejects manual options on an unsupported model", () => {
+	assert(
+		(MANUAL_OPTION_MODEL_NAMES as readonly string[]).includes(
+			"collision_type",
+		),
+	);
+	assert(
+		!(MANUAL_OPTION_MODEL_NAMES as readonly string[]).includes("city"),
+	);
+	let message = "";
+	try {
+		validateDefinitionStructure(definitionWithFieldNodes([
+			referenceFieldNode("cityRef", {
+				kind: "reference",
+				model: "city",
+				manualItems: [{
+					value: "64b000000000000000000010",
+					label: "دستی",
+				}],
+			}),
+		]));
+	} catch (error) {
+		message = (error as Error).message;
+	}
+	assert(
+		message.includes("امکان افزودن گزینه دستی ندارد"),
+		`expected an unsupported-model error, got: ${message}`,
+	);
+});
+
+Deno.test("validateDefinitionStructure — rejects a malformed manual item value", () => {
+	let message = "";
+	try {
+		validateDefinitionStructure(definitionWithFieldNodes([
+			referenceFieldNode("collisionRef", {
+				kind: "reference",
+				model: "collision_type",
+				manualItems: [{
+					value: "not-an-object-id",
+					label: "دستی",
+				}],
+			}),
+		]));
+	} catch (error) {
+		message = (error as Error).message;
+	}
+	assert(
+		message.includes("گزینه دستی"),
+		`expected a manual-value error, got: ${message}`,
+	);
+});
+
+Deno.test("validateDefinitionStructure — rejects a duplicate manual value across fields", () => {
+	let message = "";
+	try {
+		validateDefinitionStructure(definitionWithFieldNodes([
+			referenceFieldNode("firstRef", {
+				kind: "reference",
+				model: "collision_type",
+				manualItems: [{
+					value: "64b000000000000000000010",
+					label: "اولی",
+				}],
+			}),
+			referenceFieldNode("secondRef", {
+				kind: "reference",
+				model: "equipment_damage",
+				manualItems: [{
+					value: "64b000000000000000000010",
+					label: "دومی",
+				}],
+			}),
+		]));
+	} catch (error) {
+		message = (error as Error).message;
+	}
+	assert(
+		message.includes("تکراری"),
+		`expected a duplicate-value error, got: ${message}`,
+	);
+});
+
+Deno.test("checkReferenceModels — allows an empty model when the field has manual items", async () => {
+	const fakeModels = {
+		collision_type: {
+			countDocument: () => Promise.resolve(0),
+			find: () => ({
+				sort: () => ({
+					limit: () => ({ toArray: () => Promise.resolve([]) }),
+				}),
+			}),
+		},
+	};
+	const withManual = definitionWithFieldNodes([
+		referenceFieldNode("collisionRef", {
+			kind: "reference",
+			model: "collision_type",
+			manualItems: [{
+				value: "64b000000000000000000010",
+				label: "دستی",
+			}],
+		}),
+	]);
+	assertEquals(await checkReferenceModels(withManual, fakeModels), []);
+
+	const withoutManual = definitionWithFieldNodes([
+		referenceFieldNode("collisionRef", {
+			kind: "reference",
+			model: "collision_type",
+		}),
+	]);
+	const errors = await checkReferenceModels(withoutManual, fakeModels);
+	assert(
+		errors.length > 0,
+		"an empty reference model without manual items must be rejected",
+	);
+});
+
+Deno.test("checkReferenceModels — requires manual items on every field referencing an empty model", async () => {
+	const fakeModels = {
+		collision_type: {
+			countDocument: () => Promise.resolve(0),
+			find: () => ({
+				sort: () => ({
+					limit: () => ({ toArray: () => Promise.resolve([]) }),
+				}),
+			}),
+		},
+	};
+	const siblingWithoutManual = definitionWithFieldNodes([
+		referenceFieldNode("withManual", {
+			kind: "reference",
+			model: "collision_type",
+			manualItems: [{
+				value: "64b000000000000000000010",
+				label: "دستی",
+			}],
+		}),
+		referenceFieldNode("withoutManual", {
+			kind: "reference",
+			model: "collision_type",
+		}),
+	]);
+	const errors = await checkReferenceModels(siblingWithoutManual, fakeModels);
+	assert(
+		errors.length > 0,
+		"a sibling field without manual items must still reject an empty model",
+	);
+
+	const bothWithManual = definitionWithFieldNodes([
+		referenceFieldNode("firstManual", {
+			kind: "reference",
+			model: "collision_type",
+			manualItems: [{
+				value: "64b000000000000000000010",
+				label: "دستی اول",
+			}],
+		}),
+		referenceFieldNode("secondManual", {
+			kind: "reference",
+			model: "collision_type",
+			manualItems: [{
+				value: "64b000000000000000000011",
+				label: "دستی دوم",
+			}],
+		}),
+	]);
+	assertEquals(await checkReferenceModels(bothWithManual, fakeModels), []);
+});
+
+Deno.test("collectReferenceWhitelists — unions siblings and lets unrestricted win", () => {
+	const idA = "64b000000000000000000001";
+	const idB = "64b000000000000000000002";
+	const idC = "64b000000000000000000003";
+	const definition = definitionWithFieldNodes([
+		referenceFieldNode("first", {
+			kind: "reference",
+			model: "collision_type",
+			allowedIds: [idA],
+		}),
+		referenceFieldNode("second", {
+			kind: "reference",
+			model: "collision_type",
+			allowedIds: [idB, idA],
+		}),
+		referenceFieldNode("third", {
+			kind: "reference",
+			model: "equipment_damage",
+			allowedIds: [idC],
+		}),
+		referenceFieldNode("fourth", {
+			kind: "reference",
+			model: "equipment_damage",
+			allowedIds: [],
+		}),
+	]);
+
+	const whitelists = collectReferenceWhitelists(definition);
+	const collision = whitelists.get("collision_type");
+	assert(collision && !collision.unrestricted);
+	assertEquals([...collision.allowedIds].sort(), [idA, idB]);
+	assertEquals(whitelists.get("equipment_damage"), { unrestricted: true });
+});
+
+Deno.test("collectReferenceWhitelists — rejects malformed ids without widening", () => {
+	const valid = "64b000000000000000000001";
+	const definition = definitionWithFieldNodes([
+		referenceFieldNode("allMalformed", {
+			kind: "reference",
+			model: "collision_type",
+			allowedIds: [
+				"zzzzzzzzzzzzzzzzzzzzzzzz",
+				"short",
+				"64b00000000000000000000g",
+			],
+		}),
+		referenceFieldNode("mixed", {
+			kind: "reference",
+			model: "road",
+			allowedIds: [valid, "zzzzzzzzzzzzzzzzzzzzzzzz"],
+		}),
+	]);
+
+	const whitelists = collectReferenceWhitelists(definition);
+	const malformed = whitelists.get("collision_type");
+	assert(malformed && !malformed.unrestricted);
+	assertEquals(malformed.allowedIds.size, 0);
+	const mixed = whitelists.get("road");
+	assert(mixed && !mixed.unrestricted);
+	assertEquals([...mixed.allowedIds], [valid]);
 });
 
 // ---------------------------------------------------------------------------
@@ -840,6 +1112,145 @@ Deno.test("form_definition.getForPatrol — resolves reference options and strip
 		!serialized.includes("allowedIds"),
 		"allowedIds must be stripped from the patrol payload",
 	);
+
+	const refNode = payload.form.definition.pages
+		.flatMap((page) => page.sections)
+		.flatMap((section) => section.nodes)
+		.find((node) => node.key === "collisionTypeId") as unknown as {
+			options?: { manualItems?: unknown };
+		} | undefined;
+	assertExists(
+		refNode,
+		"the reference field should survive into the payload",
+	);
+	assertEquals(refNode.options?.manualItems, [{
+		value: "64b000000000000000000010",
+		label: "دستی",
+	}]);
+});
+
+Deno.test("form_definition.getForPatrol — filters options to allowedIds whitelist", async () => {
+	const extraCollision = await collision_type.insertOne({
+		doc: {
+			name: `برخورد اضافه ${RUN}`,
+			createdAt: new Date(),
+			updatedAt: new Date(),
+		},
+		projection: { _id: 1 },
+	});
+	assertExists(extraCollision);
+
+	const freshOrg = await insertOrg(`سازمان وایت‌لیست ${RUN}`);
+	const freshPatrol = await insertUser("Patrol", [{
+		roleId: String(freshOrg),
+		name: "Patrol",
+		scopeType: "organization",
+		scopeId: String(freshOrg),
+	}]);
+	const whitelistDefinition = definitionWithFieldNodes([
+		referenceFieldNode("collisionRef", {
+			kind: "reference",
+			model: "collision_type",
+			allowedIds: [String(collisionId)],
+			manualItems: [{
+				value: "64b000000000000000000010",
+				label: "دستی",
+			}],
+		}),
+	]);
+
+	const created = await runAct("form_definition", "add", {
+		set: {
+			organizationId: String(freshOrg),
+			name: `فرم وایت‌لیست ${RUN}`,
+			form_kind: "accident",
+			definition: whitelistDefinition as unknown as Document,
+		},
+		get: FORM_GET,
+	}, managerId) as { _id: ObjectId };
+
+	await runAct("form_definition", "activate", {
+		set: { _id: created._id.toString() },
+		get: {},
+	}, managerId);
+
+	const payload = await runAct("form_definition", "getForPatrol", {
+		set: { formKind: "accident" },
+		get: { form: 1, options: 1, version: 1 },
+	}, freshPatrol) as {
+		form: { definition: FormDefinition } | null;
+		options: Record<string, Array<{ _id: string; name: string }>>;
+	};
+
+	assertExists(payload.form);
+	assertEquals(payload.options.collision_type, [{
+		_id: String(collisionId),
+		name: `برخورد ${RUN}`,
+	}]);
+	const serialized = JSON.stringify(payload.form.definition);
+	assert(
+		!serialized.includes("allowedIds"),
+		"allowedIds must be stripped from the patrol payload",
+	);
+	const refNode = payload.form.definition.pages
+		.flatMap((page) => page.sections)
+		.flatMap((section) => section.nodes)
+		.find((node) => node.key === "collisionRef") as unknown as {
+			options?: { manualItems?: unknown };
+		} | undefined;
+	assertEquals(refNode?.options?.manualItems, [{
+		value: "64b000000000000000000010",
+		label: "دستی",
+	}]);
+});
+
+Deno.test("form_definition.getForPatrol — malformed allowedIds yields no options without crashing", async () => {
+	const freshOrg = await insertOrg(`سازمان وایت‌لیست نامعتبر ${RUN}`);
+	const freshPatrol = await insertUser("Patrol", [{
+		roleId: String(freshOrg),
+		name: "Patrol",
+		scopeType: "organization",
+		scopeId: String(freshOrg),
+	}]);
+	const malformedDefinition = definitionWithFieldNodes([
+		referenceFieldNode("collisionRef", {
+			kind: "reference",
+			model: "collision_type",
+			allowedIds: ["zzzzzzzzzzzzzzzzzzzzzzzz"],
+			manualItems: [{
+				value: "64b000000000000000000010",
+				label: "دستی",
+			}],
+		}),
+	]);
+
+	const created = await runAct("form_definition", "add", {
+		set: {
+			organizationId: String(freshOrg),
+			name: `فرم وایت‌لیست نامعتبر ${RUN}`,
+			form_kind: "accident",
+			definition: malformedDefinition as unknown as Document,
+		},
+		get: FORM_GET,
+	}, managerId) as { _id: ObjectId };
+
+	await runAct("form_definition", "activate", {
+		set: { _id: created._id.toString() },
+		get: {},
+	}, managerId);
+
+	const payload = await runAct("form_definition", "getForPatrol", {
+		set: { formKind: "accident" },
+		get: { form: 1, options: 1, version: 1 },
+	}, freshPatrol) as {
+		form: { definition: FormDefinition } | null;
+		options: Record<string, Array<{ _id: string; name: string }>>;
+	};
+
+	assertExists(payload.form);
+	assertEquals(payload.options.collision_type, []);
+	const serialized = JSON.stringify(payload.form.definition);
+	assert(!serialized.includes("allowedIds"));
 });
 
 Deno.test("form_definition.getForPatrol — returns form:null when the org has no active form", async () => {
