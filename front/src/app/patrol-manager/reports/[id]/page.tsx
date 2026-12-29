@@ -26,7 +26,13 @@ export default function ManagerReportDetailPage() {
   const { id } = useParams<{ id: string }>();
   const searchParams = useSearchParams();
   const { userLevel } = useAuth();
-  const allowed = userLevel === "Manager" || userLevel === "Ghost";
+  // The backend review policy accepts org leaders too (`isManagerViewer` or
+  // `isOrgLeaderLevel` in `reviewTransition.ts`), and an OrgHead reaches this
+  // console through the patrol-manager panel gate, so the page must not narrow
+  // the audience back to Manager/Ghost.
+  const isAdmin = userLevel === "Manager" || userLevel === "Ghost";
+  const allowed =
+    isAdmin || userLevel === "OrgHead" || userLevel === "UnitHead";
   const source = parseReportSource(searchParams?.get("source"));
   const autoStartedRef = useRef<string | null>(null);
   const [report, setReport] = useState<ReportDetailDoc | null>(null);
@@ -123,13 +129,17 @@ export default function ManagerReportDetailPage() {
         <Link
           href={
             archived
-              ? patrolManagerRoutes.admin("archive")
+              ? isAdmin
+                ? patrolManagerRoutes.admin("archive")
+                : patrolManagerRoutes.archive()
               : patrolManagerRoutes.queue()
           }
           className="text-xs text-brand-fg hover:underline"
         >
           {archived
-            ? "→ بازگشت به بایگانی مدیریت"
+            ? isAdmin
+              ? "→ بازگشت به بایگانی مدیریت"
+              : "→ بازگشت به بایگانی"
             : "→ بازگشت به صف بررسی"}
         </Link>
       </div>
