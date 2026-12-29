@@ -96,6 +96,11 @@ export function ReportDetail({
 }) {
   const isAccident = source === "accident";
   const interCity = report.organization?.organization_type === "inter_city";
+  // A report filed through an org form carries its whole body in
+  // `form_answers`; the form's own steps (rendered as tabs) are the single
+  // place to read and edit it, so the typed-field/vehicle/people/damage boxes
+  // are only kept for legacy reports that have no form definition.
+  const hasForm = Boolean(report.form_definition_id);
   const notice = caseNotice(report);
 
   return (
@@ -169,69 +174,92 @@ export function ReportDetail({
           />
           {isAccident ? (
             editor ? (
-              <>
-                <BasicFieldsEditor
-                  source={source}
-                  draft={editor.draft}
-                  canEdit={editor.canEditFields}
-                  lookups={editor.lookups}
-                  interCity={interCity}
-                  onChange={editor.update}
-                />
-                <OfficeEditor
-                  source={source}
-                  draft={editor.draft}
-                  canEdit={editor.canEditOffice}
-                  dirty={editor.dirty}
-                  saving={editor.saving}
-                  onChange={editor.update}
-                  onSave={editor.openSaveConfirm}
-                />
-                <FormAnswersEditor
-                  ref={editor.formAnswersRef}
-                  report={editor.baseline}
-                  source={source}
-                  organizationId={organizationId}
-                  canEdit={editor.canEditFields}
-                  onDirtyChange={editor.onAnswersDirtyChange}
-                />
-                <VehicleEditor
-                  vehicles={editor.draft.vehicle_dtos ?? []}
-                  lookups={editor.lookups}
-                  canEdit={editor.canEditFields}
-                  onChange={(vehicle_dtos) =>
-                    editor.update((draft) => ({ ...draft, vehicle_dtos }))}
-                />
-                <PeopleEditor
-                  people={editor.draft.people_dtos ?? []}
-                  pedestrians={editor.draft.pedestrian_dtos ?? []}
-                  lookups={editor.lookups}
-                  canEdit={editor.canEditFields}
-                  onChange={(next) =>
-                    editor.update((draft) => ({ ...draft, ...next }))}
-                />
-                <DamageEditor
-                  damages={editor.draft.facility_damage_dtos ?? []}
-                  lookups={editor.lookups}
-                  canEdit={editor.canEditFields}
-                  onChange={(facility_damage_dtos) =>
-                    editor.update((draft) => ({
-                      ...draft,
-                      facility_damage_dtos,
-                    }))}
-                />
-              </>
+              hasForm ? (
+                <>
+                  <FormAnswersEditor
+                    ref={editor.formAnswersRef}
+                    report={editor.baseline}
+                    source={source}
+                    organizationId={organizationId}
+                    canEdit={editor.canEditFields}
+                    onDirtyChange={editor.onAnswersDirtyChange}
+                  />
+                  <OfficeEditor
+                    source={source}
+                    draft={editor.draft}
+                    canEdit={editor.canEditOffice}
+                    dirty={editor.dirty}
+                    saving={editor.saving}
+                    onChange={editor.update}
+                    onSave={editor.openSaveConfirm}
+                  />
+                </>
+              ) : (
+                <>
+                  <BasicFieldsEditor
+                    source={source}
+                    draft={editor.draft}
+                    canEdit={editor.canEditFields}
+                    lookups={editor.lookups}
+                    interCity={interCity}
+                    onChange={editor.update}
+                  />
+                  <OfficeEditor
+                    source={source}
+                    draft={editor.draft}
+                    canEdit={editor.canEditOffice}
+                    dirty={editor.dirty}
+                    saving={editor.saving}
+                    onChange={editor.update}
+                    onSave={editor.openSaveConfirm}
+                  />
+                  <VehicleEditor
+                    vehicles={editor.draft.vehicle_dtos ?? []}
+                    lookups={editor.lookups}
+                    canEdit={editor.canEditFields}
+                    onChange={(vehicle_dtos) =>
+                      editor.update((draft) => ({ ...draft, vehicle_dtos }))}
+                  />
+                  <PeopleEditor
+                    people={editor.draft.people_dtos ?? []}
+                    pedestrians={editor.draft.pedestrian_dtos ?? []}
+                    lookups={editor.lookups}
+                    canEdit={editor.canEditFields}
+                    onChange={(next) =>
+                      editor.update((draft) => ({ ...draft, ...next }))}
+                  />
+                  <DamageEditor
+                    damages={editor.draft.facility_damage_dtos ?? []}
+                    lookups={editor.lookups}
+                    canEdit={editor.canEditFields}
+                    onChange={(facility_damage_dtos) =>
+                      editor.update((draft) => ({
+                        ...draft,
+                        facility_damage_dtos,
+                      }))}
+                  />
+                </>
+              )
             ) : (
               <>
                 <AccidentContext report={report} />
-                <VehicleSection vehicles={report.vehicle_dtos} />
-                <PeopleSection
-                  people={report.people_dtos}
-                  pedestrians={report.pedestrian_dtos}
-                />
-                <FacilityDamageSection
-                  damages={report.facility_damage_dtos}
-                />
+                {hasForm ? (
+                  <FormAnswersSection
+                    report={report}
+                    organizationId={organizationId}
+                  />
+                ) : (
+                  <>
+                    <VehicleSection vehicles={report.vehicle_dtos} />
+                    <PeopleSection
+                      people={report.people_dtos}
+                      pedestrians={report.pedestrian_dtos}
+                    />
+                    <FacilityDamageSection
+                      damages={report.facility_damage_dtos}
+                    />
+                  </>
+                )}
                 <OfficeEditor
                   source={source}
                   draft={report}
@@ -303,7 +331,8 @@ export function ReportDetail({
             <AttachmentGallery attachments={report.attachments} />
           )}
 
-          {report.dynamic_answers && report.dynamic_answers.length > 0 && (
+          {!hasForm && report.dynamic_answers &&
+            report.dynamic_answers.length > 0 && (
             <DynamicAnswers
               answers={report.dynamic_answers}
               attachments={report.attachments}

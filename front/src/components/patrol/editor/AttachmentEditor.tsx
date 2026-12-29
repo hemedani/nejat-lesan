@@ -10,6 +10,7 @@ import {
   useAttachmentLightbox,
 } from "@/components/report/attachment-viewer";
 import { Notice } from "@/components/patrol/ui";
+import { DownloadAllAttachmentsButton } from "@/components/report/DownloadAllAttachmentsButton";
 import { uploadReviewFile } from "@/services/review-files";
 import { getPatrolErrorMessage } from "@/utils/api-response";
 import { formatFileSize } from "@/utils/formatters";
@@ -91,28 +92,31 @@ export function AttachmentEditor({
             ({attachments.length.toLocaleString("fa-IR")})
           </span>
         </h2>
-        {canEdit && (
-          <>
-            <input
-              ref={inputRef}
-              id={inputId}
-              type="file"
-              multiple
-              accept={ACCEPT}
-              className="hidden"
-              disabled={uploading}
-              onChange={(event) => void handleFiles(event)}
-            />
-            <Button
-              size="sm"
-              disabled={uploading}
-              loading={uploading}
-              onClick={() => inputRef.current?.click()}
-            >
-              افزودن فایل
-            </Button>
-          </>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <DownloadAllAttachmentsButton attachments={attachments} />
+          {canEdit && (
+            <>
+              <input
+                ref={inputRef}
+                id={inputId}
+                type="file"
+                multiple
+                accept={ACCEPT}
+                className="hidden"
+                disabled={uploading}
+                onChange={(event) => void handleFiles(event)}
+              />
+              <Button
+                size="sm"
+                disabled={uploading}
+                loading={uploading}
+                onClick={() => inputRef.current?.click()}
+              >
+                افزودن فایل
+              </Button>
+            </>
+          )}
+        </div>
       </div>
 
       {uploading && (

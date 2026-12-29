@@ -276,6 +276,7 @@ export const FormAnswersEditor = forwardRef<
             setSaveFailure(null);
           }}
           referenceOptions={referenceOptions}
+          attachments={report.attachments}
           disabled={!canEdit || saving}
           showStatus={false}
         />

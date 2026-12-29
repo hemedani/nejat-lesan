@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import type { AttachmentDto } from "@/types/report-detail";
-import { SectionTitle } from "@/components/report/kit";
+import { DownloadAllAttachmentsButton } from "@/components/report/DownloadAllAttachmentsButton";
 import {
   FileGlyph,
   href,
@@ -49,7 +49,15 @@ export function AttachmentGallery({
 
   return (
     <section className="rounded-2xl border border-line bg-surface/75 p-4">
-      <SectionTitle count={files.length}>مستندات</SectionTitle>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-sm font-semibold text-fg">
+          مستندات
+          <span className="mr-1 text-xs font-normal text-fg-faint">
+            ({files.length.toLocaleString("fa-IR")})
+          </span>
+        </h2>
+        <DownloadAllAttachmentsButton attachments={files} />
+      </div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
         {files.map((file) => (
           <AttachmentTile key={file._id ?? file.name} file={file} onOpen={show} />

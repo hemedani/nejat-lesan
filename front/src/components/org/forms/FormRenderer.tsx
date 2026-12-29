@@ -5,13 +5,16 @@ import type {
 	AnswerTree,
 	AnswerValue,
 	ContentNode,
+	FieldNode,
 	FormDefinition,
 	OptionItem,
 } from "@forms";
 import { isNodeVisible, validateForm, visiblePages } from "@forms";
-import { findNodeIn } from "./form-types";
 import { PatrolDateField } from "@/components/patrol/PatrolDateField";
 import { PatrolDateTimeField } from "@/components/patrol/PatrolDateTimeField";
+import { AnswerFileList } from "@/components/report/attachment-viewer";
+import { attachmentIndex, resolveFileAnswer } from "@/services/answer-files";
+import type { AttachmentDto } from "@/types/report-detail";
 import { formatJalaliInput, parseJalaliInput } from "@/utils/review-queue";
 
 const pad2 = (value: number): string => String(value).padStart(2, "0");
@@ -46,6 +49,9 @@ export type ReferenceOptionMap = Record<
 	Array<{ _id: string; name: string }>
 >;
 
+type RepeatableNode = Extract<ContentNode, { kind: "repeatable" }>;
+type Row = Record<string, AnswerValue>;
+
 export function referenceOptionsFor(
 	node: ContentNode,
 	referenceOptions?: ReferenceOptionMap,
@@ -73,6 +79,7 @@ export function FormRenderer({
 	answers,
 	onChange,
 	referenceOptions,
+	attachments,
 	disabled,
 	showStatus = true,
 }: {
@@ -80,6 +87,7 @@ export function FormRenderer({
 	answers: AnswerTree;
 	onChange: (next: AnswerTree) => void;
 	referenceOptions?: ReferenceOptionMap;
+	attachments?: AttachmentDto[];
 	disabled?: boolean;
 	showStatus?: boolean;
 }) {
@@ -152,6 +160,7 @@ export function FormRenderer({
 									answers={answers}
 									onChange={onChange}
 									referenceOptions={referenceOptions}
+									attachments={attachments}
 									disabled={disabled}
 									errors={errorsFor(node.key)}
 									warnings={warningsFor(node.key)}
@@ -200,20 +209,24 @@ function RenderNode({
 	answers,
 	onChange,
 	referenceOptions,
+	attachments,
 	disabled,
 	errors,
 	warnings,
+	scope = [],
 }: {
 	node: ContentNode;
 	definition: FormDefinition;
 	answers: AnswerTree;
 	onChange: (next: AnswerTree) => void;
 	referenceOptions?: ReferenceOptionMap;
+	attachments?: AttachmentDto[];
 	disabled?: boolean;
 	errors: Array<{ message: string }>;
 	warnings: Array<{ message: string }>;
+	scope?: AnswerValue[];
 }) {
-	if (!isNodeVisible(node, answers)) return null;
+	if (!isNodeVisible(node, answers, scope)) return null;
 
 	if (node.kind === "group") {
 		return (
@@ -229,9 +242,11 @@ function RenderNode({
 						answers={answers}
 						onChange={onChange}
 						referenceOptions={referenceOptions}
+						attachments={attachments}
 						disabled={disabled}
 						errors={errors}
 						warnings={warnings}
+						scope={scope}
 					/>
 				))}
 			</div>
@@ -240,74 +255,25 @@ function RenderNode({
 
 	if (node.kind === "repeatable") {
 		const rows = Array.isArray(answers[node.key])
-			? (answers[node.key] as Array<Record<string, AnswerValue>>)
+			? (answers[node.key] as Row[])
 			: [];
 		return (
-			<div className="rounded-lg border border-dashed border-line p-2">
-				<div className="mb-2 flex items-center justify-between">
-					<span className="text-sm font-medium">{node.label}</span>
-					{!disabled && (
-						<button
-							type="button"
-							className="tint-emerald rounded-lg border border-tint-border px-2 py-1 text-xs text-tint-fg"
-							onClick={() =>
-								onChange({ ...answers, [node.key]: [...rows, {}] })}
-						>
-							+ افزودن
-						</button>
-					)}
-				</div>
-				{rows.map((row, index) => (
-					<div key={index} className="mb-2 rounded-lg bg-surface-sunken p-2">
-						<div className="mb-1 flex items-center justify-between text-xs text-fg-muted">
-							<span>{node.itemLabel ?? `${node.label} ${index + 1}`}</span>
-							{!disabled && (
-								<button
-									type="button"
-									className="text-rose-400"
-									onClick={() =>
-										onChange({
-											...answers,
-											[node.key]: rows.filter((_, i) => i !== index),
-										})}
-								>
-									حذف
-								</button>
-							)}
-						</div>
-						<div className="space-y-2">
-							{node.children.map((child) => (
-								<RenderRowField
-									key={child.key}
-									node={child}
-									definition={definition}
-									answers={answers}
-									row={row}
-									referenceOptions={referenceOptions}
-									disabled={disabled}
-									onRowChange={(next) => {
-										const copy = [...rows];
-										copy[index] = next;
-										onChange({ ...answers, [node.key]: copy });
-									}}
-								/>
-							))}
-						</div>
-					</div>
-				))}
-				{errors.map((issue, i) => (
-					<p key={i} className="text-xs text-rose-400">
-						{issue.message}
-					</p>
-				))}
-			</div>
+			<RepeatableBlock
+				node={node}
+				rows={rows}
+				onRowsChange={(next) => onChange({ ...answers, [node.key]: next })}
+				answers={answers}
+				definition={definition}
+				referenceOptions={referenceOptions}
+				attachments={attachments}
+				disabled={disabled}
+				scope={scope}
+			/>
 		);
 	}
 
 	const options = referenceOptionsFor(node, referenceOptions);
 	const value = answers[node.key];
-	const isReference = node.type === "reference";
-	const referenceMissing = isReference && options.length === 0;
 
 	return (
 		<div>
@@ -316,121 +282,19 @@ function RenderNode({
 				<p className="mb-1 text-xs text-fg-muted">{node.description}</p>
 			)}
 
-			{node.type === "file" ? (
-				<p className="text-sm text-fg-muted">
-					فایل‌های این فیلد در بخش مستندات نگهداری می‌شوند و در اینجا قابل
-					تغییر نیستند.
-				</p>
-			) : node.type === "location" ? (
-				<p className="rounded-lg border border-line bg-surface-sunken p-2 text-sm text-fg" dir="ltr">
-					{formatLocationValue(value) ?? "ثبت نشده"}
-				</p>
-			) : node.type === "textarea" ? (
-				<textarea
-					disabled={disabled}
-					className="w-full rounded-lg border border-line p-2 text-sm"
-					value={String(value ?? "")}
-					onChange={(event) =>
-						onChange({ ...answers, [node.key]: event.target.value })}
-				/>
-			) : node.type === "date" ? (
-				<PatrolDateField
-					name={node.key}
-					label=""
-					value={toJalaliDateText(value)}
-					disabled={disabled}
-					onChange={(next) => {
-						const updated: AnswerTree = { ...answers };
-						const text = fromJalaliDateText(next);
-						if (text === undefined) delete updated[node.key];
-						else updated[node.key] = text;
-						onChange(updated);
-					}}
-				/>
-			) : node.type === "datetime" ? (
-				<PatrolDateTimeField
-					name={node.key}
-					label=""
-					value={typeof value === "string" ? value : undefined}
-					disabled={disabled}
-					onChange={(next) => {
-						const updated: AnswerTree = { ...answers };
-						if (next === undefined) delete updated[node.key];
-						else updated[node.key] = next;
-						onChange(updated);
-					}}
-				/>
-			) : node.type === "time" ? (
-				<input
-					disabled={disabled}
-					type="time"
-					className="w-full rounded-lg border border-line p-2 text-sm"
-					value={String(value ?? "")}
-					onChange={(event) =>
-						onChange({ ...answers, [node.key]: event.target.value })}
-				/>
-			) : node.type === "boolean" || options.length > 0 ? (
-				referenceMissing ? (
-					<p className="text-sm text-fg-muted">
-						گزینه‌ای برای این فهرست مرجع در دسترس نیست.
-					</p>
-				) : (
-					<div className="flex flex-wrap gap-1">
-						{options.map((option) => {
-							const selected = node.type === "multi_select"
-								? Array.isArray(value) && value.includes(option.value)
-								: value === option.value;
-							return (
-								<button
-									key={option.value}
-									type="button"
-									disabled={disabled}
-									onClick={() => {
-										if (disabled) return;
-										if (node.type === "multi_select") {
-											const current = Array.isArray(value)
-												? (value as string[])
-												: [];
-											onChange({
-												...answers,
-												[node.key]: selected
-													? current.filter((item) => item !== option.value)
-													: [...current, option.value],
-											});
-											return;
-										}
-										const next = { ...answers };
-										if (selected) delete next[node.key];
-										else next[node.key] = option.value;
-										onChange(next);
-									}}
-									className={[
-										"rounded-lg border px-3 py-1.5 text-xs",
-										selected
-											? "tint-emerald border-tint-border bg-tint-soft text-tint-fg"
-											: "border-line hover:bg-surface-sunken",
-										option.tone === "danger" && !selected
-											? "tint-rose border-tint-border text-tint-fg"
-											: "",
-										disabled ? "cursor-not-allowed opacity-70" : "",
-									].join(" ")}
-								>
-									{option.label}
-								</button>
-							);
-						})}
-					</div>
-				)
-			) : (
-				<input
-					disabled={disabled}
-					type={node.type === "number" ? "number" : "text"}
-					className="w-full rounded-lg border border-line p-2 text-sm"
-					value={String(value ?? "")}
-					onChange={(event) =>
-						onChange({ ...answers, [node.key]: event.target.value })}
-				/>
-			)}
+			<FieldInput
+				node={node}
+				value={value}
+				options={options}
+				disabled={disabled}
+				attachments={attachments}
+				onChangeValue={(next) => {
+					const updated: AnswerTree = { ...answers };
+					if (next === undefined) delete updated[node.key];
+					else updated[node.key] = next;
+					onChange(updated);
+				}}
+			/>
 
 			{errors.map((issue, index) => (
 				<p key={index} className="mt-1 text-xs text-rose-400">
@@ -443,6 +307,339 @@ function RenderNode({
 				</p>
 			))}
 		</div>
+	);
+}
+
+/**
+ * One repeatable group, at any depth.
+ *
+ * Nested repeatables (`vehicles[].driver[]`) are rendered recursively with the
+ * enclosing row as the evaluation scope, so a `visibleWhen` inside a driver row
+ * resolves against that row's own answers.
+ */
+function RepeatableBlock({
+	node,
+	rows,
+	onRowsChange,
+	answers,
+	definition,
+	referenceOptions,
+	attachments,
+	disabled,
+	scope,
+}: {
+	node: RepeatableNode;
+	rows: Row[];
+	onRowsChange: (rows: Row[]) => void;
+	answers: AnswerTree;
+	definition: FormDefinition;
+	referenceOptions?: ReferenceOptionMap;
+	attachments?: AttachmentDto[];
+	disabled?: boolean;
+	scope: AnswerValue[];
+}) {
+	const atMax = typeof node.maxItems === "number" && rows.length >= node.maxItems;
+
+	return (
+		<div className="rounded-lg border border-dashed border-line p-2">
+			<div className="mb-2 flex items-center justify-between gap-2">
+				<span className="text-sm font-medium">{node.label}</span>
+				{!disabled && !atMax && (
+					<button
+						type="button"
+						className="tint-emerald rounded-lg border border-tint-border px-2 py-1 text-xs text-tint-fg"
+						onClick={() => onRowsChange([...rows, {}])}
+					>
+						+ افزودن
+					</button>
+				)}
+			</div>
+			{rows.length === 0 && (
+				<p className="text-xs text-fg-faint">موردی ثبت نشده است.</p>
+			)}
+			{rows.map((row, index) => (
+				<div key={index} className="mb-2 rounded-lg bg-surface-sunken p-2 last:mb-0">
+					<div className="mb-1 flex items-center justify-between text-xs text-fg-muted">
+						<span>
+							{node.itemLabel ?? node.label}{" "}
+							{(index + 1).toLocaleString("fa-IR")}
+						</span>
+						{!disabled && (
+							<button
+								type="button"
+								className="text-rose-400"
+								onClick={() =>
+									onRowsChange(rows.filter((_, itemIndex) => itemIndex !== index))}
+							>
+								حذف
+							</button>
+						)}
+					</div>
+					<div className="space-y-2">
+						{node.children.map((child) => (
+							<RenderRowNode
+								key={child.key}
+								node={child}
+								row={row}
+								scope={[...scope, row]}
+								answers={answers}
+								definition={definition}
+								referenceOptions={referenceOptions}
+								attachments={attachments}
+								disabled={disabled}
+								onRowChange={(next) =>
+									onRowsChange(
+										rows.map((item, itemIndex) =>
+											itemIndex === index ? next : item
+										),
+									)}
+							/>
+						))}
+					</div>
+				</div>
+			))}
+		</div>
+	);
+}
+
+/** A node inside a repeatable row: field, group, or a nested repeatable. */
+function RenderRowNode({
+	node,
+	row,
+	scope,
+	answers,
+	definition,
+	referenceOptions,
+	attachments,
+	disabled,
+	onRowChange,
+}: {
+	node: ContentNode;
+	row: Row;
+	scope: AnswerValue[];
+	answers: AnswerTree;
+	definition: FormDefinition;
+	referenceOptions?: ReferenceOptionMap;
+	attachments?: AttachmentDto[];
+	disabled?: boolean;
+	onRowChange: (next: Row) => void;
+}) {
+	if (!isNodeVisible(node, answers, scope)) return null;
+
+	if (node.kind === "group") {
+		return (
+			<div className="space-y-2 rounded-lg border border-line p-2">
+				{node.label && (
+					<span className="text-xs text-fg-muted">{node.label}</span>
+				)}
+				{node.children.map((child) => (
+					<RenderRowNode
+						key={child.key}
+						node={child}
+						row={row}
+						scope={scope}
+						answers={answers}
+						definition={definition}
+						referenceOptions={referenceOptions}
+						attachments={attachments}
+						disabled={disabled}
+						onRowChange={onRowChange}
+					/>
+				))}
+			</div>
+		);
+	}
+
+	if (node.kind === "repeatable") {
+		const rows = Array.isArray(row[node.key]) ? (row[node.key] as Row[]) : [];
+		return (
+			<RepeatableBlock
+				node={node}
+				rows={rows}
+				onRowsChange={(next) => onRowChange({ ...row, [node.key]: next })}
+				answers={answers}
+				definition={definition}
+				referenceOptions={referenceOptions}
+				attachments={attachments}
+				disabled={disabled}
+				scope={scope}
+			/>
+		);
+	}
+
+	const field = node as FieldNode;
+	const options = referenceOptionsFor(field, referenceOptions);
+	const value = row[field.key];
+
+	return (
+		<div>
+			<label className="mb-1 block text-xs font-medium">{field.label}</label>
+			{field.description && (
+				<p className="mb-1 text-[11px] text-fg-muted">{field.description}</p>
+			)}
+			<FieldInput
+				node={field}
+				value={value}
+				options={options}
+				disabled={disabled}
+				attachments={attachments}
+				onChangeValue={(next) => {
+					const updated: Row = { ...row };
+					if (next === undefined) delete updated[field.key];
+					else updated[field.key] = next;
+					onRowChange(updated);
+				}}
+			/>
+		</div>
+	);
+}
+
+/** The control for one field, shared by page-level fields and row fields. */
+function FieldInput({
+	node,
+	value,
+	options,
+	disabled,
+	attachments,
+	onChangeValue,
+}: {
+	node: FieldNode;
+	value: AnswerValue | undefined;
+	options: OptionItem[];
+	disabled?: boolean;
+	attachments?: AttachmentDto[];
+	onChangeValue: (next: AnswerValue | undefined) => void;
+}) {
+	const files = useMemo(() => attachmentIndex(attachments), [attachments]);
+
+	if (node.type === "file") {
+		const resolved = resolveFileAnswer(value, files);
+		return resolved ? (
+			<AnswerFileList files={resolved} />
+		) : (
+			<p className="text-xs text-fg-faint">
+				فایلی برای این فیلد ثبت نشده است.
+			</p>
+		);
+	}
+
+	if (node.type === "location") {
+		return (
+			<p className="rounded-lg border border-line bg-surface-sunken p-2 text-sm text-fg" dir="ltr">
+				{formatLocationValue(value) ?? "ثبت نشده"}
+			</p>
+		);
+	}
+
+	if (node.type === "textarea") {
+		return (
+			<textarea
+				disabled={disabled}
+				className="w-full rounded-lg border border-line p-2 text-sm"
+				value={String(value ?? "")}
+				onChange={(event) => onChangeValue(event.target.value)}
+			/>
+		);
+	}
+
+	if (node.type === "date") {
+		return (
+			<PatrolDateField
+				name={node.key}
+				label=""
+				value={toJalaliDateText(value)}
+				disabled={disabled}
+				onChange={(next) => onChangeValue(fromJalaliDateText(next))}
+			/>
+		);
+	}
+
+	if (node.type === "datetime") {
+		return (
+			<PatrolDateTimeField
+				name={node.key}
+				label=""
+				value={typeof value === "string" ? value : undefined}
+				disabled={disabled}
+				onChange={(next) => onChangeValue(next)}
+			/>
+		);
+	}
+
+	if (node.type === "time") {
+		return (
+			<input
+				disabled={disabled}
+				type="time"
+				className="w-full rounded-lg border border-line p-2 text-sm"
+				value={String(value ?? "")}
+				onChange={(event) => onChangeValue(event.target.value)}
+			/>
+		);
+	}
+
+	if (node.type === "boolean" || options.length > 0) {
+		return (
+			<div className="flex flex-wrap gap-1">
+				{options.map((option) => {
+					const selected = node.type === "multi_select"
+						? Array.isArray(value) && value.includes(option.value)
+						: value === option.value;
+					return (
+						<button
+							key={option.value}
+							type="button"
+							disabled={disabled}
+							onClick={() => {
+								if (disabled) return;
+								if (node.type === "multi_select") {
+									const current = Array.isArray(value)
+										? (value as string[])
+										: [];
+									onChangeValue(
+										selected
+											? current.filter((item) => item !== option.value)
+											: [...current, option.value],
+									);
+									return;
+								}
+								onChangeValue(selected ? undefined : option.value);
+							}}
+							className={[
+								"rounded-lg border px-3 py-1.5 text-xs",
+								selected
+									? "tint-emerald border-tint-border bg-tint-soft text-tint-fg"
+									: "border-line hover:bg-surface-sunken",
+								option.tone === "danger" && !selected
+									? "tint-rose border-tint-border text-tint-fg"
+									: "",
+								disabled ? "cursor-not-allowed opacity-70" : "",
+							].join(" ")}
+						>
+							{option.label}
+						</button>
+					);
+				})}
+			</div>
+		);
+	}
+
+	if (node.options) {
+		return (
+			<p className="text-sm text-fg-muted">
+				گزینه‌ای برای این فیلد در دسترس نیست.
+			</p>
+		);
+	}
+
+	return (
+		<input
+			disabled={disabled}
+			type={node.type === "number" ? "number" : "text"}
+			className="w-full rounded-lg border border-line p-2 text-sm"
+			value={String(value ?? "")}
+			onChange={(event) => onChangeValue(event.target.value)}
+		/>
 	);
 }
 
@@ -466,85 +663,4 @@ function formatLocationValue(value: AnswerValue | undefined): string | null {
 	return `${lat.toLocaleString("fa-IR", { maximumFractionDigits: 5 })}، ${
 		lng.toLocaleString("fa-IR", { maximumFractionDigits: 5 })
 	}`;
-}
-
-function RenderRowField({
-	node,
-	definition,
-	answers,
-	row,
-	referenceOptions,
-	disabled,
-	onRowChange,
-}: {
-	node: ContentNode;
-	definition: FormDefinition;
-	answers: AnswerTree;
-	row: Record<string, AnswerValue>;
-	referenceOptions?: ReferenceOptionMap;
-	disabled?: boolean;
-	onRowChange: (next: Record<string, AnswerValue>) => void;
-}) {
-	const resolved = findNodeIn(definition, node.key);
-	if (!resolved || resolved.kind !== "field") return null;
-	if (!isNodeVisible(resolved, answers, [row])) return null;
-
-	const options = referenceOptionsFor(resolved, referenceOptions);
-	const value = row[resolved.key];
-
-	return (
-		<div>
-			<label className="mb-1 block text-xs font-medium">
-				{resolved.label}
-			</label>
-			{options.length > 0 ? (
-				<div className="flex flex-wrap gap-1">
-					{options.map((option) => (
-						<button
-							key={option.value}
-							type="button"
-							disabled={disabled}
-							onClick={() => {
-								if (disabled) return;
-								if (resolved.type === "multi_select") {
-									const current = Array.isArray(value)
-										? (value as string[])
-										: [];
-									const selected = current.includes(option.value);
-									onRowChange({
-										...row,
-										[resolved.key]: selected
-											? current.filter((item) => item !== option.value)
-											: [...current, option.value],
-									});
-									return;
-								}
-								onRowChange({ ...row, [resolved.key]: option.value });
-							}}
-							className={[
-								"rounded border px-2 py-1 text-[11px]",
-								Array.isArray(value)
-									? value.includes(option.value)
-										? "border-emerald-400/40 bg-emerald-400/10"
-										: "border-line"
-									: value === option.value
-									? "border-emerald-400/40 bg-emerald-400/10"
-									: "border-line",
-							].join(" ")}
-						>
-							{option.label}
-						</button>
-					))}
-				</div>
-			) : (
-				<input
-					disabled={disabled}
-					className="w-full rounded border border-line p-1.5 text-xs"
-					value={String(value ?? "")}
-					onChange={(event) =>
-						onRowChange({ ...row, [resolved.key]: event.target.value })}
-				/>
-			)}
-		</div>
-	);
 }
