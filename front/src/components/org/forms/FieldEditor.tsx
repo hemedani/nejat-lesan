@@ -80,6 +80,8 @@ export function FieldEditor({
 	const selectedModel = referenceModels.models.find(
 		(model) => model.model === currentModel,
 	);
+	const manualItems =
+		node.options?.kind === "reference" ? node.options.manualItems ?? [] : [];
 
 	const hasOptions =
 		OPTION_BEARING_TYPES.includes(node.type) && node.type !== "reference";
@@ -132,7 +134,7 @@ export function FieldEditor({
 			</label>
 
 			{node.type === "reference" && (
-				<label className="block">
+				<div className="block">
 					<span className="mb-1 block text-sm font-medium">مدل مرجع</span>
 					<select
 						className="w-full rounded-lg border border-line bg-surface-sunken p-2 text-sm"
@@ -150,15 +152,29 @@ export function FieldEditor({
 							</option>
 						))}
 					</select>
-					{selectedModel && !selectedModel.hasRecords && (
+					{selectedModel && !selectedModel.hasRecords && manualItems.length === 0 && (
 						<span className="mt-1 block text-xs text-warning-fg">
 							این مدل هیچ رکوردی ندارد؛ گزینه‌ای برای نمایش وجود نخواهد داشت و
 							فعال‌سازی فرم تا افزودن رکورد ممکن نیست.
 						</span>
 					)}
 					<span className="mt-1 block text-xs text-fg-muted">
-						گزینه‌ها از همین مدل در سرور خوانده می‌شوند و نباید دستی وارد شوند.
+						رکوردهای مدل مرجع از سرور خوانده می‌شوند؛ برای کاتالوگ‌های
+						پشتیبانی‌شده می‌توانید گزینه‌های دستی هم اضافه کنید.
 					</span>
+					{selectedModel && !selectedModel.manualAllowed && (
+						<span className="mt-1 block text-xs text-fg-muted">
+							این مدل گزینه دستی نمی‌پذیرد.
+						</span>
+					)}
+					{selectedModel &&
+						!selectedModel.manualAllowed &&
+						manualItems.length > 0 && (
+							<span className="mt-1 block rounded-lg border border-line bg-surface-sunken px-2 py-1.5 text-xs text-warning-fg">
+								این مدل گزینه دستی نمی‌پذیرد؛ گزینه‌های دستی موجود را حذف کنید یا
+								مدل دیگری انتخاب کنید.
+							</span>
+						)}
 					<span className="mt-2 block rounded-lg border border-line bg-surface-sunken px-2 py-1.5 text-xs text-fg-muted">
 						<strong className="text-fg">منبع گزینه‌ها:</strong> از مدل «
 						{currentModel
@@ -175,7 +191,10 @@ export function FieldEditor({
 							</>
 						)}
 					</span>
-				</label>
+					{selectedModel?.manualAllowed && (
+						<ManualOptionsEditor node={node} onPatch={onPatch} />
+					)}
+				</div>
 			)}
 
 			{node.binding && node.binding.kind !== "dynamic" && (
@@ -287,8 +306,113 @@ export function FieldEditor({
 	);
 }
 
-const currentValues = (node: FieldNode): string[] =>
-	node.options?.kind === "literal" ? (node.options.items ?? []).map((item) => item.value) : [];
+const currentValues = (node: FieldNode): string[] => {
+	if (node.options?.kind === "literal") {
+		return (node.options.items ?? []).map((item) => item.value);
+	}
+	if (node.options?.kind === "reference") {
+		return (node.options.manualItems ?? []).map((item) => item.value);
+	}
+	return [];
+};
+
+// ---------------------------------------------------------------------------
+
+function newManualOptionValue(): string {
+	const bytes = crypto.getRandomValues(new Uint8Array(12));
+	return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function ManualOptionsEditor({
+	node,
+	onPatch,
+}: {
+	node: FieldNode;
+	onPatch: (patch: Partial<FieldNode>) => void;
+}) {
+	const items: OptionItem[] =
+		node.options?.kind === "reference" ? node.options.manualItems ?? [] : [];
+
+	const write = (next: OptionItem[]) => {
+		if (node.options?.kind !== "reference") return;
+		const base = { ...node.options };
+		if (next.length === 0) {
+			delete base.manualItems;
+			onPatch({ options: base });
+			return;
+		}
+		onPatch({ options: { ...base, manualItems: next } });
+	};
+
+	return (
+		<div className="mt-2 rounded-lg border border-line p-3">
+			<div className="mb-2 flex items-center justify-between">
+				<span className="text-sm font-medium">گزینه‌های دستی</span>
+				<button
+					type="button"
+					className="text-sm text-success-fg hover:underline"
+					onClick={() =>
+						write([
+							...items,
+							{
+								value: newManualOptionValue(),
+								label: `گزینه دستی ${items.length + 1}`,
+								tone: "normal",
+							},
+						])
+					}
+				>
+					+ افزودن گزینه دستی
+				</button>
+			</div>
+
+			{items.length === 0 ? (
+				<p className="text-sm text-fg-muted">
+					هنوز گزینه دستی تعریف نشده است.
+				</p>
+			) : (
+				<ul className="space-y-2">
+					{items.map((item, index) => (
+						<li key={item.value} className="flex items-center gap-2">
+							<MyInput
+								value={item.label}
+								onValueChange={(value) => {
+									const next = [...items];
+									next[index] = { ...item, label: value };
+									write(next);
+								}}
+								placeholder="عنوان گزینه"
+							/>
+							<select
+								className="rounded-lg border border-line p-2 text-sm"
+								value={item.tone ?? "normal"}
+								onChange={(event) => {
+									const next = [...items];
+									next[index] = {
+										...item,
+										tone: event.target.value as OptionItem["tone"],
+									};
+									write(next);
+								}}
+							>
+								<option value="normal">معمولی</option>
+								<option value="warn">هشدار</option>
+								<option value="danger">خطر</option>
+							</select>
+							<button
+								type="button"
+								className="text-sm text-danger-fg hover:underline"
+								onClick={() => write(items.filter((_, i) => i !== index))}
+							>
+								حذف
+							</button>
+						</li>
+					))}
+				</ul>
+			)}
+		</div>
+	);
+}
 
 // ---------------------------------------------------------------------------
 

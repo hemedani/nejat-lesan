@@ -10,6 +10,8 @@ export interface ReferenceModelInfo {
   hasRecords: boolean;
   /** Number of records available as options. */
   count: number;
+  /** Whether the field may also declare authored manual options. */
+  manualAllowed: boolean;
 }
 
 /**

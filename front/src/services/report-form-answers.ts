@@ -8,6 +8,7 @@ import {
   findNode,
   isEmptyAnswer,
   LEGACY_ACCIDENT_OPTION_ALIASES,
+  mergeReferenceOptions,
   normalizeLiteralAnswers,
   rebuildAnswers,
   resolvePath,
@@ -144,13 +145,17 @@ export function mapReferenceValue(
 ): AnswerValue {
   if (field.options?.kind !== "reference") return raw;
   const options = referenceOptions[field.options.model] ?? [];
-  if (options.length === 0) return raw;
-  const byId = new Set(options.map((option) => option._id));
+  const merged = mergeReferenceOptions(
+    field.options,
+    options.map((option) => ({ value: option._id, label: option.name })),
+  );
+  if (merged.length === 0) return raw;
+  const byId = new Set(merged.map((item) => item.value));
   const byName = new Map(
-    options.map((option) => [normaliseText(option.name), option._id]),
+    merged.map((item) => [normaliseText(item.label), item.value]),
   );
   const byTokens = new Map(
-    options.map((option) => [tokenKey(option.name), option._id]),
+    merged.map((item) => [tokenKey(item.label), item.value]),
   );
   const mapOne = (value: unknown): unknown => {
     if (typeof value !== "string" || !value.trim()) return value;

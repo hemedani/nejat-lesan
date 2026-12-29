@@ -2,6 +2,7 @@ import {
   equipmentComponentById,
   isEmptyAnswer,
   isNodeVisible,
+  mergeReferenceOptions,
 } from "@forms";
 import type {
   AnswerTree,
@@ -423,12 +424,12 @@ const displayFieldValue = (
 
   if (field.options?.kind === "reference") {
     const list = ctx.referenceOptions?.[field.options.model] ?? [];
-    const allowed = field.options.allowedIds;
-    const candidates =
-      allowed && allowed.length > 0
-        ? list.filter((option) => allowed.includes(option._id))
-        : list;
-    const lookup = new Map(candidates.map((option) => [option._id, option.name]));
+    const mappedModelItems = list.map((option) => ({
+      value: option._id,
+      label: option.name,
+    }));
+    const items = mergeReferenceOptions(field.options, mappedModelItems);
+    const lookup = new Map(items.map((item) => [item.value, item.label]));
     return {
       text: formatScalarList(value, (raw) => lookup.get(raw) ?? raw),
     };

@@ -11,6 +11,7 @@ import type {
 } from "@forms";
 import {
 	isNodeVisible,
+	mergeReferenceOptions,
 	resolveOptions,
 	validateForm,
 	visiblePages,
@@ -66,15 +67,15 @@ export function referenceOptionsFor(
 	if (node.kind !== "field") return [];
 	if (node.options?.kind === "literal") return node.options.items ?? [];
 	if (node.options?.kind === "reference") {
-		const all = referenceOptions?.[node.options.model] ?? [];
-		const allowed = node.options.allowedIds;
-		const narrowed = allowed && allowed.length > 0
-			? all.filter((option) => allowed.includes(option._id))
-			: all;
-		return narrowed.map((option) => ({
-			value: option._id,
-			label: option.name,
-		}));
+		const modelItems = (referenceOptions?.[node.options.model] ?? []).map(
+			(option) => ({ value: option._id, label: option.name }),
+		);
+		const merged = mergeReferenceOptions(node.options, modelItems);
+		return resolveOptions(
+			{ ...node, options: { kind: "literal", items: merged } },
+			answers ?? {},
+			scope,
+		);
 	}
 	if (node.type === "boolean") {
 		return [{ value: "بله", label: "بله" }, { value: "خیر", label: "خیر" }];
