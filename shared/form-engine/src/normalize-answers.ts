@@ -14,6 +14,7 @@
  */
 
 import { equipmentTypeById } from "./equipment-catalog.ts";
+import { normalizeOptionLabel } from "./option-labels.ts";
 import { parsePath, resolvePath, resolveScoped } from "./paths.ts";
 import { walkNodes } from "./traverse.ts";
 import type {
@@ -27,12 +28,6 @@ export type LiteralAnswerAliases = Record<
 	string,
 	Record<string, string>
 >;
-
-const normaliseText = (value: string): string =>
-	value
-		.replace(/ي/g, "ی")
-		.replace(/ك/g, "ک")
-		.replace(/[\u200c\u200e\u200f\s]+/g, "");
 
 const cloneAnswer = (value: AnswerValue): AnswerValue => {
 	if (Array.isArray(value)) return value.map(cloneAnswer);
@@ -107,9 +102,9 @@ export const normalizeLiteralAnswers = (
 				return;
 			}
 			const raw = current;
-			const normalised = normaliseText(raw);
+			const normalised = normalizeOptionLabel(raw);
 			const byLabel = type.components.find((item) =>
-				normaliseText(item.label) === normalised
+				normalizeOptionLabel(item.label) === normalised
 			);
 			if (byLabel) {
 				updates.push({ path: meta.instancePath, value: byLabel.component_id });
@@ -144,18 +139,18 @@ export const normalizeLiteralAnswers = (
 		const byValue = new Set(items.map((item) => item.value));
 		const byLabel = new Map<string, string>();
 		for (const item of items) {
-			const key = normaliseText(item.label);
+			const key = normalizeOptionLabel(item.label);
 			if (!byLabel.has(key)) byLabel.set(key, item.value);
 		}
 		const fieldAliases = aliases[meta.path] ?? aliases[field.key] ?? {};
 		const aliasByText = new Map<string, string>();
 		for (const [label, value] of Object.entries(fieldAliases)) {
-			aliasByText.set(normaliseText(label), value);
+			aliasByText.set(normalizeOptionLabel(label), value);
 		}
 
 		const mapValue = (raw: string): string | undefined => {
 			if (byValue.has(raw)) return undefined;
-			const normalised = normaliseText(raw);
+			const normalised = normalizeOptionLabel(raw);
 			const alias = aliasByText.get(normalised);
 			if (alias !== undefined && byValue.has(alias) && alias !== raw) {
 				return alias;

@@ -88,6 +88,8 @@ export type OptionSource =
 		model: string;
 		/** Empty = all records. Whitelists are stripped from client responses. */
 		allowedIds?: string[];
+		/** Authored choices with temporary lowercase 24-hex values. */
+		manualItems?: OptionItem[];
 	}
 	| { kind: "derived"; rule: Rule }
 	| {

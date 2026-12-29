@@ -75,11 +75,14 @@ export type { NodeMeta, WalkVisitor } from "./traverse.ts";
 export {
 	isNodeRequired,
 	isNodeVisible,
+	mergeReferenceOptions,
 	resolveOptions,
 	visibleNodeKeys,
 	visiblePages,
 	visibleSections,
 } from "./conditions.ts";
+
+export { normalizeOptionLabel } from "./option-labels.ts";
 
 export { toLatinNumber, validateForm } from "./validate.ts";
 

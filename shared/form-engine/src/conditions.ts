@@ -10,6 +10,7 @@
  */
 
 import { equipmentTypeById } from "./equipment-catalog.ts";
+import { normalizeOptionLabel } from "./option-labels.ts";
 import { resolveScoped } from "./paths.ts";
 import { evalRule } from "./rules.ts";
 import type {
@@ -61,8 +62,8 @@ export const isNodeRequired = (
  *
  * Resolution order:
  *  1. no `options` → nothing to choose from
- *  2. `reference` source → empty here; the client merges cached backend options,
- *     so the engine never invents ids it cannot verify
+ *  2. `reference` source → its authored `manualItems`; the client merges cached
+ *     backend options with these through `mergeReferenceOptions`
  *  3. `optionsFilter.mode === "static"` → intersect with the fixed value list
  *  4. `optionsFilter.mode === "dynamic"` → show the listed values only while the
  *     rule holds, so a dependent field's options genuinely change with earlier answers
@@ -90,6 +91,39 @@ export const resolveOptions = (
 };
 
 /**
+ * Combine a reference model's records with its authored manual items.
+ *
+ * `allowedIds` still bounds the model records only. Every allowed model row is
+ * preserved in its original order, even when labels normalise equal — catalog
+ * models can hold legitimate duplicate names. Model records come first: manual
+ * items whose normalised label matches a kept model row are suppressed, and
+ * duplicate manual labels keep only the first.
+ */
+export const mergeReferenceOptions = (
+	source: Extract<OptionSource, { kind: "reference" }>,
+	modelOptions: OptionItem[],
+): OptionItem[] => {
+	const allowed = source.allowedIds && source.allowedIds.length > 0
+		? new Set(source.allowedIds)
+		: null;
+	const modelLabels = new Set<string>();
+	const merged: OptionItem[] = [];
+	for (const item of modelOptions) {
+		if (allowed && !allowed.has(item.value)) continue;
+		merged.push(item);
+		modelLabels.add(normalizeOptionLabel(item.label));
+	}
+	const seenManual = new Set<string>();
+	for (const item of source.manualItems ?? []) {
+		const key = normalizeOptionLabel(item.label);
+		if (modelLabels.has(key) || seenManual.has(key)) continue;
+		seenManual.add(key);
+		merged.push(item);
+	}
+	return merged;
+};
+
+/**
  * Turn an option source into concrete items.
  *
  * A catalog source reads the sibling type field from the current scope, so a
@@ -102,6 +136,7 @@ const baseOptions = (
 	scope: AnswerValue[],
 ): OptionItem[] => {
 	if (source.kind === "literal") return source.items ?? [];
+	if (source.kind === "reference") return source.manualItems ?? [];
 	if (source.kind === "catalog_components") {
 		const typePath = source.typePath;
 		if (typeof typePath !== "string" || typePath === "") return [];

@@ -290,21 +290,23 @@ const validateValue = (
 	// with the live answers is what makes "changing an earlier answer invalidates
 	// this one" actually work. This runs even without validation rules: a choice
 	// field with options must not accept a key its definition never offered.
-	const options = resolveOptions(field, answers, scope as AnswerValue[]);
-	const optionValues = new Set(options.map((option) => option.value));
-	if (optionValues.size > 0) {
-		const chosen = Array.isArray(value) ? value : [value];
-		const invalid = chosen.some(
-			(item) => typeof item === "string" && !optionValues.has(item),
-		);
-		if (invalid) {
-			addError(
-				field,
-				instancePath,
-				rules?.message ?? "گزینه انتخابی معتبر نیست.",
-				"",
+	if (field.options?.kind !== "reference") {
+		const options = resolveOptions(field, answers, scope as AnswerValue[]);
+		const optionValues = new Set(options.map((option) => option.value));
+		if (optionValues.size > 0) {
+			const chosen = Array.isArray(value) ? value : [value];
+			const invalid = chosen.some(
+				(item) => typeof item === "string" && !optionValues.has(item),
 			);
-			return;
+			if (invalid) {
+				addError(
+					field,
+					instancePath,
+					rules?.message ?? "گزینه انتخابی معتبر نیست.",
+					"",
+				);
+				return;
+			}
 		}
 	}
 
