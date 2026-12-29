@@ -172,6 +172,12 @@ export function OrgIndexView() {
 
               <div className="mt-4 space-y-2 border-t border-line pt-3 text-xs text-fg-muted">
                 <div className="flex items-center justify-between">
+                  <span>نوع سازمان</span>
+                  <span className="text-fg">
+                    {org.organization_type === "inter_city" ? "بین‌شهری" : "درون‌شهری"}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
                   <span>جاده/آزادراه</span>
                   <span className="text-fg">{org.road?.name || "—"}</span>
                 </div>

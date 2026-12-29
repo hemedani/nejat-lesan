@@ -12,13 +12,14 @@ import { gets as getProvincesAction } from "@/app/actions/province/gets";
 import { gets as getCitiesAction } from "@/app/actions/city/gets";
 import { getUsers } from "@/app/actions/user/getUsers";
 import { unwrapApiResponse, getPatrolErrorMessage } from "@/utils/api-response";
-import type { OrganizationListItem } from "@/services/org-projections";
+import type { OrganizationListItem, OrganizationType } from "@/services/org-projections";
 import GeoPointPicker, { type GeoPoint } from "@/components/maps/GeoPointPicker";
 import { PanelCard } from "@/components/patrol/ui";
 import { Button } from "@/components/atoms/Button";
 import MyInput from "@/components/atoms/MyInput";
 import RefSelect, { type RefOption } from "@/components/atoms/RefSelect";
 import ToggleSwitch from "@/components/atoms/ToggleSwitch";
+import SelectBox from "@/components/atoms/Select";
 
 type RoadOption = {
   _id: string;
@@ -34,6 +35,11 @@ export type OrganizationFormProps = {
   /** `null` یعنی ساختِ تازه. */
   organization: OrganizationListItem | null;
 };
+
+const ORGANIZATION_TYPE_OPTIONS = [
+  { value: "intra_city", label: "درون‌شهری (شهرداری / محدوده شهری)" },
+  { value: "inter_city", label: "بین‌شهری (آزادراه / راه بین‌شهری)" },
+];
 
 /** ایران — قاب نقشه پیش از اینکه نقطه‌ای انتخاب شود. */
 const FALLBACK_CENTER = { lat: 32.4279, lng: 53.688 };
@@ -74,7 +80,11 @@ export function OrganizationForm({ organization }: OrganizationFormProps) {
   const [name, setName] = useState(organization?.name ?? "");
   const [enName, setEnName] = useState(organization?.enName ?? "");
   const [description, setDescription] = useState(organization?.description ?? "");
+  const [organizationType, setOrganizationType] = useState<OrganizationType>(
+    organization?.organization_type ?? "intra_city",
+  );
   const [isActive, setIsActive] = useState(organization?.is_active ?? true);
+  const interCity = organizationType === "inter_city";
   const [road, setRoad] = useState<RefOption | null>(
     organization?.road?._id
       ? { value: organization.road._id, label: organization.road.name }
@@ -229,7 +239,7 @@ export function OrganizationForm({ organization }: OrganizationFormProps) {
       setNameError("نام سازمان الزامی است.");
       return;
     }
-    if (province && !city) {
+    if (!interCity && province && !city) {
       setCityError("شهر سازمان را انتخاب کنید");
       return;
     }
@@ -252,13 +262,14 @@ export function OrganizationForm({ organization }: OrganizationFormProps) {
               name: name.trim(),
               enName: enName.trim(),
               description: description.trim(),
+              organization_type: organizationType,
               is_active: isActive,
               // نقطه و بزرگ‌نمایی روی update اختیاری‌اند، پس مقدارِ خالی
               // یعنی «پاک کن» — حذفِ کلید یعنی «نگه دار».
               location: location ?? undefined,
               location_zoom: location ? parsedZoom : undefined,
               ...(province ? { provinceId: province.value } : {}),
-              ...(city ? { cityId: city.value } : {}),
+              ...(!interCity && city ? { cityId: city.value } : {}),
               ...(head ? { headId: head.value } : {}),
             },
           })
@@ -268,11 +279,12 @@ export function OrganizationForm({ organization }: OrganizationFormProps) {
               name: name.trim(),
               enName: enName.trim() || undefined,
               description: description.trim() || undefined,
+              organization_type: organizationType,
               is_active: isActive,
               location: location ?? undefined,
               location_zoom: location ? parsedZoom : undefined,
               ...(province ? { provinceId: province.value } : {}),
-              ...(city ? { cityId: city.value } : {}),
+              ...(!interCity && city ? { cityId: city.value } : {}),
               ...(road ? { roadId: road.value } : {}),
               ...(head ? { headId: head.value } : {}),
             },
@@ -296,6 +308,22 @@ export function OrganizationForm({ organization }: OrganizationFormProps) {
     <form className="space-y-5" onSubmit={handleSubmit}>
       <PanelCard title="مشخصات سازمان">
         <div className="grid gap-4 md:grid-cols-2">
+          <SelectBox
+            label="نوع سازمان"
+            name="org-organization-type"
+            clearable={false}
+            onValueChange={(value) => {
+              if (!value) return;
+              const next = value as OrganizationType;
+              setOrganizationType(next);
+              if (next === "inter_city") {
+                setCity(null);
+                setCityError(undefined);
+              }
+            }}
+            options={ORGANIZATION_TYPE_OPTIONS}
+            value={organizationType}
+          />
           <MyInput
             errMsg={codeError}
             label="کد سازمان"
@@ -342,7 +370,7 @@ export function OrganizationForm({ organization }: OrganizationFormProps) {
                   label: picked.province.name,
                 });
               }
-              if (picked?.city?._id && picked.city.name) {
+              if (!interCity && picked?.city?._id && picked.city.name) {
                 setCity({ value: picked.city._id, label: picked.city.name });
               }
             }}
@@ -372,19 +400,21 @@ export function OrganizationForm({ organization }: OrganizationFormProps) {
             placeholder="انتخاب استان"
             value={province}
           />
-          <RefSelect
-            disabled={!province}
-            errorMessage={cityError}
-            instanceId="org-city"
-            label="شهر"
-            onChange={setCity}
-            onFilter={(input) =>
-              cityOptions.filter((o) => o.label.includes(input)).slice(0, 30)
-            }
-            options={cityOptions}
-            placeholder={province ? "انتخاب شهر" : "ابتدا استان را انتخاب کنید"}
-            value={city}
-          />
+          {!interCity && (
+            <RefSelect
+              disabled={!province}
+              errorMessage={cityError}
+              instanceId="org-city"
+              label="شهر"
+              onChange={setCity}
+              onFilter={(input) =>
+                cityOptions.filter((o) => o.label.includes(input)).slice(0, 30)
+              }
+              options={cityOptions}
+              placeholder={province ? "انتخاب شهر" : "ابتدا استان را انتخاب کنید"}
+              value={city}
+            />
+          )}
           <RefSelect
             instanceId="org-head"
             label="سرپرست سازمان (اختیاری)"
@@ -397,6 +427,13 @@ export function OrganizationForm({ organization }: OrganizationFormProps) {
             value={head}
           />
         </div>
+
+        {interCity && (
+          <p className="mt-2 text-xs text-fg-faint">
+            سازمان بین‌شهری شهر، منطقه شهری، منطقه ترافیکی و منطقه آلودگی هوا ندارد؛
+            فقط استان (و در صورت وجود، جاده/آزادراه) را تعیین کنید.
+          </p>
+        )}
 
         {isEdit && road && (
           <p className="mt-2 text-xs text-fg-faint">

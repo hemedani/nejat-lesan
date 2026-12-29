@@ -3,6 +3,7 @@ import {
 	array,
 	boolean,
 	defaulted,
+	enums,
 	number,
 	object,
 	optional,
@@ -12,6 +13,18 @@ import {
 } from "@deps";
 import { createUpdateAt } from "../utils/createUpdateAt.ts";
 import { geoJSONStruct, user_excludes } from "@model";
+
+/**
+ * نوع سازمان:
+ * - `intra_city` (درون‌شهری): شهرداری/سازمان مستقر در محدوده شهر؛ شهر، منطقه
+ *   شهری، منطقه ترافیکی و منطقه آلودگی هوا برای آن معنا دارد.
+ * - `inter_city` (بین‌شهری): آزادراه/راه بین‌شهری؛ این چهار مورد را ندارد.
+ *
+ * غیاب فیلد روی سازمان‌های قدیمی به معنی `intra_city` است.
+ */
+export const organization_type_values = ["intra_city", "inter_city"] as const;
+export const organization_type_enum = enums([...organization_type_values]);
+export type OrganizationType = (typeof organization_type_values)[number];
 
 /**
  * Organization — هر راه/بزرگراه/آزادراه یا شهرداری یک سازمان.
@@ -26,6 +39,7 @@ export const organization_pure = {
 	name: string(), // نام آزادراه / سازمان
 	enName: optional(string()),
 	description: optional(string()),
+	organization_type: optional(organization_type_enum),
 	is_active: defaulted(boolean(), true),
 	// مرکز عملیاتی سازمان: نقطه‌ای که نقشه‌ی اپلیکیشن مأمور با آن باز می‌شود
 	// (وقتی GPS در دسترس نیست) و از آن «مرکز سازمان» زده می‌شود.

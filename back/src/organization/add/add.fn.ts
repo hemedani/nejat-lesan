@@ -18,6 +18,13 @@ export const addFn: ActFn = async (body) => {
 		...rest
 	} = set;
 
+	const organizationType = (rest.organization_type as string | undefined) ??
+		"intra_city";
+	rest.organization_type = organizationType;
+	// سازمان بین‌شهری «شهر» ندارد: نه از ورودی می‌پذیریم و نه از راه پر می‌کنیم.
+	const interCity = organizationType === "inter_city";
+	if (interCity) cityId = undefined;
+
 	const relations: Record<string, any> = {
 		registrer: {
 			_ids: user._id,
@@ -36,7 +43,7 @@ export const addFn: ActFn = async (body) => {
 		if (!provinceId && roadDoc.province?._id) {
 			provinceId = roadDoc.province._id.toString();
 		}
-		if (!cityId && roadDoc.city?._id) {
+		if (!interCity && !cityId && roadDoc.city?._id) {
 			cityId = roadDoc.city._id.toString();
 		}
 		relations.road = {

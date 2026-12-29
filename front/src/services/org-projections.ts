@@ -12,6 +12,7 @@ export const organizationListItemProjection = {
   name: 1,
   enName: 1,
   description: 1,
+  organization_type: 1,
   is_active: 1,
   module_flags: 1,
   location: 1,
@@ -131,12 +132,16 @@ export const accidentProcessListItemProjection = {
   },
 } satisfies ProcessGetsGet;
 
+export type OrganizationType = "intra_city" | "inter_city";
+
 export type OrganizationListItem = {
   _id: string;
   code: string;
   name: string;
   enName?: string;
   description?: string;
+  /** غیاب فیلد روی سازمان‌های قدیمی یعنی `intra_city`. */
+  organization_type?: OrganizationType;
   is_active: boolean;
   module_flags?: { key: string; enabled: boolean }[];
   /** GeoJSON Point — ترتیب سیم [longitude, latitude] است. */

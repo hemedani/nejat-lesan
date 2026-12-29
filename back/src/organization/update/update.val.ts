@@ -7,7 +7,7 @@ import {
 	string,
 } from "@deps";
 import { selectStruct } from "../../../mod.ts";
-import { geoJSONStruct } from "@model";
+import { geoJSONStruct, organization_type_enum } from "@model";
 
 export const updateValidator = () => {
 	return object({
@@ -17,6 +17,7 @@ export const updateValidator = () => {
 			name: optional(string()),
 			enName: optional(string()),
 			description: optional(string()),
+			organization_type: optional(organization_type_enum),
 			is_active: optional(boolean()),
 			location: optional(geoJSONStruct("Point")),
 			location_zoom: optional(number()),
