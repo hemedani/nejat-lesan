@@ -1,5 +1,14 @@
 # LESEN - Traffic Management System Context
 
+## 📋 AI Agent Rules
+
+**Before changing anything in any area of this project (frontend, backend, mobile, etc.), you MUST first read and follow the `AGENTS.md` file relevant to that area.**
+
+- Locate the `AGENTS.md` for the directory you are about to modify (for example, `back/AGENTS.md`, `front/AGENTS.md`, etc.).
+- Read it carefully and follow all rules defined there, especially framework-specific guidance (e.g., the Lesan rules for the backend).
+- These rules apply even when the project is opened from the root directory.
+- As an example, when making backend changes from the project root, first read `/Users/syd/work/madani/nejat/lesan/back/AGENTS.md` and follow the backend rules.
+
 ## 🌟 Project Overview
 
 LESEN is a comprehensive traffic management and accident reporting system built with a microservices architecture. The project combines a Deno-based backend API service with a Next.js frontend application to provide tools for managing traffic zones, road conditions, vehicles, and accident records.
