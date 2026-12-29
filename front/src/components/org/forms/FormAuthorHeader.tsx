@@ -12,7 +12,7 @@ import { ScopePicker } from "@/components/system/ScopePicker";
  */
 export function FormAuthorHeader() {
 	const viewer = usePanelViewer();
-	const { needsOrgSelection, orgName } = usePanelScope();
+	const { isManagerScope, orgName } = usePanelScope();
 	const home = getDefaultPanel(viewer);
 
 	return (
@@ -33,8 +33,8 @@ export function FormAuthorHeader() {
 					</div>
 				</div>
 
-				{/* Ghost/Manager hold no org role, so they pick one to author into. */}
-				{needsOrgSelection ? (
+				{/* Ghost/Manager hold no org role, so they always pick one to author into. */}
+				{isManagerScope ? (
 					<ScopePicker scopeKind="organization" />
 				) : (
 					<span className="tint-blue rounded-full border border-tint-border bg-tint-soft px-3 py-1.5 text-xs text-tint-fg">
