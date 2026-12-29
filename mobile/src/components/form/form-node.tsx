@@ -11,10 +11,11 @@ import type {
   OptionItem,
   RepeatableNode,
 } from '@forms';
-import { evalRule, isNodeRequired, isNodeVisible, resolveOptions } from '@forms';
+import { evalRule, isNodeRequired, isNodeVisible } from '@forms';
 import type { ReferenceOption } from '@/api/form-definition';
 import { addNestedRow, instancePathOf, readRows, removeNestedRow, setFieldAnswer, setRowFieldAnswer, shouldConfirmChange } from '@/domain/form-state';
 import { isDateTimeFieldType } from '@/domain/form-datetime';
+import { resolveFieldOptionItems } from '@/domain/form-options';
 import { ChipsRow, ErrorText, FieldLabel, FormInput } from '@/components/form-fields';
 import { CardShell } from '@/components/form-fields';
 import { DamageCard } from '@/components/form/damage-card';
@@ -445,49 +446,20 @@ function Field({
 /**
  * Options for a field right now.
  *
- * `resolveOptions` already applies any `optionsFilter`, so this is the narrowed
- * list — a field conditioned on another answer genuinely offers different
- * choices. A `reference` source resolves against the option map the backend
- * sent, cached for offline use.
+ * The shared engine resolves the merged reference list (model records plus
+ * authored manual items, deduplicated) and applies any `optionsFilter`, so a
+ * field conditioned on another answer genuinely offers different choices.
  */
 const useOptionItems = (
   node: FieldNode,
   answers: AnswerTree,
   options: Record<string, ReferenceOption[]>,
   scope: AnswerValue[],
-): OptionItem[] => {
-  return useMemo(() => {
-    if (node.type === 'boolean' && !node.options) {
-      return [
-        { value: 'بله', label: 'بله' },
-        { value: 'خیر', label: 'خیر' },
-      ];
-    }
-    if (node.options?.kind === 'reference') {
-      const all = options[node.options.model] ?? [];
-      const allowed = node.options.allowedIds;
-      const narrowed = allowed && allowed.length > 0
-        ? all.filter((option) => allowed.includes(option._id))
-        : all;
-      // The narrowing filter still applies on top of the whitelist.
-      return resolveOptions(
-        {
-          ...node,
-          options: {
-            kind: 'literal',
-            items: narrowed.map((option) => ({
-              value: option._id,
-              label: option.name,
-            })),
-          },
-        },
-        answers,
-        scope,
-      );
-    }
-    return resolveOptions(node, answers, scope);
-  }, [node, answers, options, scope]);
-};
+): OptionItem[] =>
+  useMemo(
+    () => resolveFieldOptionItems(node, answers, options, scope),
+    [node, answers, options, scope],
+  );
 
 const ReferenceField = ({
   node,
