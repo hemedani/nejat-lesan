@@ -15,7 +15,7 @@ import {
   normalizeLiteralAnswers,
   validateForm,
 } from "@forms";
-import { getPatrolForm } from "@/app/actions/form_definition/getForPatrol";
+import { loadPatrolForm } from "@/services/patrol-form-cache";
 import { reviewUpdateFormAnswers } from "@/app/actions/accident/reviewUpdateFormAnswers";
 import { reviewUpdateIncidentReportFormAnswers } from "@/app/actions/incident_report/reviewUpdateFormAnswers";
 import {
@@ -80,24 +80,19 @@ export const FormAnswersEditor = forwardRef<
     setLoading(true);
     setLoadError(false);
     const orgId = organizationId ?? report.organization?._id;
-    void getPatrolForm({
-      set: {
-        formKind: source,
-        definitionId: formDefinitionId,
-        ...(orgId ? { orgId } : {}),
-      } as never,
+    void loadPatrolForm({
+      formKind: source,
+      definitionId: formDefinitionId,
+      orgId,
     })
-      .then((result) => {
+      .then((payload) => {
         if (cancelled) return;
-        if (!result.success || !result.body?.form) {
+        if (!payload?.form) {
           setLoadError(true);
           return;
         }
-        setDefinition(result.body.form.definition as FormDefinition);
-        setReferenceOptions(result.body.options);
-      })
-      .catch(() => {
-        if (!cancelled) setLoadError(true);
+        setDefinition(payload.form.definition as FormDefinition);
+        setReferenceOptions(payload.options);
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
