@@ -10,12 +10,20 @@
  */
 
 import { useEffect, useState } from "react";
-import type { FieldNode, FormIconName, OptionItem } from "@forms";
+import type {
+	ContentNode,
+	FieldNode,
+	FormDefinition,
+	FormIconName,
+	OptionItem,
+} from "@forms";
 import {
 	FIELD_TYPE_LABELS,
 	OPTION_BEARING_TYPES,
 	REFERENCE_MODEL_LABELS,
 	allFieldKeys,
+	remapFieldOptionValueReferences,
+	updateNode,
 	type FormKind,
 } from "./form-types";
 import { getReferenceModels, type ReferenceModelInfo } from "@/app/actions/form_definition/getReferenceModels";
@@ -28,6 +36,8 @@ import { RuleEditor } from "./RuleEditor";
 import { IconPicker } from "./IconPicker";
 import { BindingEditor } from "./BindingEditor";
 import MyInput from "@/components/atoms/MyInput";
+import SelectBox from "@/components/atoms/Select";
+import RefSelect, { type RefOption } from "@/components/atoms/RefSelect";
 
 /**
  * The models a `reference` question may draw options from, asked of the backend.
@@ -68,28 +78,66 @@ export function FieldEditor({
 	definition,
 	formKind = "accident",
 	onPatch,
+	onReplaceDefinition,
 }: {
 	node: FieldNode;
 	definition: Parameters<typeof allFieldKeys>[0];
 	/** Decides which relations a question may bind to. */
 	formKind?: FormKind;
 	onPatch: (patch: Partial<FieldNode>) => void;
+	/** Lets option-source changes remap rule values in the same update. */
+	onReplaceDefinition?: (
+		updater: (definition: FormDefinition) => FormDefinition,
+	) => void;
 }) {
 	const fields = allFieldKeys(definition);
 	const labels = new Map(fields.map((field) => [field.key, field.label]));
 	const referenceModels = useReferenceModels();
-	const currentModel =
-		node.options?.kind === "reference" ? node.options.model : undefined;
-	// `activate` refuses a definition whose reference source is empty, so warn here
-	// rather than letting the author discover it at publish time.
-	const selectedModel = referenceModels.models.find(
-		(model) => model.model === currentModel,
-	);
-	const manualItems =
-		node.options?.kind === "reference" ? node.options.manualItems ?? [] : [];
+	const hasOptions = OPTION_BEARING_TYPES.includes(node.type);
 
-	const hasOptions =
-		OPTION_BEARING_TYPES.includes(node.type) && node.type !== "reference";
+	const applyChange = (
+		patch: Partial<FieldNode>,
+		valueMap?: Map<string, string>,
+	) => {
+		if (!onReplaceDefinition) {
+			onPatch(patch);
+			return;
+		}
+		onReplaceDefinition((current) => {
+			const patched = updateNode(
+				current,
+				node.key,
+				patch as Partial<ContentNode>,
+			);
+			return valueMap && valueMap.size > 0
+				? remapFieldOptionValueReferences(patched, node.key, valueMap)
+				: patched;
+		});
+	};
+
+	const changeType = (value: string) => {
+		const nextType = value as FieldNode["type"];
+		const literalCount = node.options?.kind === "literal"
+			? node.options.items?.length ?? 0
+			: 0;
+		if (nextType === "reference" && node.options?.kind !== "reference") {
+			const model = pickReferenceModel(
+				referenceModels.models,
+				literalCount > 0,
+			);
+			const { options, valueMap } = buildReferenceOptions(
+				node,
+				model,
+				referenceModels.models,
+			);
+			applyChange(
+				{ type: nextType, options, optionsFilter: undefined },
+				valueMap,
+			);
+			return;
+		}
+		onPatch({ type: nextType });
+	};
 
 	return (
 		<div className="space-y-5" dir="rtl">
@@ -102,20 +150,15 @@ export function FieldEditor({
 						placeholder="مثلاً شدت تصادف"
 					/>
 				</label>
-				<label className="block">
-					<span className="mb-1 block text-sm font-medium">نوع فیلد</span>
-					<select
-						className="w-full rounded-lg border border-line bg-surface-sunken p-2 text-sm"
-						value={node.type}
-						onChange={(event) => onPatch({ type: event.target.value as FieldNode["type"] })}
-					>
-						{Object.entries(FIELD_TYPE_LABELS).map(([value, label]) => (
-							<option key={value} value={value}>
-								{label}
-							</option>
-						))}
-					</select>
-				</label>
+				<SelectBox
+					label="نوع فیلد"
+					options={Object.entries(FIELD_TYPE_LABELS).map(
+						([value, label]) => ({ value, label }),
+					)}
+					value={node.type}
+					onValueChange={changeType}
+					clearable={false}
+				/>
 			</div>
 
 			<label className="block">
@@ -138,77 +181,12 @@ export function FieldEditor({
 				/>
 			</label>
 
-			{node.type === "reference" && (
-				<div className="block">
-					<span className="mb-1 block text-sm font-medium">مدل مرجع</span>
-					<select
-						className="w-full rounded-lg border border-line bg-surface-sunken p-2 text-sm"
-						value={node.options?.kind === "reference" ? node.options.model : ""}
-						onChange={(event) =>
-							onPatch({
-								options: { kind: "reference", model: event.target.value },
-							})
-						}
-					>
-						{referenceModels.loading && <option value="">در حال دریافت…</option>}
-						{referenceModels.models.map((model) => (
-							<option key={model.model} value={model.model}>
-								{REFERENCE_MODEL_LABELS[model.model] ?? model.model}
-							</option>
-						))}
-					</select>
-					{currentModel && (
-						<ReferenceOptionsPicker
-							key={currentModel}
-							model={currentModel}
-							count={selectedModel?.count}
-							node={node}
-							onPatch={onPatch}
-						/>
-					)}
-					{selectedModel && !selectedModel.hasRecords && manualItems.length === 0 && (
-						<span className="mt-1 block text-xs text-warning-fg">
-							این مدل هیچ رکوردی ندارد؛ گزینه‌ای برای نمایش وجود نخواهد داشت و
-							فعال‌سازی فرم تا افزودن رکورد ممکن نیست.
-						</span>
-					)}
-					<span className="mt-1 block text-xs text-fg-muted">
-						رکوردهای مدل مرجع از سرور خوانده می‌شوند؛ برای کاتالوگ‌های
-						پشتیبانی‌شده می‌توانید گزینه‌های دستی هم اضافه کنید.
-					</span>
-					{selectedModel && !selectedModel.manualAllowed && (
-						<span className="mt-1 block text-xs text-fg-muted">
-							این مدل گزینه دستی نمی‌پذیرد.
-						</span>
-					)}
-					{selectedModel &&
-						!selectedModel.manualAllowed &&
-						manualItems.length > 0 && (
-							<span className="mt-1 block rounded-lg border border-line bg-surface-sunken px-2 py-1.5 text-xs text-warning-fg">
-								این مدل گزینه دستی نمی‌پذیرد؛ گزینه‌های دستی موجود را حذف کنید یا
-								مدل دیگری انتخاب کنید.
-							</span>
-						)}
-					<span className="mt-2 block rounded-lg border border-line bg-surface-sunken px-2 py-1.5 text-xs text-fg-muted">
-						<strong className="text-fg">منبع گزینه‌ها:</strong> از مدل «
-						{currentModel
-							? REFERENCE_MODEL_LABELS[currentModel] ?? currentModel
-							: "—"}»{" "}
-						{currentModel && (
-							<code className="rounded bg-surface-hover px-1">
-								{currentModel}
-							</code>
-						)}
-						{selectedModel && (
-							<>
-								{" "}— {selectedModel.count.toLocaleString("fa-IR")} رکورد
-							</>
-						)}
-					</span>
-					{selectedModel?.manualAllowed && (
-						<ManualOptionsEditor node={node} onPatch={onPatch} />
-					)}
-				</div>
+			{hasOptions && (
+				<OptionsEditor
+					node={node}
+					referenceModels={referenceModels}
+					applyChange={applyChange}
+				/>
 			)}
 
 			{node.binding && node.binding.kind !== "dynamic" && (
@@ -225,16 +203,6 @@ export function FieldEditor({
 				</div>
 			)}
 
-			{hasOptions && (
-				<div className="rounded-lg border border-line bg-surface-sunken px-3 py-2 text-xs text-fg-muted">
-					<strong className="text-fg">منبع گزینه‌ها:</strong> فهرست دستی (
-					{(node.options?.kind === "literal"
-						? node.options.items?.length ?? 0
-						: 0).toLocaleString("fa-IR")}{" "}
-					گزینه)
-				</div>
-			)}
-
 			<BindingEditor
 				node={node}
 				formKind={formKind}
@@ -248,7 +216,6 @@ export function FieldEditor({
 				label="آیکون فیلد"
 			/>
 
-			{hasOptions && <OptionListEditor node={node} onPatch={onPatch} />}
 
 			<RuleEditor
 				title="شرط نمایش"
@@ -272,7 +239,7 @@ export function FieldEditor({
 				onChange={(rule) => onPatch({ requiredWhen: rule })}
 			/>
 
-			{hasOptions && (
+			{hasOptions && node.options?.kind !== "reference" && (
 				<RuleEditor
 					title="شرط نمایش گزینه‌ها"
 					hint="گزینه‌های فیلد را بر اساس پاسخ فیلد دیگری محدود می‌کند."
@@ -283,7 +250,7 @@ export function FieldEditor({
 					labels={labels}
 					excludeKey={node.key}
 					onChange={(rule) =>
-						onPatch({
+						applyChange({
 							optionsFilter: rule
 								? {
 										mode: "dynamic",
@@ -332,6 +299,324 @@ const currentValues = (node: FieldNode): string[] => {
 
 // ---------------------------------------------------------------------------
 
+type ReferenceOptionsSource = Extract<
+	NonNullable<FieldNode["options"]>,
+	{ kind: "reference" }
+>;
+
+const TONE_OPTIONS: Array<{ value: string; label: string }> = [
+	{ value: "normal", label: "معمولی" },
+	{ value: "warn", label: "هشدار" },
+	{ value: "danger", label: "خطر" },
+];
+
+function pickReferenceModel(
+	models: ReferenceModelInfo[],
+	preserveManual: boolean,
+): string {
+	const labeled = models.filter((model) => REFERENCE_MODEL_LABELS[model.model]);
+	const candidates = preserveManual
+		? labeled.filter((model) => model.manualAllowed)
+		: labeled;
+	const withRecords = candidates.find((model) => model.hasRecords);
+	return (withRecords ?? candidates[0] ?? labeled[0] ?? models[0])?.model ??
+		"air_status";
+}
+
+function buildReferenceOptions(
+	node: FieldNode,
+	model: string,
+	models: ReferenceModelInfo[],
+): { options: ReferenceOptionsSource; valueMap: Map<string, string> } {
+	const existing = node.options?.kind === "reference" ? node.options : undefined;
+	if (existing) {
+		return {
+			options: {
+				kind: "reference",
+				model,
+				...(existing.manualItems?.length
+					? { manualItems: existing.manualItems }
+					: {}),
+			},
+			valueMap: new Map(),
+		};
+	}
+
+	const items = node.options?.kind === "literal" ? node.options.items ?? [] : [];
+	const info = models.find((entry) => entry.model === model);
+	const allowsManual = info ? info.manualAllowed : true;
+	const valueMap = new Map<string, string>();
+	const manualItems = allowsManual
+		? items.map((item) => {
+			const value = newManualOptionValue();
+			valueMap.set(item.value, value);
+			return { ...item, value };
+		})
+		: [];
+
+	return {
+		options: {
+			kind: "reference",
+			model,
+			...(manualItems.length > 0 ? { manualItems } : {}),
+		},
+		valueMap,
+	};
+}
+
+function OptionsEditor({
+	node,
+	referenceModels,
+	applyChange,
+}: {
+	node: FieldNode;
+	referenceModels: { models: ReferenceModelInfo[]; loading: boolean };
+	applyChange: (
+		patch: Partial<FieldNode>,
+		valueMap?: Map<string, string>,
+	) => void;
+}) {
+	const options = node.options;
+	const isReferenceType = node.type === "reference";
+	const unsupported = options &&
+		options.kind !== "literal" &&
+		options.kind !== "reference";
+
+	if (unsupported) {
+		return (
+			<div className="space-y-2 rounded-xl border border-line bg-surface-sunken p-3">
+				<p className="text-sm font-medium">گزینه‌ها</p>
+				<p className="text-xs leading-5 text-fg-muted">
+					منبع گزینه‌های این فیلد به‌صورت خودکار تعیین می‌شود و در فرم‌ساز
+					قابل ویرایش نیست.
+				</p>
+			</div>
+		);
+	}
+
+	const isReference = isReferenceType || options?.kind === "reference";
+	const sourceKind: "literal" | "reference" = isReference
+		? "reference"
+		: "literal";
+	const currentModel = options?.kind === "reference" ? options.model : "";
+	const selectedModel = referenceModels.models.find(
+		(model) => model.model === currentModel,
+	);
+	const manualItems = options?.kind === "reference"
+		? options.manualItems ?? []
+		: [];
+
+	const switchToReference = () => {
+		const literalCount = node.options?.kind === "literal"
+			? node.options.items?.length ?? 0
+			: 0;
+		const model = pickReferenceModel(
+			referenceModels.models,
+			literalCount > 0,
+		);
+		const { options: next, valueMap } = buildReferenceOptions(
+			node,
+			model,
+			referenceModels.models,
+		);
+		applyChange({ options: next, optionsFilter: undefined }, valueMap);
+	};
+
+	const switchToLiteral = () => {
+		const items: OptionItem[] = [];
+		const replacements = new Map<string, string>();
+		const used = new Set<string>();
+		for (const [index, item] of manualItems.entries()) {
+			const base = item.label.trim() || `گزینه ${index + 1}`;
+			let value = base;
+			let suffix = 2;
+			while (used.has(value)) value = `${base} ${suffix++}`;
+			used.add(value);
+			if (value !== item.value) replacements.set(item.value, value);
+			items.push({ ...item, value });
+		}
+		applyChange(
+			{ options: { kind: "literal", items } },
+			replacements,
+		);
+	};
+
+	const changeModel = (model: string) => {
+		if (!model || model === currentModel) return;
+		const { options: next, valueMap } = buildReferenceOptions(
+			node,
+			model,
+			referenceModels.models,
+		);
+		applyChange({ options: next }, valueMap);
+	};
+
+	const modelOptions = referenceModels.models.map((model) => ({
+		value: model.model,
+		label: `${
+			REFERENCE_MODEL_LABELS[model.model] ?? model.model
+		}${
+			model.hasRecords
+				? ` — ${model.count.toLocaleString("fa-IR")} رکورد`
+				: " — بدون رکورد"
+		}`,
+	}));
+	if (
+		currentModel &&
+		!referenceModels.models.some((model) => model.model === currentModel)
+	) {
+		modelOptions.unshift({
+			value: currentModel,
+			label: REFERENCE_MODEL_LABELS[currentModel] ?? currentModel,
+		});
+	}
+
+	return (
+		<div className="space-y-3 rounded-xl border border-line bg-surface-sunken p-3">
+			<div className="flex flex-wrap items-start justify-between gap-2">
+				<div className="space-y-0.5">
+					<p className="text-sm font-medium">گزینه‌ها</p>
+					<p className="text-[11px] text-fg-muted">
+						{sourceKind === "reference"
+							? "گزینه‌ها از یک مدل مرجع خوانده می‌شوند."
+							: "گزینه‌ها را به‌صورت دستی تعریف کنید."}
+					</p>
+				</div>
+				{!isReferenceType && (
+					<SourceTabs value={sourceKind} onChange={(next) => {
+						if (next === "reference") switchToReference();
+						else switchToLiteral();
+					}} />
+				)}
+			</div>
+
+			{sourceKind === "literal" ? (
+				<OptionListEditor node={node} applyChange={applyChange} />
+			) : (
+				<div className="space-y-3">
+					<SelectBox
+						label="مدل مرجع"
+						options={modelOptions}
+						value={currentModel}
+						onValueChange={changeModel}
+						placeholder="مدل مرجع را انتخاب کنید"
+						loading={referenceModels.loading}
+						clearable={false}
+					/>
+
+					{currentModel ? (
+						<div className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-surface px-3 py-2 text-xs text-fg-muted">
+							<span className="font-medium text-fg">منبع گزینه‌ها:</span>
+							<span>
+								«{REFERENCE_MODEL_LABELS[currentModel] ?? currentModel}»
+							</span>
+							<code className="rounded bg-surface-hover px-1 text-[11px]">
+								{currentModel}
+							</code>
+							{selectedModel && (
+								<span>
+									— {selectedModel.count.toLocaleString("fa-IR")} رکورد
+								</span>
+							)}
+						</div>
+					) : (
+						<p className="rounded-lg border border-dashed border-line px-3 py-2 text-xs text-fg-muted">
+							برای نمایش گزینه‌های یک مدل، ابتدا مدل مرجع را انتخاب کنید.
+						</p>
+					)}
+
+					{selectedModel && !selectedModel.hasRecords &&
+						manualItems.length === 0 && (
+							<p className="rounded-lg border border-line bg-surface px-3 py-2 text-xs leading-5 text-warning-fg">
+								این مدل هیچ رکوردی ندارد؛ گزینه‌ای برای نمایش وجود نخواهد
+								داشت و فعال‌سازی فرم تا افزودن رکورد ممکن نیست.
+							</p>
+						)}
+
+					{currentModel && (
+						<ReferenceOptionsPicker
+							key={`${node.key}-${currentModel}`}
+							model={currentModel}
+							count={selectedModel?.count}
+							node={node}
+							onPatch={applyChange}
+						/>
+					)}
+
+					<p className="text-[11px] leading-5 text-fg-muted">
+						رکوردهای مدل مرجع از سرور خوانده می‌شوند. برای کاتالوگ‌های
+						پشتیبانی‌شده می‌توانید گزینه‌های دستی هم در کنار گزینه‌های مدل
+						تعریف کنید.
+					</p>
+
+					{selectedModel && !selectedModel.manualAllowed && (
+						<p className="text-[11px] text-fg-muted">
+							این مدل امکان افزودن گزینه دستی ندارد.
+						</p>
+					)}
+					{selectedModel && !selectedModel.manualAllowed &&
+						manualItems.length > 0 && (
+							<p className="rounded-lg border border-line bg-surface px-3 py-2 text-xs leading-5 text-warning-fg">
+								این مدل گزینه دستی نمی‌پذیرد؛ گزینه‌های دستی موجود را حذف
+								کنید یا مدل دیگری انتخاب کنید.
+							</p>
+						)}
+
+					{currentModel &&
+						(selectedModel?.manualAllowed || manualItems.length > 0) && (
+							<ManualOptionsEditor
+								node={node}
+								onPatch={applyChange}
+								canAdd={selectedModel?.manualAllowed ?? true}
+							/>
+						)}
+				</div>
+			)}
+		</div>
+	);
+}
+
+function SourceTabs({
+	value,
+	onChange,
+}: {
+	value: "literal" | "reference";
+	onChange: (value: "literal" | "reference") => void;
+}) {
+	return (
+		<div
+			className="inline-flex rounded-xl border border-line bg-surface p-1"
+			role="tablist"
+			aria-label="منبع گزینه‌ها"
+		>
+			{([
+				["literal", "فهرست دستی"],
+				["reference", "از مدل مرجع"],
+			] as const).map(([kind, label]) => (
+				<button
+					key={kind}
+					type="button"
+					role="tab"
+					aria-selected={value === kind}
+					onClick={() => {
+						if (value !== kind) onChange(kind);
+					}}
+					className={[
+						"rounded-lg px-3 py-1.5 text-xs transition-colors",
+						value === kind
+							? "bg-brand text-on-brand shadow-sm"
+							: "text-fg-muted hover:bg-surface-hover hover:text-fg",
+					].join(" ")}
+				>
+					{label}
+				</button>
+			))}
+		</div>
+	);
+}
+
+// ---------------------------------------------------------------------------
+
 function ReferenceOptionsPicker({
 	model,
 	count,
@@ -345,13 +630,16 @@ function ReferenceOptionsPicker({
 }) {
 	const [query, setQuery] = useState("");
 	const [items, setItems] = useState<ReferenceOption[]>([]);
+	const [known, setKnown] = useState<Map<string, ReferenceOption>>(
+		() => new Map(),
+	);
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState<string | null>(null);
 
 	const source =
 		node.options?.kind === "reference" ? node.options : undefined;
 	const allowedIds = source?.allowedIds ?? [];
-	const selectedIds = new Set(allowedIds);
+	const allowedKey = allowedIds.join("|");
 
 	useEffect(() => {
 		let alive = true;
@@ -390,6 +678,36 @@ function ReferenceOptionsPicker({
 		};
 	}, [model, query]);
 
+	useEffect(() => {
+		const ids = allowedKey ? allowedKey.split("|") : [];
+		const missing = ids.filter((id) => !known.has(id));
+		if (missing.length === 0) return;
+		let alive = true;
+		void (async () => {
+			try {
+				const response = await getReferenceOptions({
+					set: { model, ids: missing, limit: "500" },
+				});
+				const data = unwrapApiResponse<{ items?: ReferenceOption[] }>(
+					response,
+				);
+				if (!alive) return;
+				const fetched = data.items ?? [];
+				if (fetched.length === 0) return;
+				setKnown((previous) => {
+					const next = new Map(previous);
+					for (const item of fetched) next.set(item._id, item);
+					return next;
+				});
+			} catch {
+				// Fall back to the raw id as the chip label.
+			}
+		})();
+		return () => {
+			alive = false;
+		};
+	}, [model, allowedKey, known]);
+
 	const writeAllowed = (next: string[]) => {
 		if (!source) return;
 		const unique = [...new Set(next)];
@@ -402,12 +720,32 @@ function ReferenceOptionsPicker({
 		onPatch({ options: base });
 	};
 
-	const toggle = (id: string, checked: boolean) => {
-		writeAllowed(
-			checked
-				? [...allowedIds, id]
-				: allowedIds.filter((value) => value !== id),
-		);
+	const selectedOptions: RefOption[] = allowedIds.map((id) => ({
+		value: id,
+		label: known.get(id)?.name ?? id,
+	}));
+
+	const optionMap = new Map<string, RefOption>();
+	for (const item of items) {
+		optionMap.set(item._id, { value: item._id, label: item.name });
+	}
+	for (const option of selectedOptions) {
+		if (!optionMap.has(option.value)) optionMap.set(option.value, option);
+	}
+	const selectOptions = [...optionMap.values()];
+
+	const handleSelect = (next: RefOption[]) => {
+		setKnown((previous) => {
+			const updated = new Map(previous);
+			for (const option of next) {
+				updated.set(option.value, {
+					_id: option.value,
+					name: option.label,
+				});
+			}
+			return updated;
+		});
+		writeAllowed(next.map((option) => option.value));
 	};
 
 	const selectedCount = allowedIds.length.toLocaleString("fa-IR");
@@ -418,61 +756,48 @@ function ReferenceOptionsPicker({
 		(query.trim() ? true : (count ?? 0) > 500);
 
 	return (
-		<div className="mt-2 rounded-lg border border-line p-3">
-			<div className="mb-1 flex items-center justify-between gap-2">
-				<span className="text-sm font-medium">گزینه‌های مدل مرجع</span>
+		<div className="space-y-2 rounded-lg border border-line bg-surface p-3">
+			<div className="flex flex-wrap items-center justify-between gap-2">
+				<div className="flex items-center gap-2">
+					<span className="text-xs font-medium text-fg">
+						رکوردهای فعال مدل
+					</span>
+					<span className="rounded-full bg-surface-hover px-2 py-0.5 text-[11px] text-fg-muted">
+						{allowedIds.length > 0
+							? `${selectedCount} انتخاب‌شده`
+							: "همه رکوردها"}
+					</span>
+				</div>
 				{allowedIds.length > 0 && (
 					<button
 						type="button"
-						className="text-xs text-fg-muted hover:underline"
+						className="text-xs text-fg-muted hover:text-fg hover:underline"
 						onClick={() => writeAllowed([])}
 					>
-						نمایش همه رکوردها
+						پاک کردن انتخاب
 					</button>
 				)}
 			</div>
-			<p className="mb-2 text-xs text-fg-muted">
+			<p className="text-[11px] leading-5 text-fg-muted">
 				{allowedIds.length > 0
-					? `${selectedCount} رکورد انتخاب شده است؛ فقط همین رکوردها به مأمور نمایش داده می‌شوند.`
-					: "برای محدود کردن گزینه‌ها، رکوردهای موردنظر را انتخاب کنید. اگر رکوردی انتخاب نشود، همه رکوردهای مدل نمایش داده می‌شوند."}
+					? "فقط رکوردهای انتخاب‌شده به مأمور نمایش داده می‌شوند. با خالی کردن انتخاب، همه رکوردهای مدل فعال می‌شوند."
+					: "همه رکوردهای این مدل به مأمور نمایش داده می‌شوند. برای محدود کردن، رکوردهای موردنظر را انتخاب کنید."}
 			</p>
-			<input
-				type="search"
-				className="w-full rounded-lg border border-line bg-surface-sunken p-2 text-sm"
-				value={query}
-				onChange={(event) => setQuery(event.target.value)}
-				placeholder="جستجوی نام رکورد…"
+			<RefSelect
+				multiple
+				rtl
+				instanceId={`reference-options-${node.key}-${model}`}
+				label=""
+				options={selectOptions}
+				value={selectedOptions}
+				placeholder="انتخاب رکوردهای مجاز…"
+				loading={loading}
+				onSearch={setQuery}
+				onChange={handleSelect}
 			/>
-
-			{loading ? (
-				<p className="mt-2 text-xs text-fg-muted">در حال دریافت رکوردها…</p>
-			) : error ? (
-				<p className="mt-2 text-xs text-danger-fg">{error}</p>
-			) : items.length === 0 ? (
-				<p className="mt-2 text-xs text-fg-muted">
-					رکوردی با این نام یافت نشد.
-				</p>
-			) : (
-				<ul className="mt-2 max-h-56 space-y-1 overflow-y-auto rounded-lg border border-line bg-surface-sunken p-2">
-					{items.map((item) => (
-						<li key={item._id}>
-							<label className="flex cursor-pointer items-center gap-2 rounded px-1 py-0.5 text-sm hover:bg-surface-hover">
-								<input
-									type="checkbox"
-									checked={selectedIds.has(item._id)}
-									onChange={(event) =>
-										toggle(item._id, event.target.checked)
-									}
-								/>
-								<span>{item.name}</span>
-							</label>
-						</li>
-					))}
-				</ul>
-			)}
-
+			{error && <p className="text-xs text-danger-fg">{error}</p>}
 			{showTruncationNote && (
-				<p className="mt-1 text-xs text-fg-muted">
+				<p className="text-[11px] text-fg-muted">
 					فقط ۵۰۰ رکورد اول نمایش داده می‌شود؛ برای یافتن رکوردهای بیشتر
 					از جستجو استفاده کنید.
 				</p>
@@ -491,9 +816,11 @@ function newManualOptionValue(): string {
 function ManualOptionsEditor({
 	node,
 	onPatch,
+	canAdd,
 }: {
 	node: FieldNode;
 	onPatch: (patch: Partial<FieldNode>) => void;
+	canAdd: boolean;
 }) {
 	const items: OptionItem[] =
 		node.options?.kind === "reference" ? node.options.manualItems ?? [] : [];
@@ -510,35 +837,49 @@ function ManualOptionsEditor({
 	};
 
 	return (
-		<div className="mt-2 rounded-lg border border-line p-3">
-			<div className="mb-2 flex items-center justify-between">
-				<span className="text-sm font-medium">گزینه‌های دستی</span>
-				<button
-					type="button"
-					className="text-sm text-success-fg hover:underline"
-					onClick={() =>
-						write([
-							...items,
-							{
-								value: newManualOptionValue(),
-								label: `گزینه دستی ${items.length + 1}`,
-								tone: "normal",
-							},
-						])
-					}
-				>
-					+ افزودن گزینه دستی
-				</button>
+		<div className="space-y-2 rounded-lg border border-line bg-surface p-3">
+			<div className="flex flex-wrap items-center justify-between gap-2">
+				<div className="flex items-center gap-2">
+					<span className="text-xs font-medium text-fg">
+						گزینه‌های دستی
+					</span>
+					{items.length > 0 && (
+						<span className="rounded-full bg-surface-hover px-2 py-0.5 text-[11px] text-fg-muted">
+							{items.length.toLocaleString("fa-IR")}
+						</span>
+					)}
+				</div>
+				{canAdd && (
+					<button
+						type="button"
+						className="rounded-lg border border-dashed border-line px-2.5 py-1 text-xs text-success-fg hover:bg-success-soft"
+						onClick={() =>
+							write([
+								...items,
+								{
+									value: newManualOptionValue(),
+									label: `گزینه دستی ${items.length + 1}`,
+									tone: "normal",
+								},
+							])
+						}
+					>
+						+ افزودن گزینه دستی
+					</button>
+				)}
 			</div>
 
 			{items.length === 0 ? (
-				<p className="text-sm text-fg-muted">
+				<p className="text-xs text-fg-faint">
 					هنوز گزینه دستی تعریف نشده است.
 				</p>
 			) : (
 				<ul className="space-y-2">
 					{items.map((item, index) => (
-						<li key={item.value} className="flex items-center gap-2">
+						<li
+							key={item.value}
+							className="flex flex-col gap-2 rounded-xl border border-line bg-surface-sunken p-2 sm:flex-row sm:items-center"
+						>
 							<MyInput
 								value={item.label}
 								onValueChange={(value) => {
@@ -548,25 +889,25 @@ function ManualOptionsEditor({
 								}}
 								placeholder="عنوان گزینه"
 							/>
-							<select
-								className="rounded-lg border border-line p-2 text-sm"
+							<SelectBox
+								className="w-28 shrink-0"
+								minHeight="38px"
+								options={TONE_OPTIONS}
 								value={item.tone ?? "normal"}
-								onChange={(event) => {
+								onValueChange={(value) => {
 									const next = [...items];
 									next[index] = {
 										...item,
-										tone: event.target.value as OptionItem["tone"],
+										tone: value as OptionItem["tone"],
 									};
 									write(next);
 								}}
-							>
-								<option value="normal">معمولی</option>
-								<option value="warn">هشدار</option>
-								<option value="danger">خطر</option>
-							</select>
+								clearable={false}
+								ariaLabel="شدت نمایش گزینه"
+							/>
 							<button
 								type="button"
-								className="text-sm text-danger-fg hover:underline"
+								className="rounded-lg border border-line px-2.5 py-1.5 text-xs text-danger-fg hover:bg-danger-soft"
 								onClick={() => write(items.filter((_, i) => i !== index))}
 							>
 								حذف
@@ -583,33 +924,48 @@ function ManualOptionsEditor({
 
 function OptionListEditor({
 	node,
-	onPatch,
+	applyChange,
 }: {
 	node: FieldNode;
-	onPatch: (patch: Partial<FieldNode>) => void;
+	applyChange: (
+		patch: Partial<FieldNode>,
+		valueMap?: Map<string, string>,
+	) => void;
 }) {
 	const items: OptionItem[] =
 		node.options?.kind === "literal" ? node.options.items ?? [] : [];
 
-	const write = (next: OptionItem[]) => {
-		// With a narrowing filter in place the allowed set is the filter's value
-		// list, so keep the two in sync rather than letting them drift.
-		const patch: Partial<FieldNode> = { options: { kind: "literal", items: next } };
-		if (node.optionsFilter?.mode === "dynamic") {
-			patch.optionsFilter = { ...node.optionsFilter, values: next.map((i) => i.value) };
+	const write = (next: OptionItem[], valueMap?: Map<string, string>) => {
+		const patch: Partial<FieldNode> = {
+			options: { kind: "literal", items: next },
+		};
+		const filter = node.optionsFilter;
+		if (filter?.mode === "dynamic") {
+			patch.optionsFilter = {
+				...filter,
+				values: next.map((item) => item.value),
+			};
 		}
-		onPatch(patch);
+		applyChange(patch, valueMap);
 	};
 
 	return (
-		<div className="rounded-lg border border-line p-3">
-			<div className="mb-2 flex items-center justify-between">
-				<span className="text-sm font-medium">گزینه‌ها</span>
+		<div className="space-y-2">
+			<div className="flex flex-wrap items-center justify-between gap-2">
+				<span className="text-xs text-fg-muted">
+					{items.length.toLocaleString("fa-IR")} گزینه تعریف شده است
+				</span>
 				<button
 					type="button"
-					className="text-sm text-success-fg hover:underline"
+					className="rounded-lg border border-dashed border-line px-2.5 py-1 text-xs text-success-fg hover:bg-success-soft"
 					onClick={() =>
-						write([...items, { value: `گزینه ${items.length + 1}`, label: `گزینه ${items.length + 1}` }])
+						write([
+							...items,
+							{
+								value: `گزینه ${items.length + 1}`,
+								label: `گزینه ${items.length + 1}`,
+							},
+						])
 					}
 				>
 					+ افزودن گزینه
@@ -617,41 +973,49 @@ function OptionListEditor({
 			</div>
 
 			{items.length === 0 ? (
-				<p className="text-sm text-fg-muted">
-					هنوز گزینه‌ای تعریف نشده است. بدون گزینه، این فیلد گزینه‌ای برای نمایش ندارد.
+				<p className="rounded-lg border border-dashed border-line px-3 py-4 text-center text-xs text-fg-muted">
+					هنوز گزینه‌ای تعریف نشده است. بدون گزینه، این فیلد گزینه‌ای برای
+					نمایش ندارد.
 				</p>
 			) : (
 				<ul className="space-y-2">
 					{items.map((item, index) => (
-						<li key={`${item.value}-${index}`} className="flex items-center gap-2">
+						<li
+							key={index}
+							className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-2 sm:flex-row sm:items-center"
+						>
 							<MyInput
 								value={item.label}
 								onValueChange={(value) => {
 									const next = [...items];
+									const previousValue = item.value;
 									next[index] = { ...item, label: value, value };
-									write(next);
+									const valueMap = previousValue !== value
+										? new Map([[previousValue, value]])
+										: undefined;
+									write(next, valueMap);
 								}}
 								placeholder="عنوان گزینه"
 							/>
-							<select
-								className="rounded-lg border border-line p-2 text-sm"
+							<SelectBox
+								className="w-28 shrink-0"
+								minHeight="38px"
+								options={TONE_OPTIONS}
 								value={item.tone ?? "normal"}
-								onChange={(event) => {
+								onValueChange={(value) => {
 									const next = [...items];
 									next[index] = {
 										...item,
-										tone: event.target.value as OptionItem["tone"],
+										tone: value as OptionItem["tone"],
 									};
 									write(next);
 								}}
-							>
-								<option value="normal">معمولی</option>
-								<option value="warn">هشدار</option>
-								<option value="danger">خطر</option>
-							</select>
+								clearable={false}
+								ariaLabel="شدت نمایش گزینه"
+							/>
 							<button
 								type="button"
-								className="text-sm text-rose-400 hover:underline"
+								className="rounded-lg border border-line px-2.5 py-1.5 text-xs text-danger-fg hover:bg-danger-soft"
 								onClick={() => write(items.filter((_, i) => i !== index))}
 							>
 								حذف

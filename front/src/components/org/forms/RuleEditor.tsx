@@ -14,6 +14,7 @@ import { useState } from "react";
 import type { FormDefinition, Rule } from "@forms";
 import { allFieldKeys, literalOptions, findNodeIn } from "./form-types";
 import { LEAF_OPS, describeRule, unresolvedRulePaths } from "./rule-editor";
+import SelectBox from "@/components/atoms/Select";
 
 type AnyRule = Rule & Record<string, unknown>;
 
@@ -247,36 +248,38 @@ function RuleTreeEditor({
 
 	return (
 		<div className="flex flex-wrap items-center gap-2">
-			<select
-				className="rounded-lg border border-line p-2 text-sm"
+			<SelectBox
+				className="w-48"
+				ariaLabel="فیلد شرط"
+				options={allFields.map((field) => ({
+					value: field.path,
+					label: field.label,
+				}))}
 				value={String(rule.path ?? "")}
-				onChange={(event) => onChange({ ...rule, path: event.target.value } as Rule)}
-			>
-				{allFields.map((field) => (
-					<option key={field.path} value={field.path}>
-						{field.label}
-					</option>
-				))}
-			</select>
+				onValueChange={(value) => onChange({ ...rule, path: value } as Rule)}
+				clearable={false}
+				minHeight="38px"
+			/>
 
-			<select
-				className="rounded-lg border border-line p-2 text-sm"
+			<SelectBox
+				className="w-44"
+				ariaLabel="عملگر شرط"
+				options={LEAF_OPS.map((entry) => ({
+					value: entry.op,
+					label: entry.label,
+				}))}
 				value={rule.op}
-				onChange={(event) => {
-					const next = LEAF_OPS.find((entry) => entry.op === event.target.value);
+				onValueChange={(value) => {
+					const next = LEAF_OPS.find((entry) => entry.op === value);
 					onChange({
-						op: event.target.value,
+						op: value,
 						path: rule.path,
 						...(next?.needsValue ? { value: rule.value ?? "" } : {}),
 					} as Rule);
 				}}
-			>
-				{LEAF_OPS.map((entry) => (
-					<option key={entry.op} value={entry.op}>
-						{entry.label}
-					</option>
-				))}
-			</select>
+				clearable={false}
+				minHeight="38px"
+			/>
 
 			{rule.op === "count" ? (
 				<div className="flex items-center gap-1 text-xs text-fg-muted">
@@ -308,26 +311,26 @@ function RuleTreeEditor({
 				</div>
 			) : currentOpEntry?.needsValue ? (
 				valueOptions.length > 0 ? (
-					<select
-						className="rounded-lg border border-line p-2 text-sm"
+					<SelectBox
+						className="w-48"
+						ariaLabel="مقدار شرط"
+						placeholder="انتخاب کنید"
+						options={valueOptions.map((option) => ({
+							value: option.value,
+							label: option.label,
+						}))}
 						value={Array.isArray(rule.value) ? (rule.value as string[])[0] ?? "" : String(rule.value ?? "")}
-						onChange={(event) =>
+						onValueChange={(value) =>
 							onChange({
 								...rule,
 								// `in`/`anyIn`/`nin`/`everyIn` take a list.
 								value: ["in", "nin", "anyIn", "everyIn"].includes(rule.op)
-									? [event.target.value]
-									: event.target.value,
+									? [value]
+									: value,
 							} as Rule)
 						}
-					>
-						<option value="">انتخاب کنید</option>
-						{valueOptions.map((option) => (
-							<option key={option.value} value={option.value}>
-								{option.label}
-							</option>
-						))}
-					</select>
+						minHeight="38px"
+					/>
 				) : (
 					<input
 						className="rounded-lg border border-line p-2 text-sm"

@@ -18,6 +18,7 @@ import type {
 } from "@forms";
 import { FIELD_TYPE_LABELS } from "./form-types";
 import { describeRule } from "./rule-editor";
+import SelectBox from "@/components/atoms/Select";
 
 export function NodeTree({
 	definition,
@@ -372,27 +373,22 @@ function NodeRow({
 
 			{node.kind !== "field" && (
 				<div className="mt-2 flex gap-2">
-					<select
-						className="rounded-lg border border-line p-1 text-xs"
-						defaultValue=""
-						onChange={(event) => {
-							if (event.target.value) {
-								onAddField(
-									sectionKey,
-									event.target.value as FieldType,
-									node.key,
-								);
+					<SelectBox
+						className="w-40"
+						ariaLabel="افزودن فیلد"
+						placeholder="+ فیلد"
+						options={Object.entries(FIELD_TYPE_LABELS).map(
+							([value, label]) => ({ value, label }),
+						)}
+						value=""
+						onValueChange={(value) => {
+							if (value) {
+								onAddField(sectionKey, value as FieldType, node.key);
 							}
-							event.target.value = "";
 						}}
-					>
-						<option value="">+ فیلد</option>
-						{Object.entries(FIELD_TYPE_LABELS).map(([value, label]) => (
-							<option key={value} value={value}>
-								{label}
-							</option>
-						))}
-					</select>
+						clearable={false}
+						minHeight="34px"
+					/>
 					<button
 						type="button"
 						className="rounded-lg border border-line px-2 py-1 text-xs"

@@ -31,6 +31,7 @@ import {
 import { Button } from "@/components/atoms/Button";
 import { IconPicker } from "./IconPicker";
 import MyInput from "@/components/atoms/MyInput";
+import SelectBox from "@/components/atoms/Select";
 import { PageSkeleton, RetryErrorBox } from "@/components/patrol/ui";
 import { NodeTree } from "./NodeTree";
 import { FieldEditor } from "./FieldEditor";
@@ -260,23 +261,24 @@ export function FormBuilder({
 						disabled={readOnly}
 					/>
 					<div className="flex flex-wrap gap-2">
-						<select
-							className="rounded-lg border border-line p-2 text-sm"
+						<SelectBox
+							className="w-56"
+							ariaLabel="نوع فرم"
+							options={FORM_KINDS.map((kind) => ({
+								value: kind.value,
+								label: kind.label,
+							}))}
 							value={meta.form_kind}
-							onChange={(event) =>
+							onValueChange={(value) =>
 								setMeta({
 									...meta,
-									form_kind: event.target.value as FormKind,
+									form_kind: value as FormKind,
 								})
 							}
 							disabled={readOnly}
-						>
-							{FORM_KINDS.map((kind) => (
-								<option key={kind.value} value={kind.value}>
-									{kind.label}
-								</option>
-							))}
-						</select>
+							clearable={false}
+							minHeight="40px"
+						/>
 						{!readOnly && (
 							<IconPicker
 								value={meta.icon}
@@ -389,11 +391,14 @@ export function FormBuilder({
 									تنظیمات «{selected.label ?? selected.key}»
 								</h3>
 								{selected.kind === "field" ? (
-									<FieldEditor
+										<FieldEditor
 										node={selected as FieldNode}
 										definition={definition}
 										formKind={meta.form_kind}
 										onPatch={patchNode}
+										onReplaceDefinition={(updater) =>
+											setDefinition((current) => updater(current))
+										}
 									/>
 								) : (
 									<ContainerEditor

@@ -10,6 +10,7 @@ import {
 	type BindableRelation,
 } from "@/app/actions/form_definition/getBindableRelations";
 import { FORM_KIND_LABELS, type FormKind } from "./form-types";
+import SelectBox from "@/components/atoms/Select";
 
 /**
  * What a bound answer writes into.
@@ -99,6 +100,34 @@ export function BindingEditor({
 	const selectedIsStale = Boolean(selectedValue) &&
 		!knownOptions.includes(selectedValue);
 
+	const bindingOptions = [
+		...(selectedIsStale
+			? [
+				{
+					value: selectedValue,
+					label: `${selectedPath} — این اتصال در مدل فعلی معتبر نیست`,
+				},
+			]
+			: []),
+		...(inRepeatable
+			? relations.map((relation) => ({
+				value: `dto:${relation.path}`,
+				label: `${relation.label} — ${relation.path} (ردیف «${node.label}»)`,
+			}))
+			: [
+				...relations.map((relation) => ({
+					value: `relation:${relation.path}`,
+					label: `${relation.label} — ${relation.path}${
+						relation.multi ? " (چند انتخابی)" : ""
+					}${relation.required ? " — الزامی" : ""}`,
+				})),
+				...pureFields.map((field) => ({
+					value: `pure:${field.path}`,
+					label: `${field.label} — ${field.path}`,
+				})),
+			]),
+	];
+
 	return (
 		<div className="rounded-lg border border-line bg-surface-sunken p-3">
 			<p className="text-sm font-medium">ذخیره پاسخ در</p>
@@ -108,12 +137,15 @@ export function BindingEditor({
 				به‌صورت متن آزاد ذخیره می‌شود و در تحلیل‌ها قابل استفاده نیست.
 			</p>
 
-			<select
-				className="w-full rounded-lg border border-line bg-surface-sunken p-2 text-sm"
+			<SelectBox
+				ariaLabel="ذخیره پاسخ در"
+				placeholder={loading ? "در حال دریافت…" : "ذخیره آزاد (بدون اتصال)"}
+				options={bindingOptions}
 				value={selectedValue}
 				disabled={loading}
-				onChange={(event) => {
-					const raw = event.target.value;
+				loading={loading}
+				clearable
+				onValueChange={(raw) => {
 					if (!raw) {
 						onPatch({ binding: undefined });
 						return;
@@ -147,52 +179,8 @@ export function BindingEditor({
 						} satisfies Binding,
 					});
 				}}
-			>
-				<option value="">
-					{loading ? "در حال دریافت…" : "ذخیره آزاد (بدون اتصال)"}
-				</option>
-				{selectedIsStale && (
-					<option value={selectedValue}>
-						{selectedPath} — این اتصال در مدل فعلی معتبر نیست
-					</option>
-				)}
-				{inRepeatable ? (
-					<optgroup label="ستون‌های ردیف تکراری (DTO)">
-						{relations.map((relation) => (
-							<option key={`dto:${relation.path}`} value={`dto:${relation.path}`}>
-								{relation.label} — {relation.path} (ردیف «{node.label}»)
-							</option>
-						))}
-					</optgroup>
-				) : (
-					<>
-						<optgroup label="روابط مدل">
-							{relations.map((relation) => (
-								<option
-									key={`relation:${relation.path}`}
-									value={`relation:${relation.path}`}
-								>
-									{relation.label} — {relation.path}
-									{relation.multi ? " (چند انتخابی)" : ""}
-									{relation.required ? " — الزامی" : ""}
-								</option>
-							))}
-						</optgroup>
-						{pureFields.length > 0 && (
-							<optgroup label="فیلدهای ساده">
-								{pureFields.map((field) => (
-									<option
-										key={`pure:${field.path}`}
-										value={`pure:${field.path}`}
-									>
-										{field.label} — {field.path}
-									</option>
-								))}
-							</optgroup>
-						)}
-					</>
-				)}
-			</select>
+				minHeight="40px"
+			/>
 
 			{selectedIsStale && (
 				<p className="mt-2 text-xs text-warning-fg">

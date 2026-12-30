@@ -13,6 +13,7 @@ import type {
 	FieldNode,
 	FieldType,
 	FormDefinition,
+	GroupNode,
 	OptionItem,
 	PageNode,
 	RepeatableNode,
@@ -508,3 +509,219 @@ export const setLiteralOptions = (
 ): Partial<FieldNode> => ({
 	options: { kind: "literal", items },
 });
+
+// ---------------------------------------------------------------------------
+// Option value remapping
+// ---------------------------------------------------------------------------
+
+const mapRuleValue = (
+	value: unknown,
+	replacements: Map<string, string>,
+): unknown => {
+	if (typeof value === "string") return replacements.get(value) ?? value;
+	if (Array.isArray(value)) {
+		return value.map((entry) => mapRuleValue(entry, replacements));
+	}
+	return value;
+};
+
+const pathTargetsField = (path: string, targetPath: string): boolean =>
+	path === targetPath ||
+	path.startsWith(`${targetPath}.`) ||
+	path.startsWith(`${targetPath}[`);
+
+const remapRule = (
+	rule: Rule | undefined,
+	targetPath: string,
+	replacements: Map<string, string>,
+): Rule | undefined => {
+	if (!rule) return rule;
+	if (rule.op === "and" || rule.op === "or") {
+		return {
+			...rule,
+			rules: rule.rules.map((child) =>
+				remapRule(child, targetPath, replacements) as Rule
+			),
+		};
+	}
+	if (rule.op === "not") {
+		return {
+			...rule,
+			rule: remapRule(rule.rule, targetPath, replacements) as Rule,
+		};
+	}
+	if (
+		"path" in rule &&
+		pathTargetsField(rule.path, targetPath) &&
+		"value" in rule
+	) {
+		return { ...rule, value: mapRuleValue(rule.value, replacements) };
+	}
+	return rule;
+};
+
+const mapAnswerValue = (
+	value: unknown,
+	replacements: Map<string, string>,
+): unknown => {
+	if (typeof value === "string") return replacements.get(value) ?? value;
+	if (Array.isArray(value)) {
+		return value.map((entry) => mapAnswerValue(entry, replacements));
+	}
+	return value;
+};
+
+/**
+ * Rewrite every rule and default that refers to a field's option values.
+ *
+ * Switching a question from a literal list to a model source, or renaming a
+ * literal option, changes the stored values. Conditions pointing at the old
+ * values would silently evaluate false, so they are remapped in the same update.
+ */
+export const remapFieldOptionValueReferences = (
+	definition: FormDefinition,
+	fieldKey: string,
+	replacements: Map<string, string>,
+): FormDefinition => {
+	if (replacements.size === 0) return definition;
+	const targetPath =
+		allFieldKeys(definition).find((field) => field.key === fieldKey)?.path ??
+		fieldKey;
+
+	const withRules = <T extends ContentNode>(node: T): T => ({
+		...node,
+		...(node.visibleWhen
+			? {
+				visibleWhen: remapRule(node.visibleWhen, targetPath, replacements),
+			}
+			: {}),
+		...(node.requiredWhen
+			? {
+				requiredWhen: remapRule(node.requiredWhen, targetPath, replacements),
+			}
+			: {}),
+	});
+
+	const mapFilter = (node: FieldNode): FieldNode["optionsFilter"] => {
+		const filter = node.optionsFilter;
+		if (!filter) return filter;
+		if (filter.mode === "all") return filter;
+		const values = node.key === fieldKey
+			? filter.values.map((value) => replacements.get(value) ?? value)
+			: filter.values;
+		if (filter.mode === "static") return { ...filter, values };
+		return {
+			...filter,
+			rule: remapRule(filter.rule, targetPath, replacements) as Rule,
+			values,
+		};
+	};
+
+	const mapNode = (node: ContentNode): ContentNode => {
+		const mapped = withRules(node);
+		if (mapped.kind === "field") {
+			const next: FieldNode = { ...mapped };
+			if (mapped.optionsFilter) next.optionsFilter = mapFilter(mapped);
+			if (mapped.valueFrom) {
+				next.valueFrom = remapRule(
+					mapped.valueFrom,
+					targetPath,
+					replacements,
+				);
+			}
+			if (mapped.clearOnChangeWhen) {
+				next.clearOnChangeWhen = mapped.clearOnChangeWhen.map((entry) => ({
+					...entry,
+					when: remapRule(entry.when, targetPath, replacements) as Rule,
+				}));
+			}
+			if (mapped.validation?.warnings) {
+				next.validation = {
+					...mapped.validation,
+					warnings: mapped.validation.warnings.map((warning) => ({
+						...warning,
+						rule: remapRule(warning.rule, targetPath, replacements) as Rule,
+					})),
+				};
+			}
+			if (mapped.plateVariants) {
+				next.plateVariants = mapped.plateVariants.map((variant) => ({
+					...variant,
+					when: remapRule(variant.when, targetPath, replacements) as Rule,
+				}));
+			}
+			if (mapped.key === fieldKey && mapped.defaultValue !== undefined) {
+				next.defaultValue = mapAnswerValue(
+					mapped.defaultValue,
+					replacements,
+				) as FieldNode["defaultValue"];
+			}
+			return next;
+		}
+		if (mapped.kind === "repeatable") {
+			const next: RepeatableNode = {
+				...mapped,
+				children: mapped.children.map(mapNode),
+			};
+			if (mapped.minItemsWhen) {
+				next.minItemsWhen = remapRule(
+					mapped.minItemsWhen,
+					targetPath,
+					replacements,
+				);
+			}
+			return next;
+		}
+		return {
+			...(mapped as GroupNode),
+			children: mapped.children.map(mapNode),
+		};
+	};
+
+	return {
+		...definition,
+		pages: definition.pages.map((page) => ({
+			...page,
+			...(page.visibleWhen
+				? {
+					visibleWhen: remapRule(
+						page.visibleWhen,
+						targetPath,
+						replacements,
+					),
+				}
+				: {}),
+			...(page.requiredWhen
+				? {
+					requiredWhen: remapRule(
+						page.requiredWhen,
+						targetPath,
+						replacements,
+					),
+				}
+				: {}),
+			sections: page.sections.map((section) => ({
+				...section,
+				...(section.visibleWhen
+					? {
+						visibleWhen: remapRule(
+							section.visibleWhen,
+							targetPath,
+							replacements,
+						),
+					}
+					: {}),
+				...(section.requiredWhen
+					? {
+						requiredWhen: remapRule(
+							section.requiredWhen,
+							targetPath,
+							replacements,
+						),
+					}
+					: {}),
+				nodes: section.nodes.map(mapNode),
+			})),
+		})),
+	};
+};
