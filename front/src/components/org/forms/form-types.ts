@@ -476,6 +476,26 @@ const search = (nodes: ContentNode[], key: string): ContentNode | undefined => {
 	return undefined;
 };
 
+/** Distinct reference models used by fields anywhere in the definition. */
+export const referenceModelsIn = (definition: FormDefinition): string[] => {
+	const models = new Set<string>();
+	const visit = (nodes: ContentNode[]) => {
+		for (const node of nodes) {
+			if (node.kind === "field") {
+				if (node.options?.kind === "reference") {
+					models.add(node.options.model);
+				}
+				continue;
+			}
+			visit(node.children);
+		}
+	};
+	for (const page of definition.pages) {
+		for (const section of page.sections ?? []) visit(section.nodes);
+	}
+	return [...models];
+};
+
 /** Literal option items of a field, or `[]` for non-option types. */
 export const literalOptions = (node: ContentNode): OptionItem[] =>
 	node.kind === "field" && node.options?.kind === "literal"

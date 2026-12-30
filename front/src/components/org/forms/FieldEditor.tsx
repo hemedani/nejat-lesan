@@ -19,6 +19,11 @@ import {
 	type FormKind,
 } from "./form-types";
 import { getReferenceModels, type ReferenceModelInfo } from "@/app/actions/form_definition/getReferenceModels";
+import {
+	getReferenceOptions,
+	type ReferenceOption,
+} from "@/app/actions/form_definition/getReferenceOptions";
+import { unwrapApiResponse } from "@/utils/api-response";
 import { RuleEditor } from "./RuleEditor";
 import { IconPicker } from "./IconPicker";
 import { BindingEditor } from "./BindingEditor";
@@ -152,6 +157,15 @@ export function FieldEditor({
 							</option>
 						))}
 					</select>
+					{currentModel && (
+						<ReferenceOptionsPicker
+							key={currentModel}
+							model={currentModel}
+							count={selectedModel?.count}
+							node={node}
+							onPatch={onPatch}
+						/>
+					)}
 					{selectedModel && !selectedModel.hasRecords && manualItems.length === 0 && (
 						<span className="mt-1 block text-xs text-warning-fg">
 							این مدل هیچ رکوردی ندارد؛ گزینه‌ای برای نمایش وجود نخواهد داشت و
@@ -315,6 +329,157 @@ const currentValues = (node: FieldNode): string[] => {
 	}
 	return [];
 };
+
+// ---------------------------------------------------------------------------
+
+function ReferenceOptionsPicker({
+	model,
+	count,
+	node,
+	onPatch,
+}: {
+	model: string;
+	count?: number;
+	node: FieldNode;
+	onPatch: (patch: Partial<FieldNode>) => void;
+}) {
+	const [query, setQuery] = useState("");
+	const [items, setItems] = useState<ReferenceOption[]>([]);
+	const [loading, setLoading] = useState(true);
+	const [error, setError] = useState<string | null>(null);
+
+	const source =
+		node.options?.kind === "reference" ? node.options : undefined;
+	const allowedIds = source?.allowedIds ?? [];
+	const selectedIds = new Set(allowedIds);
+
+	useEffect(() => {
+		let alive = true;
+		setLoading(true);
+		setError(null);
+		const normalizedQuery = query.trim();
+		const timer = setTimeout(
+			async () => {
+				try {
+					const response = await getReferenceOptions({
+						set: {
+							model,
+							...(normalizedQuery ? { search: normalizedQuery } : {}),
+							limit: "500",
+						},
+					});
+					const data = unwrapApiResponse<{ items?: ReferenceOption[] }>(
+						response,
+					);
+					if (alive) setItems(data.items ?? []);
+				} catch {
+					if (alive) {
+						setItems([]);
+						setError("دریافت رکوردهای مدل ناموفق بود.");
+					}
+				} finally {
+					if (alive) setLoading(false);
+				}
+			},
+			normalizedQuery ? 250 : 0,
+		);
+
+		return () => {
+			alive = false;
+			clearTimeout(timer);
+		};
+	}, [model, query]);
+
+	const writeAllowed = (next: string[]) => {
+		if (!source) return;
+		const unique = [...new Set(next)];
+		const base = { ...source };
+		if (unique.length === 0) {
+			delete base.allowedIds;
+		} else {
+			base.allowedIds = unique;
+		}
+		onPatch({ options: base });
+	};
+
+	const toggle = (id: string, checked: boolean) => {
+		writeAllowed(
+			checked
+				? [...allowedIds, id]
+				: allowedIds.filter((value) => value !== id),
+		);
+	};
+
+	const selectedCount = allowedIds.length.toLocaleString("fa-IR");
+	const showTruncationNote =
+		!loading &&
+		!error &&
+		items.length >= 500 &&
+		(query.trim() ? true : (count ?? 0) > 500);
+
+	return (
+		<div className="mt-2 rounded-lg border border-line p-3">
+			<div className="mb-1 flex items-center justify-between gap-2">
+				<span className="text-sm font-medium">گزینه‌های مدل مرجع</span>
+				{allowedIds.length > 0 && (
+					<button
+						type="button"
+						className="text-xs text-fg-muted hover:underline"
+						onClick={() => writeAllowed([])}
+					>
+						نمایش همه رکوردها
+					</button>
+				)}
+			</div>
+			<p className="mb-2 text-xs text-fg-muted">
+				{allowedIds.length > 0
+					? `${selectedCount} رکورد انتخاب شده است؛ فقط همین رکوردها به مأمور نمایش داده می‌شوند.`
+					: "برای محدود کردن گزینه‌ها، رکوردهای موردنظر را انتخاب کنید. اگر رکوردی انتخاب نشود، همه رکوردهای مدل نمایش داده می‌شوند."}
+			</p>
+			<input
+				type="search"
+				className="w-full rounded-lg border border-line bg-surface-sunken p-2 text-sm"
+				value={query}
+				onChange={(event) => setQuery(event.target.value)}
+				placeholder="جستجوی نام رکورد…"
+			/>
+
+			{loading ? (
+				<p className="mt-2 text-xs text-fg-muted">در حال دریافت رکوردها…</p>
+			) : error ? (
+				<p className="mt-2 text-xs text-danger-fg">{error}</p>
+			) : items.length === 0 ? (
+				<p className="mt-2 text-xs text-fg-muted">
+					رکوردی با این نام یافت نشد.
+				</p>
+			) : (
+				<ul className="mt-2 max-h-56 space-y-1 overflow-y-auto rounded-lg border border-line bg-surface-sunken p-2">
+					{items.map((item) => (
+						<li key={item._id}>
+							<label className="flex cursor-pointer items-center gap-2 rounded px-1 py-0.5 text-sm hover:bg-surface-hover">
+								<input
+									type="checkbox"
+									checked={selectedIds.has(item._id)}
+									onChange={(event) =>
+										toggle(item._id, event.target.checked)
+									}
+								/>
+								<span>{item.name}</span>
+							</label>
+						</li>
+					))}
+				</ul>
+			)}
+
+			{showTruncationNote && (
+				<p className="mt-1 text-xs text-fg-muted">
+					فقط ۵۰۰ رکورد اول نمایش داده می‌شود؛ برای یافتن رکوردهای بیشتر
+					از جستجو استفاده کنید.
+				</p>
+			)}
+		</div>
+	);
+}
 
 // ---------------------------------------------------------------------------
 
