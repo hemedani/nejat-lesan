@@ -382,7 +382,7 @@ export function FormBuilder({
 						/>
 					</div>
 
-					<div className="space-y-4">
+					<div className="space-y-4 lg:sticky lg:top-20 lg:self-start">
 						{selected ? (
 							<div className="rounded-xl border border-line bg-surface/75 p-4">
 								<h3 className="mb-3 text-sm font-semibold">

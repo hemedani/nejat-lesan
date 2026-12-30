@@ -302,8 +302,14 @@ function NodeRow({
 
 	return (
 		<div
+			onClick={(event) => {
+				const target = event.target as HTMLElement;
+				if (target.closest("button, select, input, textarea, a")) return;
+				event.stopPropagation();
+				onSelect(node.key);
+			}}
 			className={[
-				"rounded-lg border bg-surface-sunken p-2 transition",
+				"cursor-pointer rounded-lg border bg-surface-sunken p-2 transition",
 				selected
 					? "border-blue-400/60 bg-blue-400/10 ring-1 ring-blue-400/30"
 					: "border-line hover:border-line-strong",
