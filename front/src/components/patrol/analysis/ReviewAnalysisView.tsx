@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import toast from "react-hot-toast";
 
 import { fetchOversightAnalysis } from "@/app/actions/incident_report/getOversightAnalysis";
@@ -24,6 +25,8 @@ import {
   getPatrolErrorMessage,
   unwrapApiResponse,
 } from "@/utils/api-response";
+import { formatNumber } from "@/utils/formatters";
+import { patrolManagerRoutes } from "@/utils/patrol-manager-routes";
 import {
   ANALYSIS_AXIS_LABELS,
   ANALYSIS_CHART_LABELS,
@@ -136,6 +139,7 @@ export function ReviewAnalysisView() {
   const [error, setError] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
   const refreshPending = useRef(false);
+  const mapCaptureRef = useRef<(() => void) | null>(null);
 
   // Session memory only: every applied choice survives chart/axis switches and
   // remounts, and nothing is written to storage or the URL.
@@ -305,6 +309,23 @@ export function ReviewAnalysisView() {
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-3">
+              {view === "maps" && (
+                <button
+                  type="button"
+                  onClick={() => mapCaptureRef.current?.()}
+                  className="flex items-center gap-2 bg-brand text-on-brand px-4 py-2 rounded-lg hover:bg-brand-hover transition-colors"
+                >
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth="2"
+                      d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M9 19l3 3m0 0l3-3m-3 3V10"
+                    />
+                  </svg>
+                  <span>ارسال برای مقایسه</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={handleRefresh}
@@ -377,6 +398,67 @@ export function ReviewAnalysisView() {
 
         {/* Navigation tabs — same structure as ChartNavigation */}
         <div className="bg-surface border border-line rounded-lg mb-6 overflow-hidden">
+          {/* Breadcrumbs + Back to Panel */}
+          <div className="px-6 py-3 border-b border-line flex flex-wrap items-center justify-between gap-3">
+            <nav className="flex" aria-label="Breadcrumb">
+              <ol className="flex items-center space-x-2 space-x-reverse">
+                <li className="flex items-center">
+                  <Link
+                    href={patrolManagerRoutes.root()}
+                    className="text-sm font-medium text-fg hover:text-brand-fg transition-colors"
+                  >
+                    پنل مدیریت
+                  </Link>
+                </li>
+                <li className="flex items-center">
+                  <svg className="w-5 h-5 text-fg-faint mx-2" fill="currentColor" viewBox="0 0 20 20">
+                    <path
+                      fillRule="evenodd"
+                      d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z"
+                      clipRule="evenodd"
+                    />
+                  </svg>
+                  <Link
+                    href={patrolManagerRoutes.analysis()}
+                    className="text-sm font-medium text-fg hover:text-brand-fg transition-colors"
+                  >
+                    تحلیل‌ها
+                  </Link>
+                </li>
+                <li className="flex items-center">
+                  <svg className="w-5 h-5 text-fg-faint mx-2" fill="currentColor" viewBox="0 0 20 20">
+                    <path
+                      fillRule="evenodd"
+                      d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z"
+                      clipRule="evenodd"
+                    />
+                  </svg>
+                  {view === "maps" ? (
+                    <span className="text-sm font-medium text-fg-muted">نقشه تصادفات</span>
+                  ) : (
+                    <span className="text-sm font-medium text-fg-muted">
+                      {ANALYSIS_CHART_LABELS[key]}
+                    </span>
+                  )}
+                </li>
+              </ol>
+            </nav>
+            <Link
+              href={patrolManagerRoutes.root()}
+              className="flex items-center gap-2 rounded-lg border border-line bg-surface-sunken px-3 py-1.5 text-sm font-medium text-fg hover:bg-surface-hover transition-colors"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth="2"
+                  d="M14 5l7 7m0 0l-7 7m7-7H3"
+                />
+              </svg>
+              بازگشت به پنل
+            </Link>
+          </div>
+
           <div className="px-6 border-b border-line">
             <nav className="flex space-x-8 space-x-reverse" aria-label="نمایش تحلیل">
               <button
@@ -515,11 +597,32 @@ export function ReviewAnalysisView() {
             filters={filters}
             orgId={orgId}
             reloadToken={reloadToken}
+            captureRef={mapCaptureRef}
           />
         ) : error ? (
           <RetryErrorBox message={error} onRetry={handleRefresh} />
         ) : ready ? (
           <div className="space-y-6">
+            {/* Loaded banner — same callout as /charts pages */}
+            {!loading && (
+              <div className="bg-success-soft border border-success-border rounded-lg p-4">
+                <div className="flex items-center gap-2 mb-2">
+                  <svg className="w-5 h-5 text-success-fg" fill="currentColor" viewBox="0 0 20 20">
+                    <path
+                      fillRule="evenodd"
+                      d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
+                      clipRule="evenodd"
+                    />
+                  </svg>
+                  <h3 className="font-medium text-success-fg">داده‌ها بارگذاری شد</h3>
+                </div>
+                <p className="text-sm text-success-fg">
+                  تحلیل «{ANALYSIS_CHART_LABELS[key]}» با مجموع{" "}
+                  {formatNumber(model.total)} تصادف آماده است.
+                </p>
+              </div>
+            )}
+
             {/* KPI cards — same style as /charts pages */}
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
               {model.kpis.map((kpi, index) => {
@@ -554,10 +657,10 @@ export function ReviewAnalysisView() {
             </div>
 
             {/* Analysis description — same banner as /charts pages */}
-            <div className="bg-brand-soft border border-brand-border rounded-lg p-4">
+            <div className="bg-success-soft border border-success-border rounded-lg p-4">
               <div className="flex items-start gap-3">
                 <div className="flex-shrink-0">
-                  <svg className="w-6 h-6 text-brand-fg" fill="currentColor" viewBox="0 0 20 20">
+                  <svg className="w-6 h-6 text-success-fg" fill="currentColor" viewBox="0 0 20 20">
                     <path
                       fillRule="evenodd"
                       d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z"
@@ -566,8 +669,8 @@ export function ReviewAnalysisView() {
                   </svg>
                 </div>
                 <div>
-                  <h3 className="font-medium text-brand-fg mb-2">درباره این تحلیل</h3>
-                  <p className="text-sm text-brand-fg">
+                  <h3 className="font-medium text-success-fg mb-2">درباره این تحلیل</h3>
+                  <p className="text-sm text-success-fg">
                     {ANALYSIS_DESCRIPTIONS[key]} منبع داده‌ها، تصادفات تأییدشده در
                     انتظار تکمیل و تکمیل‌شدهٔ ثبت‌شده در سامانه است.
                   </p>

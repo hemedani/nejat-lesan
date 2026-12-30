@@ -261,7 +261,7 @@ const ClusteredAccidentMarkers: React.FC<ClusteredAccidentMarkersProps> = ({ acc
                 <h3 className="font-semibold text-lg mb-2 text-fg">جزئیات تصادف</h3>
 
                 <div className="space-y-1 text-sm">
-                  {(!accident.clusterSize || accident.clusterSize <= 1) && (
+                  {(!accident.clusterSize || accident.clusterSize <= 1) && accident.date_of_accident && (
                     <div className="flex justify-between">
                       <span className="text-fg-muted">تاریخ:</span>
                       <span className="font-medium">{formatDate(accident.date_of_accident)}</span>
@@ -285,15 +285,19 @@ const ClusteredAccidentMarkers: React.FC<ClusteredAccidentMarkersProps> = ({ acc
                     </span>
                   </div>
 
-                  <div className="flex justify-between">
-                    <span className="text-fg-muted">فوتی:</span>
-                    <span className="font-medium text-danger-fg">{accident.dead_count}</span>
-                  </div>
+                  {typeof accident.dead_count === "number" && (
+                    <div className="flex justify-between">
+                      <span className="text-fg-muted">فوتی:</span>
+                      <span className="font-medium text-danger-fg">{accident.dead_count}</span>
+                    </div>
+                  )}
 
-                  <div className="flex justify-between">
-                    <span className="text-fg-muted">مجروح:</span>
-                    <span className="font-medium text-orange-600">{accident.injured_count}</span>
-                  </div>
+                  {typeof accident.injured_count === "number" && (
+                    <div className="flex justify-between">
+                      <span className="text-fg-muted">مجروح:</span>
+                      <span className="font-medium text-orange-600">{accident.injured_count}</span>
+                    </div>
+                  )}
 
                   {/* Show cluster size if this is a cluster */}
                   {accident.clusterSize && accident.clusterSize > 1 && (
