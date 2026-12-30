@@ -34,6 +34,12 @@ type BaseProps = {
   errorMessage?: string;
   /** فیلد غیرقابل‌تغییر (مثل راهِ سازمان که یک‌بار تعیین می‌شود). */
   disabled?: boolean;
+  /** جستجوی سمت سرور؛ با هر تغییر عبارت جستجو صدا زده می‌شود. */
+  onSearch?: (input: string) => void;
+  /** فهرست گزینه‌ها در حال دریافت است. */
+  loading?: boolean;
+  /** چیدمان راست‌به‌چپ. */
+  rtl?: boolean;
 };
 
 type SingleProps = BaseProps & {
@@ -62,9 +68,12 @@ export function RefSelect(props: RefSelectProps) {
     onChange,
     multiple,
     disabled,
+    onSearch,
+    loading,
+    rtl,
   } = props;
 
-  const styles = useSelectStyles(errorMessage);
+  const styles = useSelectStyles(errorMessage, { rtl });
 
   const filterOption = (
     option: unknown,
@@ -84,13 +93,24 @@ export function RefSelect(props: RefSelectProps) {
 
   return (
     <div className="space-y-1">
-      <label className="block text-sm font-medium text-fg-muted">{label}</label>
+      {label && (
+        <label className="block text-sm font-medium text-fg-muted">{label}</label>
+      )}
       <Select
         instanceId={instanceId}
         isClearable={!multiple && !disabled}
         isDisabled={disabled}
         isMulti={multiple}
+        isLoading={loading}
+        isRtl={rtl}
         filterOption={filterOption}
+        onInputChange={(input, action) => {
+          if (action.action === "input-change") onSearch?.(input);
+        }}
+        noOptionsMessage={() =>
+          loading ? "در حال بارگذاری…" : "گزینه‌ای یافت نشد"
+        }
+        loadingMessage={() => "در حال بارگذاری…"}
         onChange={(opt) => {
           if (multiple) {
             onChange((opt as RefOption[] | null) ?? []);

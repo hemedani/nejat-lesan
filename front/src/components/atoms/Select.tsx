@@ -27,6 +27,8 @@ interface CommonSelectProps {
   loading?: boolean;
   /** Accessible name for controls that carry no visible `label`. */
   ariaLabel?: string;
+  /** Control height. Defaults to 44px; pass a smaller value for dense rows. */
+  minHeight?: string;
 }
 
 const LOADING_PLACEHOLDER = "در حال بارگذاری…";
@@ -63,9 +65,10 @@ const SelectBox = <T extends FieldValues = FieldValues>(
     clearable,
     loading = false,
     ariaLabel,
+    minHeight,
   } = props;
   const id = props.name || props.label;
-  const styles = useSelectStyles(errMsg);
+  const styles = useSelectStyles(errMsg, { minHeight });
 
   // react-select renders an aria-live region on the server; render it only after
   // mount to avoid React hydration mismatches (SSR) on pages that use SelectBox.
@@ -120,7 +123,7 @@ const SelectBox = <T extends FieldValues = FieldValues>(
           className="text-sm"
         />
       ) : (
-        <div aria-hidden className="min-h-[44px]" />
+        <div aria-hidden style={{ minHeight: minHeight ?? "44px" }} />
       )}
       {errMsg && (
         <span className="text-xs font-medium text-rose-400">{errMsg}</span>
