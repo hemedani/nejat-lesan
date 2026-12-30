@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 
-import { Button } from "@/components/atoms/Button";
 import MyInput from "@/components/atoms/MyInput";
 import type { OversightAnalysisKey } from "@/services/report-sources";
 import {
@@ -158,67 +157,79 @@ export function AnalysisFilters({
   };
 
   return (
-    <aside className="rounded-2xl border border-line bg-surface/75 p-5 shadow-xl">
-      <h3 className="text-sm font-semibold text-fg">فیلترهای تحلیل</h3>
-      <p className="mt-1 text-xs leading-5 text-fg-faint">
-        فیلترها در هر هشت تحلیل مشترک هستند.
-      </p>
+    <aside className="bg-canvas border border-line rounded-lg shadow-sm">
+      <div className="p-6 border-b border-line">
+        <h2 className="text-xl font-bold text-fg">فیلترهای تحلیل</h2>
+        <p className="text-sm text-fg-muted mt-1">
+          فیلترها در هر هشت تحلیل مشترک هستند.
+        </p>
+      </div>
 
-      <div className="mt-4 space-y-4">
-        <h4 className="text-xs font-semibold text-fg-muted">فیلترهای اصلی</h4>
-        {dateField("dateFrom")}
-        {dateField("dateTo")}
-        <MyInput
-          name="an-number"
-          label="شماره گزارش"
-          placeholder="شماره گزارش را وارد کنید"
-          value={draft.number ?? ""}
-          onValueChange={(next) => setField("number", next)}
-        />
+      <div className="p-6 space-y-6">
+        <div className="bg-surface rounded-lg p-4 shadow-sm">
+          <h3 className="text-sm font-semibold text-fg mb-4 border-b border-line pb-2">
+            فیلترهای اصلی
+          </h3>
+          <div className="space-y-4">
+            {dateField("dateFrom")}
+            {dateField("dateTo")}
+            <MyInput
+              name="an-number"
+              label="شماره گزارش"
+              placeholder="شماره گزارش را وارد کنید"
+              value={draft.number ?? ""}
+              onValueChange={(next) => setField("number", next)}
+            />
 
-        {ANALYSIS_CHOICES.map((choice) => {
-          const current = draft[choice.key];
-          const baseOptions = choice.key === "officerId"
-            ? officerOptions
-            : choice.options;
-          const options = [{ value: "", label: "همه" }, ...baseOptions];
-          if (
-            choice.key === "officerId" &&
-            current &&
-            !options.some((option) => option.value === current)
-          ) {
-            options.push({ value: current, label: current });
-          }
-          return (
-            <div key={choice.key} className="space-y-1">
-              <SelectField
-                id={`an-${choice.key}`}
-                label={choice.label}
-                value={current}
-                options={options}
-                onChange={(value) => setField(choice.key, value)}
-              />
-              {choice.key === "officerId" && officerError && (
-                <p className="text-xs text-warning-fg">
-                  فهرست مأموران گشت خوانده نشد؛ گزینه‌های انتخابی حفظ می‌شوند.
-                </p>
-              )}
-            </div>
-          );
-        })}
+            {ANALYSIS_CHOICES.map((choice) => {
+              const current = draft[choice.key];
+              const baseOptions = choice.key === "officerId"
+                ? officerOptions
+                : choice.options;
+              const options = [{ value: "", label: "همه" }, ...baseOptions];
+              if (
+                choice.key === "officerId" &&
+                current &&
+                !options.some((option) => option.value === current)
+              ) {
+                options.push({ value: current, label: current });
+              }
+              return (
+                <div key={choice.key} className="space-y-1">
+                  <SelectField
+                    id={`an-${choice.key}`}
+                    label={choice.label}
+                    value={current}
+                    options={options}
+                    onChange={(value) => setField(choice.key, value)}
+                  />
+                  {choice.key === "officerId" && officerError && (
+                    <p className="text-xs text-warning-fg">
+                      فهرست مأموران گشت خوانده نشد؛ گزینه‌های انتخابی حفظ می‌شوند.
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
 
-        <h4 className="text-xs font-semibold text-fg-muted">
-          زمان ارسال گزارش
-        </h4>
-        {dateField("sendFrom")}
-        {dateField("sendTo")}
+        <div className="bg-surface rounded-lg p-4 shadow-sm">
+          <h3 className="text-sm font-semibold text-fg mb-4 border-b border-line pb-2">
+            زمان ارسال گزارش
+          </h3>
+          <div className="space-y-4">
+            {dateField("sendFrom")}
+            {dateField("sendTo")}
+          </div>
+        </div>
 
         {analysis === "holiday" && (
-          <>
-            <h4 className="text-xs font-semibold text-fg-muted">
+          <div className="bg-surface rounded-lg p-4 shadow-sm">
+            <h3 className="text-sm font-semibold text-fg mb-4 border-b border-line pb-2">
               تقویم تعطیلات
-            </h4>
-            <p className="text-xs leading-5 text-fg-faint">
+            </h3>
+            <p className="text-xs leading-5 text-fg-muted">
               جمعه‌ها خودکار تعطیل محسوب می‌شوند. تاریخ سایر تعطیلات رسمیِ
               تأییدشده را وارد کنید (هر خط یک تاریخ شمسی).
             </p>
@@ -229,9 +240,9 @@ export function AnalysisFilters({
               placeholder="۱۴۰۵/۰۱/۰۱"
               value={holidayDraft}
               onChange={(event) => setHolidayDraft(event.target.value)}
-              className={`${inputClasses} resize-none`}
+              className={`${inputClasses} mt-3 resize-none`}
             />
-          </>
+          </div>
         )}
 
         {error && (
@@ -240,18 +251,22 @@ export function AnalysisFilters({
           </p>
         )}
 
-        <div className="flex flex-wrap gap-2">
-          <Button
-            variant="primary"
-            size="sm"
+        <div className="space-y-3">
+          <button
+            type="button"
             disabled={loading}
             onClick={handleApply}
+            className="w-full bg-brand text-on-brand py-3 px-4 rounded-lg font-medium hover:bg-brand-hover focus:ring-2 focus:ring-brand focus:ring-offset-2 focus:ring-offset-canvas transition-colors disabled:opacity-60"
           >
             اعمال فیلترها
-          </Button>
-          <Button variant="secondary" size="sm" onClick={onReset}>
+          </button>
+          <button
+            type="button"
+            onClick={onReset}
+            className="w-full bg-surface-sunken text-fg py-3 px-4 rounded-lg font-medium hover:bg-line focus:ring-2 focus:ring-line-focus focus:ring-offset-2 focus:ring-offset-canvas transition-colors"
+          >
             پاک کردن فیلترها
-          </Button>
+          </button>
         </div>
       </div>
     </aside>

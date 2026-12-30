@@ -53,15 +53,20 @@ export type ReviewMapProps = {
   interactive?: boolean;
   showControls?: boolean;
   heightClass?: string;
+  /** Draw the rounded frame around the map. Off when the parent supplies its own card. */
+  framed?: boolean;
 };
 
 export function ReviewMap({
   heightClass = "h-[520px]",
+  framed = true,
   ...props
 }: ReviewMapProps) {
   return (
     <div
-      className={`${heightClass} relative overflow-hidden rounded-xl border border-line`}
+      className={`${heightClass} relative overflow-hidden ${
+        framed ? "rounded-xl border border-line" : ""
+      }`}
     >
       <ReviewMapClient {...props} />
     </div>
