@@ -59,7 +59,11 @@ const pathText = (path: string): string =>
  * they meant it. Unknown shapes degrade to a marker rather than throwing — a
  * rule the backend will reject should be visible in the builder, not a crash.
  */
-export const describeRule = (rule: Rule | undefined, fieldLabels: Map<string, string>): string => {
+export const describeRule = (
+	rule: Rule | undefined,
+	fieldLabels: Map<string, string>,
+	valueLabel?: (path: string, value: unknown) => string | undefined,
+): string => {
 	if (!rule || typeof rule !== "object") return "";
 	const typed = rule as Rule & Record<string, unknown>;
 	const op = typed.op;
@@ -68,15 +72,15 @@ export const describeRule = (rule: Rule | undefined, fieldLabels: Map<string, st
 		case "always":
 			return "همیشه";
 		case "and":
-			return (typed.rules as Rule[] | undefined)?.map((child) => describeRule(child, fieldLabels))
+			return (typed.rules as Rule[] | undefined)?.map((child) => describeRule(child, fieldLabels, valueLabel))
 				.filter(Boolean)
 				.join(" و ") ?? "";
 		case "or":
-			return (typed.rules as Rule[] | undefined)?.map((child) => describeRule(child, fieldLabels))
+			return (typed.rules as Rule[] | undefined)?.map((child) => describeRule(child, fieldLabels, valueLabel))
 				.filter(Boolean)
 				.join(" یا ") ?? "";
 		case "not":
-			return `نقضِ «${describeRule(typed.rule as Rule, fieldLabels)}»`;
+			return `نقضِ «${describeRule(typed.rule as Rule, fieldLabels, valueLabel)}»`;
 
 		case "count": {
 			const target = fieldLabels.get(String(typed.path ?? "").split(/[.[]/)[0]) ?? pathText(String(typed.path));
@@ -93,12 +97,14 @@ export const describeRule = (rule: Rule | undefined, fieldLabels: Map<string, st
 			const label = OP_LABELS[op];
 			const rawPath = String(typed.path ?? "");
 			const target = fieldLabels.get(rawPath.split(/[.[]/)[0]) ?? pathText(rawPath);
+			const rawValues = Array.isArray(typed.value) ? typed.value : [typed.value];
+			const values = valueLabel
+				? rawValues.map((value) => valueLabel(rawPath, value) ?? value)
+				: rawValues;
 			const subject =
 				op === "exists" || op === "empty" || op === "filled" || op === "contains"
 					? `${target} ${label}`
-					: `${target} ${label} ${join(
-							Array.isArray(typed.value) ? typed.value : [typed.value],
-						)}`;
+					: `${target} ${label} ${join(values)}`;
 			return subject;
 		}
 	}
