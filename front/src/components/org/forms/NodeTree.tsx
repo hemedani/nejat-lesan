@@ -16,7 +16,7 @@ import type {
 	PageNode,
 	SectionNode,
 } from "@forms";
-import { FIELD_TYPE_LABELS } from "./form-types";
+import { FIELD_TYPE_LABELS, allFieldKeys } from "./form-types";
 import { describeRule } from "./rule-editor";
 import SelectBox from "@/components/atoms/Select";
 
@@ -128,20 +128,26 @@ function PageBlock({
 	onRemoveSection: (pageKey: string, key: string) => void;
 }) {
 	const labels = new Map(
-		(definition.pages ?? []).flatMap((candidate) =>
-			candidate.sections.flatMap((section) =>
-				section.nodes.flatMap((node) => [[node.key, node.kind === "field" ? node.label : node.label ?? node.key]] as Array<[string, string]>),
-			),
-		),
+		allFieldKeys(definition).map((field) => [field.key, field.label]),
 	);
+	const selected = selectedKey === page.key;
 
 	return (
-		<div className="rounded-xl border border-line bg-surface/75">
-			<div className="flex items-center justify-between border-b border-line p-3">
+		<div
+			className={[
+				"rounded-xl border bg-surface/75 transition",
+				selected ? "border-blue-400/60 ring-1 ring-blue-400/30" : "border-line",
+			].join(" ")}
+		>
+			<div
+				className="flex cursor-pointer items-center justify-between gap-2 border-b border-line p-3"
+				onClick={() => onSelect(page.key)}
+			>
 				<input
 					className="flex-1 rounded-lg border border-line p-2 text-sm font-medium"
 					value={page.title}
 					onChange={(event) => onUpdatePage(page.key, { title: event.target.value })}
+					onFocus={() => onSelect(page.key)}
 					placeholder="عنوان صفحه"
 				/>
 				<div className="flex gap-1">
@@ -166,6 +172,12 @@ function PageBlock({
 			{page.visibleWhen && (
 				<div className="tint-amber border-b border-line bg-tint-soft px-3 py-2 text-xs text-tint-fg">
 					نمایش این صفحه: {describeRule(page.visibleWhen, labels)}
+				</div>
+			)}
+
+			{page.requiredWhen && (
+				<div className="border-b border-line bg-surface-sunken px-3 py-2 text-xs text-fg-muted">
+					الزام این صفحه: {describeRule(page.requiredWhen, labels)}
 				</div>
 			)}
 

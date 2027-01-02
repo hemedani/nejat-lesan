@@ -35,6 +35,7 @@ import SelectBox from "@/components/atoms/Select";
 import { PageSkeleton, RetryErrorBox } from "@/components/patrol/ui";
 import { NodeTree } from "./NodeTree";
 import { FieldEditor } from "./FieldEditor";
+import { PageEditor } from "./PageEditor";
 import { LivePreview } from "./LivePreview";
 import {
 	FORM_KINDS,
@@ -135,11 +136,15 @@ export function FormBuilder({
 		() => (selectedKey ? findNodeIn(definition, selectedKey) : undefined),
 		[definition, selectedKey],
 	);
+	const selectedPage = useMemo(
+		() => (selectedKey ? definition.pages.find((page) => page.key === selectedKey) : undefined),
+		[definition, selectedKey],
+	);
 
-	// A node that vanished (undo, page delete) must not stay selected.
+	// A node or page that vanished (undo, page delete) must not stay selected.
 	useEffect(() => {
-		if (selectedKey && !selected) setSelectedKey(undefined);
-	}, [selectedKey, selected]);
+		if (selectedKey && !selected && !selectedPage) setSelectedKey(undefined);
+	}, [selectedKey, selected, selectedPage]);
 
 	const patchNode = (patch: Partial<ContentNode>) => {
 		if (!selectedKey) return;
@@ -385,7 +390,22 @@ export function FormBuilder({
 					</div>
 
 					<div className="space-y-4 lg:sticky lg:top-20 lg:self-start">
-						{selected ? (
+						{selectedPage ? (
+							<div className="rounded-xl border border-line bg-surface/75 p-4">
+								<h3 className="mb-3 text-sm font-semibold">
+									تنظیمات صفحه «{selectedPage.title || selectedPage.key}»
+								</h3>
+								<PageEditor
+									page={selectedPage}
+									definition={definition}
+									onPatch={(patch) =>
+										setDefinition((current) =>
+											updatePage(current, selectedPage.key, patch),
+										)
+									}
+								/>
+							</div>
+						) : selected ? (
 							<div className="rounded-xl border border-line bg-surface/75 p-4">
 								<h3 className="mb-3 text-sm font-semibold">
 									تنظیمات «{selected.label ?? selected.key}»
@@ -409,7 +429,8 @@ export function FormBuilder({
 							</div>
 						) : (
 							<div className="rounded-xl border border-dashed border-line p-8 text-center text-sm text-fg-muted">
-								برای ویرایش، یک فیلد یا گروه را از درخت انتخاب کنید.
+								برای ویرایش، عنوان یک صفحه یا یکی از فیلدها و گروه‌ها را از درخت انتخاب
+								کنید.
 							</div>
 						)}
 					</div>
